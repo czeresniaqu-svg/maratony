@@ -119,6 +119,7 @@ tr.off td{opacity:.4}
       <label class="small"><input type="checkbox" id="aauto" checked> auto (ile się da z obecnych)</label>
       <button class="b" id="arun">Ułóż skład</button>
       <button class="g" id="acopy">Kopiuj na Discorda</button>
+      <button class="g" id="aimg">🖼 Pobierz grafikę</button><button class="g" id="aimgc">📋 Kopiuj grafikę</button>
       <button class="b" id="asave" style="background:var(--ok)">▶ Start maratonu</button>
       <label class="small" title="Gracze z lepszymi wynikami (top 3, oceny) mają pierwszeństwo, gdy chętnych jest więcej niż miejsc"><input type="checkbox" id="ahist"> pierwszeństwo wg historii</label>
     </div>
@@ -1175,6 +1176,7 @@ $('#arun').onclick=()=>{
   if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<span class="tag">${esc(p.name)} — ${esc(p.sps.map(id=>spById(id)?.name).join('/'))} ${p.psp.map(pspBadge).join('')}</span>`).join(' ')}</div>`;
     txt+=`**Reserve:** ${bench.map(p=>p.name).join(', ')}\n`;}
   $('#aout').innerHTML=html;lastText=txt;
+  lastImg={title:`${raid.name} — ${new Date().toISOString().slice(0,10)}`,sections:sectionsFromRes(raid,res,bench,brings)};   // sections = pasy drużyn
   lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
     if(!tm.mem.length)tm.phases.forEach(g=>g.items.forEach(i=>i.list.forEach(x=>x&&ids.add(x.p.id))));return [...ids];})};
   $('#ainfo').innerHTML=(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
@@ -1184,6 +1186,8 @@ $('#arun').onclick=()=>{
 };
 $('#ahist').checked=!!S.useHist;$('#ahist').onchange=e=>{S.useHist=e.target.checked;save();};
 let lastTeams=null;
+$('#aimg').onclick=()=>lastImg?downloadRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
+$('#aimgc').onclick=()=>lastImg?copyRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
 $('#asave').onclick=()=>{
   if(!lastTeams)return alert('Najpierw ułóż skład.');
   if(S.live&&!confirm('Maraton już trwa. Zakończyć go i zacząć nowy z tym składem?'))return;
@@ -1192,6 +1196,7 @@ $('#asave').onclick=()=>{
   const ids=lastTeams.teams.map((team,i)=>{const se={id:uid(),date:today,raid:lastTeams.raid,teamNo:lastTeams.teams.length>1?i+1:0,team,runs:[],ratings:{},notes:{}};S.history.unshift(se);return se.id;});
   S.live={ids,picks:Object.fromEntries(ids.map(id=>[id,[]])),comp:Object.fromEntries(ids.map((id,i)=>[id,clone(lastTeams.comp[i])]))};S.lastSummary=null;liveSwap=null;
   save();renderLive();$('#live').scrollIntoView({behavior:'smooth'});
+  if(lastImg)downloadRoster(lastImg.title,lastImg.sections);   // grafika rozpiski do wrzucenia na Discorda
 };
 const MEDAL=['🥇','🥈','🥉'];
 function sessionStats(ses){const st={};for(const se of ses){for(const id of se.team)st[id]??={runs:se.runs.length,t:[0,0,0],pts:0};
@@ -1199,6 +1204,82 @@ function sessionStats(ses){const st={};for(const se of ses){for(const id of se.t
   return Object.entries(st).map(([id,x])=>({id,name:pname(id),...x})).sort((a,b)=>b.pts-a.pts||b.t[0]-a.t[0]||a.name.localeCompare(b.name));}
 function statTable(rows){return `<table style="width:auto"><thead><tr><th>#</th><th>Gracz</th><th>🥇</th><th>🥈</th><th>🥉</th><th>Punkty</th><th>% top 3</th></tr></thead><tbody>${
   rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${r.t[0]}</td><td>${r.t[1]}</td><td>${r.t[2]}</td><td><b>${r.pts}</b></td><td>${r.runs?Math.round((r.t[0]+r.t[1]+r.t[2])/r.runs*100)+'%':'—'}</td></tr>`).join('')}</tbody></table>`;}
+/* ===================== GRAFIKA ROZPISKI (PNG na Discorda) ===================== */
+// sekcje: [{title, rows:[{chip,chipColor,name,sp,el,stars,task,note,empty}]}]
+const EL_COL={fire:'#e2653c',water:'#3f8fe0',light:'#e8c74a',shadow:'#9a6ad8',none:'#888'};
+function rowFrom(role,p,c,opt){
+  const k=role.psp==='+extra'&&p?realPsp(p,role):role.psp;
+  const chip=k&&PSP[k]?PSP[k].label.replace(' (pies)',''):en(role.name);
+  return {chip,chipColor:k&&PSP[k]?PSP[k].color:'#4a5168',name:p?p.name:'',sp:c?.sp?.name||'',el:c?.sp?.el||'none',stars:p?starsOf(p):0,
+    task:role.task||'',note:opt?.note||'',empty:!p,optional:!!role.optional};
+}
+function sectionsFromRes(raid,res,bench,brings){
+  const bands=[];const multi=res.length>1;
+  res.forEach((tm,ti)=>{const pre='';const out=[];bands.push({title:multi?`TEAM ${ti+1}`:'',sections:out});
+    const sub=tm.mem.some(m=>m.role.team);const groups=sub?[...new Set(tm.mem.map(m=>m.role.team||'TEAM'))]:['TEAM'];
+    for(const g of groups){const rows=[];
+      tm.mem.filter(m=>!sub||(m.role.team||'TEAM')===g).forEach(({role,list})=>list.forEach(x=>{const bk=x&&!role.psp?brings(x.p):'';rows.push(rowFrom(role,x?.p,x?.c,{note:bk&&PSP[bk]?'PSP '+PSP[bk].label.replace(' (pies)',''):''}));}));
+      const st=rows.reduce((a,r)=>a+(r.stars||0),0);out.push({title:pre+en(g)+(sub?`  ★${st}`:''),rows});}
+    tm.phases.forEach(ph=>{const rows=[];ph.items.forEach(({role,list})=>list.forEach(x=>{if(!x&&role.optional)return;rows.push(rowFrom(role,x?.p,x?.c));}));
+      if(rows.length)out.push({title:pre+en(ph.g),rows});});
+  });
+  if(bench.length)bands[bands.length-1].sections.push({title:'RESERVE',rows:bench.map(p=>({chip:'',name:p.name,sp:p.sps.map(id=>spById(id)?.name).filter(Boolean).join(' / '),el:spById(p.sps[0])?.el||'none',stars:starsOf(p)}))});
+  return bands;
+}
+function sectionsFromComp(comp){
+  const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];const sub=groups.some(Boolean);
+  return [{title:'',sections:groups.map(g=>{const rows=comp.slots.filter(s=>grpOf(comp,s)===g).map(sl=>{const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);
+    return rowFrom(r,p,p&&(eligibleSp(p,r)||eligibleSpCore(p,r)));});
+    return {title:sub?`${en(g)}  ★${compStars(comp,g)}`:'TEAM',rows};})}];
+}
+function drawRoster(title,bands){
+  const S2=2,colW=410,gap=16,pad=24,rowH=44,headH=38,titleH=64,footH=34,bandH=34;
+  const secH=s=>headH+s.rows.length*rowH+12;
+  const n=Math.min(4,Math.max(1,...bands.map(b=>b.sections.length)));
+  // każda drużyna = osobny pas; w pasie sekcje rozkładane do najniższej kolumny
+  const laid=bands.map(bd=>{const cols=Array.from({length:n},()=>({h:0,items:[]}));
+    for(const s of bd.sections){const c=cols.reduce((a,b)=>b.h<a.h?b:a);c.items.push({s,y:c.h});c.h+=secH(s)+gap;}
+    return {bd,cols,h:(bd.title?bandH:0)+Math.max(...cols.map(c=>c.h))};});
+  const W=pad*2+n*colW+(n-1)*gap,H=titleH+laid.reduce((a,l)=>a+l.h,0)+footH;
+  const cv=document.createElement('canvas');cv.width=W*S2;cv.height=H*S2;const x=cv.getContext('2d');x.scale(S2,S2);
+  const F='system-ui,"Segoe UI",Roboto,Arial,sans-serif';
+  const rr=(X,Y,w,h,r,fill)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);x.fillStyle=fill;x.fill();};
+  const fit=(t,w)=>{if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…';};
+  x.fillStyle='#14161c';x.fillRect(0,0,W,H);
+  x.fillStyle='#e0a63a';x.font=`700 24px ${F}`;x.textBaseline='middle';x.fillText('⚔ '+title,pad,titleH/2+2);
+  let by=titleH;
+  for(const {bd,cols,h} of laid){
+   if(bd.title){x.fillStyle='#9aa1b2';x.font=`800 17px ${F}`;x.fillText(bd.title,pad,by+bandH/2-2);x.fillStyle='#2c3140';x.fillRect(pad+x.measureText(bd.title).width+12,by+bandH/2-3,W-pad*2-x.measureText(bd.title).width-12,2);}
+   const top=by+(bd.title?bandH:0);
+   cols.forEach((c,ci)=>{const X=pad+ci*(colW+gap);
+    for(const {s,y} of c.items){const Y=top+y;rr(X,Y,colW,secH(s),10,'#1d2029');
+      x.fillStyle='#e0a63a';x.font=`800 15px ${F}`;x.fillText(fit(s.title,colW-24),X+12,Y+headH/2+2);
+      s.rows.forEach((r,i)=>{const ry=Y+headH+i*rowH;if(i%2)rr(X+6,ry,colW-12,rowH,6,'#22262f');
+        let cx=X+12;
+        if(r.chip){x.font=`700 12px ${F}`;const cw=Math.min(150,x.measureText(r.chip).width+14);rr(cx,ry+8,cw,20,5,r.chipColor||'#4a5168');
+          x.fillStyle=r.chipColor&&r.chipColor!=='#4a5168'?'#111':'#e6e8ee';x.fillText(fit(r.chip,cw-12),cx+7,ry+18);cx+=cw+8;}
+        const starsW=r.stars?72:0;
+        x.font=`700 15px ${F}`;x.fillStyle=r.empty?'#d9534f':'#e6e8ee';x.fillText(fit(r.empty?'— empty —':r.name,X+colW-12-starsW-cx),cx,ry+18);
+        if(r.stars){x.font=`13px ${F}`;x.fillStyle='#e0a63a';const t='★'.repeat(r.stars);x.fillText(t,X+colW-14-x.measureText(t).width,ry+18);}
+        // druga linia: SP (kolor żywiołu) + zadanie / PSP
+        let lx=X+12+(r.chip?0:0);x.font=`12px ${F}`;
+        if(r.sp){x.beginPath();x.arc(lx+5,ry+35,4.5,0,7);x.fillStyle=EL_COL[r.el]||'#888';x.fill();x.fillStyle='#9aa1b2';const t=fit(r.sp,150);x.fillText(t,lx+14,ry+35);lx+=14+x.measureText(t).width+10;}
+        const extra=[r.task?'['+r.task+']':'',r.note].filter(Boolean).join('  ');
+        if(extra){x.font=`700 12px ${F}`;x.fillStyle='#e0a63a';x.fillText(fit(extra,X+colW-12-lx),lx,ry+35);}
+      });}
+   });
+   by+=h;}
+  x.font=`12px ${F}`;x.fillStyle='#6b7385';x.fillText('Raid Marathon · '+new Date().toISOString().slice(0,10),pad,H-footH/2);
+  return cv;
+}
+function rosterFile(title,sections){return new Promise(ok=>drawRoster(title,sections).toBlob(b=>ok(b),'image/png'));}
+async function downloadRoster(title,sections){const b=await rosterFile(title,sections);const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download=('sklad-'+title).replace(/[^\wąćęłńóśźż\- ]/gi,'').trim().replace(/\s+/g,'-').toLowerCase()+'.png';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000);}
+async function copyRoster(title,sections){
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':rosterFile(title,sections)})]);alert('Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).');}
+  catch(e){alert('Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.');}
+}
+let lastImg=null;
 let liveSwap=null,liveMsg={};
 const grpOf=(comp,sl)=>comp.roles[sl.ri]?.team||'';
 function compStars(comp,g){return comp.slots.filter(s=>s.pid&&grpOf(comp,s)===g).reduce((a,s)=>a+starsOf(S.players.find(p=>p.id===s.pid)||{sps:[]}),0);}
@@ -1237,7 +1318,7 @@ function compHtml(se,comp){
         :`<div class="small" style="margin-top:6px">Nikt z ${esc(liveSwap.g)} nie może się zamienić z ${esc(A?.name)} — brak pasujących SP w obu żywiołach.</div>`;}
     h+='</div>';}
   if(liveMsg[se.id])h+=`<div class="row" style="margin-top:8px"><span class="small" style="color:var(--ok)">${esc(liveMsg[se.id].pl)}</span><button class="g" data-copyswap>Kopiuj zmianę na Discorda</button></div>`;
-  h+=`<div class="row" style="margin-top:6px"><button class="g" data-copycomp>Kopiuj aktualny skład na Discorda</button></div></details>`;
+  h+=`<div class="row" style="margin-top:6px"><button class="g" data-copycomp>Kopiuj aktualny skład na Discorda</button><button class="g" data-imgdl>🖼 Pobierz grafikę</button><button class="g" data-imgcp>📋 Kopiuj grafikę</button></div></details>`;
   return h;
 }
 function compText(se,comp){
@@ -1304,6 +1385,8 @@ $('#live').addEventListener('click',e=>{
     const enT=`🔄 Swap: **${o.A.name}** ${en(o.gA)} → ${en(o.g)}${pE(o.needA,o.hasA)} ↔ **${o.B.name}** ${en(o.g)} → ${en(o.gA)}${pE(o.needB,o.hasB)}`;
     liveMsg[se.id]={pl,en:enT};liveSwap=null;}
   else if(b.hasAttribute('data-copyswap')){navigator.clipboard.writeText(liveMsg[se.id]?.en||'').then(()=>alert('Skopiowano!'));return;}
+  else if(b.hasAttribute('data-imgdl')||b.hasAttribute('data-imgcp')){const t=`${se.raid} — ${new Date().toISOString().slice(0,10)}`,sec=sectionsFromComp(S.live.comp[se.id]);
+    b.hasAttribute('data-imgdl')?downloadRoster(t,sec):copyRoster(t,sec);return;}
   else if(b.hasAttribute('data-copycomp')){navigator.clipboard.writeText(compText(se,S.live.comp[se.id])).then(()=>alert('Skopiowano!'));return;}
   else if(b.hasAttribute('data-clear'))S.live.picks[se.id]=[];
   else if(b.hasAttribute('data-undo')){if(confirm('Usunąć wynik ostatniego rajdu?'))se.runs.pop();}
@@ -1629,7 +1712,8 @@ const EN_DICT={
  'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — any light SP.',
  'mini 2 (drugi MA)':'mini 2 (second MA)','mini 1 / mini 2 / boss 2 (2× MA: jeden mini 1, drugi mini 2)':'mini 1 / mini 2 / boss 2 (2× MA: one mini 1, the other mini 2)',
  // okienka
- 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
+ 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','🖼 Pobierz grafikę':'🖼 Download image','📋 Kopiuj grafikę':'📋 Copy image',
+ 'Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).':'Image copied — paste it on Discord (Ctrl+V).','Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.':'The browser did not allow copying the image — use “Download image”.','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
  'Anuluj':'Cancel','ten sam PSP — zamiana od razu':'same PSP — swap right away','Zamień':'Swap','Kopiuj zmianę na Discorda':'Copy the change for Discord','Kopiuj aktualny skład na Discorda':'Copy current team for Discord',
  '📷 Wklej screen top 3 (Ctrl+V)':'📷 Paste top 3 screenshot (Ctrl+V)','…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.':'…or click 3 players in the order shown in the damage window: first click = 🥇, second = 🥈, third = 🥉. Click again to unselect.',
  'Odczytano top 3 — sprawdź i zatwierdź.':'Top 3 read — check and confirm.','Damage ★ (auto = wg SP)':'Damage ★ (auto = by SP)','Damage (ustawione)':'Damage (set)','Damage (auto wg SP)':'Damage (auto by SP)',
