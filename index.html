@@ -1352,6 +1352,82 @@ async function liveMeter(seId,file){
     save();renderLive();
   }catch(e){st('Błąd odczytu: '+(e.message||e));}
 }
+function confirmRun(se){
+  const pk=S.live.picks[se.id]||[];if(!pk.some(Boolean))return false;
+  const run={top:[pk[0]||'',pk[1]||'',pk[2]||'']};const o=liveOcr[se.id];
+  if(o&&o.ids.every((id,i)=>!id||id===run.top[i])){run.dmg=o.dmg;run.pct=o.pct;}
+  delete liveOcr[se.id];se.runs.push(run);S.live.picks[se.id]=[];delete liveMsg['ocr'+se.id];return true;
+}
+/* ===================== TRYB AUTOMATYCZNY: przechwytywanie ekranu (jak stream) ===================== */
+// Tylko piksele z udostępnionego okna/monitora (getDisplayMedia) — bez logów i pamięci gry.
+// Koniec rajdu = okienko Damage Meter nie zmienia się przez AUTO_CFG.stableMs (po bossie ~20 s zbierania dropu).
+const AUTO_CFG={tickMs:2000,stableMs:12000,diff:0.004};   // diff = odsetek pikseli, które wyraźnie się zmieniły
+let auto=null;   // {se,stream,video,timer,lastSig,since,doneSig,lastTop,busy}
+function autoSig(c){const W=Math.min(240,c.width),H=Math.max(1,Math.round(c.height*W/c.width));const t=document.createElement('canvas');t.width=W;t.height=H;const x=t.getContext('2d');x.drawImage(c,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data,o=new Uint8Array(W*H);for(let i=0;i<o.length;i++)o[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;return o;}
+// odsetek pikseli zmienionych o więcej niż 25 poziomów jasności (zmiana jednej liczby obrażeń już się liczy)
+const sigDiff=(a,b)=>{if(!a||!b||a.length!==b.length)return 1;let n=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>25)n++;return n/a.length;};
+function autoCrop(){const v=auto.video,r=S.autoRegion;if(!v.videoWidth||!r)return null;
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w*v.videoWidth));c.height=Math.max(1,Math.round(r.h*v.videoHeight));
+  c.getContext('2d').drawImage(v,r.x*v.videoWidth,r.y*v.videoHeight,c.width,c.height,0,0,c.width,c.height);return c;}
+function autoStatus(m){auto&&(auto.status=m);const el=document.querySelector('[data-autostatus]');if(el)el.textContent=m;}
+async function autoStart(seId){
+  try{
+    if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Ta przeglądarka nie obsługuje udostępniania ekranu.');
+    const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false});
+    const video=document.createElement('video');video.muted=true;video.srcObject=stream;await video.play();
+    auto={se:seId,stream,video,timer:null,lastSig:null,since:Date.now(),doneSig:null,lastTop:'',busy:false,status:''};
+    stream.getVideoTracks()[0].addEventListener('ended',()=>autoStop());
+    renderLive();
+    if(!S.autoRegion)autoPickRegion();else autoRun();
+  }catch(e){if(e.name!=='NotAllowedError')alert('Nie udało się włączyć trybu automatycznego: '+(e.message||e));}
+}
+function autoRun(){clearInterval(auto.timer);auto.timer=setInterval(autoTick,AUTO_CFG.tickMs);autoStatus('🎥 Obserwuję okienko Damage Meter…');}
+function autoStop(){if(!auto)return;clearInterval(auto.timer);auto.stream.getTracks().forEach(t=>t.stop());auto=null;$('#autoOverlay')?.remove();renderLive();}
+async function autoTick(){
+  if(!auto||auto.busy||!S.live)return;const c=autoCrop();if(!c)return;
+  const sig=autoSig(c),now=Date.now();
+  if(sigDiff(sig,auto.lastSig)>AUTO_CFG.diff){auto.lastSig=sig;auto.since=now;autoStatus('🎥 Rajd w toku — okienko się zmienia…');return;}
+  const st=now-auto.since;
+  if(st<AUTO_CFG.stableMs){autoStatus(`🎥 Okienko stoi od ${Math.round(st/1000)} s…`);return;}
+  if(sigDiff(sig,auto.doneSig)<=AUTO_CFG.diff){autoStatus('🎥 Czekam na kolejny rajd…');return;}   // ten stan już odczytany
+  auto.busy=true;auto.doneSig=sig;autoStatus('🎥 Okienko stoi — odczytuję wynik…');
+  try{
+    const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));const file=new File([blob],'auto.png',{type:'image/png'});
+    const se=S.history.find(x=>x.id===auto.se);const r=await readMeter(file);
+    const ids=r.rows.map(x=>{if(!x)return '';const p=matchName(x.name);return p&&se.team.includes(p.id)?p.id:'';});
+    if(ids.filter(Boolean).length>=2){   // nowy stabilny stan po zmianach = nowy rajd (nawet z tym samym top 3)
+      S.live.picks[se.id]=ids;liveOcr[se.id]={ids:ids.slice(),dmg:r.rows.map(x=>x?.dmg??null),pct:r.rows.map(x=>x?.pct??null)};
+      const names=ids.filter(Boolean).map(pname).join(' / ');
+      if(S.autoConfirm){confirmRun(se);liveMsg['ocr'+se.id]=`🔔 Zapisano automatycznie rajd #${se.runs.length}: ${names}`;}
+      else liveMsg['ocr'+se.id]=`🔔 Wykryto koniec rajdu: ${names} — sprawdź i zatwierdź.`;
+      save();renderLive();
+      autoStatus('🎥 Odczytano wynik — czekam na kolejny rajd…');
+    }else autoStatus('🎥 Czekam na kolejny rajd…');
+  }catch(e){autoStatus('🎥 Błąd odczytu: '+(e.message||e));}
+  auto.busy=false;
+}
+// zaznaczanie obszaru okienka Damage Meter na podglądzie
+function autoPickRegion(){
+  if(!auto)return;$('#autoOverlay')?.remove();
+  const ov=document.createElement('div');ov.id='autoOverlay';
+  ov.style.cssText='position:fixed;inset:0;background:#000c;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px';
+  ov.innerHTML=`<div style="color:#fff;font-weight:700">Zaznacz myszką okienko <span style="color:var(--acc)">Damage Meter</span> (przeciągnij prostokąt), potem „Gotowe”.</div>
+    <canvas style="max-width:95vw;max-height:75vh;cursor:crosshair;border:1px solid #555"></canvas>
+    <div class="row"><button class="b" data-ok>Gotowe</button><button class="g" data-cancel>Anuluj</button></div>`;
+  document.body.appendChild(ov);
+  const cv=ov.querySelector('canvas'),x=cv.getContext('2d');let sel=S.autoRegion?{...S.autoRegion}:null,drag=null;
+  const draw=()=>{const v=auto?.video;if(!v||!v.videoWidth)return;cv.width=v.videoWidth;cv.height=v.videoHeight;x.drawImage(v,0,0);
+    if(sel){x.strokeStyle='#e0a63a';x.lineWidth=Math.max(2,cv.width/400);x.strokeRect(sel.x*cv.width,sel.y*cv.height,sel.w*cv.width,sel.h*cv.height);}};
+  const iv=setInterval(draw,500);draw();
+  const pos=e=>{const b=cv.getBoundingClientRect();return {x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height};};
+  cv.onmousedown=e=>{drag=pos(e);sel=null;};
+  cv.onmousemove=e=>{if(!drag)return;const p=pos(e);sel={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)};draw();};
+  cv.onmouseup=()=>{drag=null;};
+  ov.querySelector('[data-ok]').onclick=()=>{if(!sel||sel.w<0.01||sel.h<0.01)return alert('Zaznacz prostokąt z okienkiem Damage Meter.');
+    S.autoRegion=sel;save();clearInterval(iv);ov.remove();if(auto){auto.lastSig=null;auto.doneSig=null;autoRun();}};
+  ov.querySelector('[data-cancel]').onclick=()=>{clearInterval(iv);ov.remove();if(auto&&S.autoRegion)autoRun();else autoStop();};
+}
 function renderLive(){
   if(!S.live){$('#live').innerHTML=S.lastSummary||'';return;}
   const ses=S.live.ids.map(id=>S.history.find(x=>x.id===id)).filter(Boolean);
@@ -1361,7 +1437,11 @@ function renderLive(){
       <h2 style="display:flex;justify-content:space-between"><span>🔴 Maraton trwa — ${esc(se.raid)}${se.teamNo?' — Drużyna '+se.teamNo:''}</span><span>Rajd #${se.runs.length+1}</span></h2>
       <div class="dropzone" data-livezone="${se.id}" style="padding:8px;justify-content:flex-start">
         <div class="pastebox" contenteditable="true" spellcheck="false" data-ph="📷 Wklej screen top 3 (Ctrl+V)" data-ph2="✔ Teraz wciśnij Ctrl+V" style="min-width:220px;padding:8px 12px"></div>
-        <button class="g" data-clip>📋 Wklej ze schowka</button><span class="small mut" data-livestatus>${esc(liveMsg['ocr'+se.id]||'')}</span></div>
+        <button class="g" data-clip>📋 Wklej ze schowka</button>
+        ${auto&&auto.se===se.id?`<button class="g" data-autostop>⏹ Zatrzymaj tryb auto</button><button class="g" data-autoregion>Zmień obszar</button>`:`<button class="g" data-autostart title="Udostępniasz okno gry jak na streamie; strona sama wykrywa koniec rajdu (okienko Damage Meter stoi ~12 s) i odczytuje top 3">🎥 Tryb automatyczny (beta)</button>`}
+        <label class="small"><input type="checkbox" data-autoconfirm ${S.autoConfirm?'checked':''}> zatwierdzaj sam</label>
+        <span class="small" style="color:var(--acc)" data-autostatus>${auto&&auto.se===se.id?esc(auto.status||''):''}</span>
+        <span class="small mut" data-livestatus>${esc(liveMsg['ocr'+se.id]||'')}</span></div>
       <p class="mut small">…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.</p>
       <div>${se.team.map(id=>{const i=pk.indexOf(id);return `<button class="pick ${i>=0?'on':''}" data-pick="${id}"><span class="medal">${i>=0?MEDAL[i]:'▫'}</span>${esc(pname(id))}</button>`;}).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="b" data-confirm ${pk.length?'':'disabled style="opacity:.5"'}>✔ Zatwierdź rajd #${se.runs.length+1}</button>
@@ -1373,7 +1453,7 @@ function renderLive(){
     </div>`;}).join('')+`<div class="row"><button class="b" id="liveEnd" style="background:var(--bad);color:#fff">⏹ Koniec maratonu</button></div>`;
   document.querySelectorAll('[data-livezone]').forEach(z=>setupPasteZone(z,f=>liveMeter(z.dataset.livezone,f)));
 }
-$('#live').addEventListener('change',e=>{const id=e.target.dataset.lstars;if(!id)return;const p=S.players.find(x=>x.id===id);if(!p)return;
+$('#live').addEventListener('change',e=>{if(e.target.hasAttribute('data-autoconfirm')){S.autoConfirm=e.target.checked;save();return;}const id=e.target.dataset.lstars;if(!id)return;const p=S.players.find(x=>x.id===id);if(!p)return;
   p.stars=e.target.value?+e.target.value:undefined;save();renderLive();});
 $('#live').addEventListener('click',e=>{
   if(e.target.closest('#liveEnd')){if(confirm('Zakończyć maraton i podliczyć wyniki?'))endMarathon();return;}
@@ -1385,8 +1465,10 @@ $('#live').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.pick){const i=pk.indexOf(b.dataset.pick);if(i>=0)pk[i]='';else{const e=pk.findIndex(x=>!x);if(e>=0)pk[e]=b.dataset.pick;else if(pk.length<3)pk.push(b.dataset.pick);}
     while(pk.length&&!pk[pk.length-1])pk.pop();}
-  else if(b.hasAttribute('data-confirm')){if(!pk.some(Boolean))return;const run={top:[pk[0]||'',pk[1]||'',pk[2]||'']};const o=liveOcr[se.id];
-    if(o&&o.ids.every((id,i)=>!id||id===run.top[i])){run.dmg=o.dmg;run.pct=o.pct;}delete liveOcr[se.id];se.runs.push(run);S.live.picks[se.id]=[];delete liveMsg['ocr'+se.id];}
+  else if(b.hasAttribute('data-confirm')){if(!confirmRun(se))return;}
+  else if(b.hasAttribute('data-autostart')){autoStart(se.id);return;}
+  else if(b.hasAttribute('data-autostop')){autoStop();return;}
+  else if(b.hasAttribute('data-autoregion')){autoPickRegion();return;}
   else if(b.dataset.swap!==undefined){liveSwap={se:se.id,i:+b.dataset.swap,g:null};}
   else if(b.dataset.swapto!==undefined){if(liveSwap)liveSwap.g=b.dataset.swapto;}
   else if(b.hasAttribute('data-swapcancel'))liveSwap=null;
@@ -1409,6 +1491,7 @@ $('#live').addEventListener('click',e=>{
   save();renderLive();
 });
 function endMarathon(silent){
+  autoStop();
   const ses=S.live.ids.map(id=>S.history.find(x=>x.id===id)).filter(Boolean);
   S.live=null;
   // puste sesje (0 rajdów) nie zaśmiecają bazy
@@ -1727,7 +1810,11 @@ const EN_DICT={
  'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — any light SP.',
  'Platform mini (drugi MA)':'Platform mini (second MA)','Start mini / Platform mini / Phase 2 (2× MA: jeden Start mini, drugi Platform mini)':'Start mini / Platform mini / Phase 2 (2× MA: one Start mini, the other Platform mini)',
  // okienka
- 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','kto pierwszy, ten lepszy':'first come, first served','Kolejność zapisu':'Sign-up order',
+ 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','🎥 Tryb automatyczny (beta)':'🎥 Auto mode (beta)','⏹ Zatrzymaj tryb auto':'⏹ Stop auto mode','Zmień obszar':'Change area','zatwierdzaj sam':'confirm automatically',
+ 'Udostępniasz okno gry jak na streamie; strona sama wykrywa koniec rajdu (okienko Damage Meter stoi ~12 s) i odczytuje top 3':'You share the game window like a stream; the page detects the end of the raid (Damage Meter window unchanged for ~12 s) and reads the top 3',
+ '🎥 Obserwuję okienko Damage Meter…':'🎥 Watching the Damage Meter window…','🎥 Rajd w toku — okienko się zmienia…':'🎥 Raid in progress — window changing…','🎥 Czekam na kolejny rajd…':'🎥 Waiting for the next raid…','🎥 Okienko stoi — odczytuję wynik…':'🎥 Window unchanged — reading the result…',
+ '🎥 Odczytano wynik — czekam na kolejny rajd…':'🎥 Result read — waiting for the next raid…','Gotowe':'Done','Zaznacz prostokąt z okienkiem Damage Meter.':'Select a rectangle around the Damage Meter window.',
+ 'Zaznacz myszką okienko':'Drag a rectangle around the','(przeciągnij prostokąt), potem „Gotowe”.':'window, then click “Done”.','Ta przeglądarka nie obsługuje udostępniania ekranu.':'This browser does not support screen sharing.','kto pierwszy, ten lepszy':'first come, first served','Kolejność zapisu':'Sign-up order',
  'Przy nadmiarze chętnych wchodzą wcześniej zapisani — o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)':'When there are too many players, earlier sign-ups get in — as long as they fit (SP/element/PSP fit comes first)',
  'Śr. % dmg':'Avg % dmg','🖼 Pobierz grafikę':'🖼 Download image','📋 Kopiuj grafikę':'📋 Copy image',
  'Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).':'Image copied — paste it on Discord (Ctrl+V).','Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.':'The browser did not allow copying the image — use “Download image”.','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
@@ -1766,7 +1853,9 @@ const EN_RE=[
  [/^🔴 Maraton trwa$/,'🔴 Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
  [/^(\d+) rajdów$/,(m,n)=>n+(n==='1'?' raid':' raids')],[/^\((\d+) rajdów\)$/,(m,n)=>'('+n+(n==='1'?' raid)':' raids)')],[/^Pominięte linijki \(nie wyglądają na zapis\): (\d+)$/,'Skipped lines (not sign-ups): $1'],
  [/^PSP: (.+)$/,(m,a)=>'PSP: '+trEN(a)],[/^Usunąć rajd (.+)\?$/,'Delete raid $1?'],[/^Usunąć SP (.+)\?$/,'Delete SP $1?'],[/^Usunąć PSP (.+)\?$/,'Delete PSP $1?'],[/^Usunąć (.+)\?$/,'Delete $1?'],
- [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^top 3: (\d+) \/ oczekiwane ([\d.]+)$/,'top 3: $1 / expected $2'],
+ [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^🎥 Okienko stoi od (\d+) s…$/,'🎥 Window unchanged for $1 s…'],[/^🎥 Błąd odczytu: (.+)$/,'🎥 Read error: $1'],
+ [/^🔔 Wykryto koniec rajdu: (.+) — sprawdź i zatwierdź\.$/,'🔔 End of raid detected: $1 — check and confirm.'],[/^🔔 Zapisano automatycznie rajd #(\d+): (.+)$/,'🔔 Raid #$1 saved automatically: $2'],
+ [/^Nie udało się włączyć trybu automatycznego: (.+)$/,'Could not start auto mode: $1'],[/^top 3: (\d+) \/ oczekiwane ([\d.]+)$/,'top 3: $1 / expected $2'],
  [/^Sugerowane z historii: top 3 (\d+)× w (\d+) rajdach \(oczekiwane ([\d.]+)\)(?:, śr\. ([\d.]+)% dmg)?$/,(m,a,b,c,d)=>`Suggested from history: top 3 ${a}× in ${b} raids (expected ${c})`+(d?`, avg ${d}% dmg`:'')],
  [/^auto (★+)$/,'auto $1'],[/^🔄 Zamiana: (.+)$/,'🔄 Swap: $1'],[/^\((.+)\) → do którego teamu\?$/,'($1) → to which team?'],
  [/^zmiana PSP: (.+) → (.+), (.+) → (.+)$/,'PSP change: $1 → $2, $3 → $4'],[/^(.+?) nie ma (.+?)(?:, (.+?) nie ma (.+))?$/,(m,a,b,c,d)=>`${a} has no ${b}`+(c?`, ${c} has no ${d}`:'')],
