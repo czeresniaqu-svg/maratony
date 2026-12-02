@@ -70,11 +70,13 @@ tr.off td{opacity:.4}
 <section id="players" class="tab on">
   <div class="card">
     <h2>Szybkie dodawanie</h2>
-    <p class="mut small">Jedna linia = jeden gracz. Format: <b>Nick, SP główne, SP zapasowe..., psp: …</b><br>
+    <p class="mut small"><b>Zapisy z Discorda:</b> zaznacz wpisy na Discordzie (od <code>@Nick</code> do <code>Damage</code>), Ctrl+C i wklej tutaj — program odczyta nick, SP i PSP z emoji, preferowany żywioł i gwiazdki damage. Można wkleić całą listę naraz.<br>
+    Jedna linia = jeden gracz. Format: <b>Nick, SP główne, SP zapasowe..., psp: …</b><br>
     Przykład: <code>Iorweth, dark gunner, scout, psp: ele</code> (pamiętaj: gracz bierze na rajd 1 PSP; jeśli ma kilka, wpisz wszystkie — program wybierze)<br>
     PSP można wpisać jako grupę (<b>ele / pri / sec</b>, liczby <b>1/2/3</b>, <b>all</b> = wszystkie) albo nazwą karty (np. <i>freya, perti, harlequin</i>). Wielkość liter i literówki nie szkodzą. Opcjonalnie <code>żywioł: cień</code> nadpisuje żywioł gracza.</p>
     <textarea id="quick" placeholder="Iorweth, dark gunner, seer, psp: pri, secondary, ele&#10;Geralt, berserker, renegade, psp: freya&#10;Kot, assassin, psp: perti"></textarea>
     <div class="row" style="margin-top:8px"><button class="b" id="quickAdd">Dodaj</button><span id="quickMsg" class="small mut"></span></div>
+    <div id="emojiMap"></div>
   </div>
   <div class="card">
     <h2>📷 Wklej screena wiadomości z gry</h2>
@@ -471,15 +473,70 @@ function parseChat(line){
 }
 const nameKey=n=>n.toLowerCase().replace(/[l1|!]/g,'i').replace(/0/g,'o');
 function findPlayer(n){return S.players.find(x=>x.name.toLowerCase()===n.toLowerCase())||S.players.find(x=>nameKey(x.name)===nameKey(n));}
+/* ===================== ZAPISY Z DISCORDA (skopiowany tekst) ===================== */
+// "@Nick　🔮 Mage / SP :Seer~1: :ArchMage~1: │ PSP :prim: :sec~1: / :cheongbi~1: / Preferred 💧 Water / Damage ★★★☆☆ (3/5)"
+const EMOJI_RE=/:([A-Za-z0-9_]+)(?:~\d+)?:/g;
+const isDiscordText=t=>/@\S/.test(t)&&/:[A-Za-z0-9_]+(~\d+)?:/.test(t);
+function emojiSp(name){
+  const spaced=name.replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2');        // ArchMage -> Arch Mage
+  for(const c of [name,spaced]){const n=norm(c);const sp=S.sps.find(x=>[x.name,...(x.aliases||[])].map(norm).includes(n));if(sp)return sp;}
+  const sp=matchSp(spaced);return sp&&norm(spaced).length>=4?sp:null;
+}
+function emojiPsp(name){const k=matchPsp(name.replace(/_/g,' '));if(k)return k;
+  for(const w of name.replace(/([a-z])([A-Z])/g,'$1 $2').split(/[_\s]+/)){if(w.length<3)continue;const k2=matchPsp(w);if(k2)return k2;}return null;}   // Akhenaton_dog -> Akhenaton
+function parseDiscord(text){
+  const blocks=[];let cur=null;
+  for(const raw of text.split('\n')){
+    const line=raw.trim();if(!line)continue;
+    const at=line.match(/@([^　\t]+?)(?=　|\t|\s{2,}|\s[\p{Extended_Pictographic}]|$)/u);   // nick do spacji ideograficznej / emoji klasy
+    if(at){cur={p:{id:uid(),name:at[1].trim(),sps:[],el:'',psp:[],tags:[],active:true},unknown:[]};blocks.push(cur);continue;}
+    if(!cur)continue;
+    if(/\bP?SP\b/.test(line)&&EMOJI_RE.test(line)){
+      EMOJI_RE.lastIndex=0;
+      const idx=line.search(/\bPSP\b/);const spPart=idx>=0?line.slice(0,idx):line,pspPart=idx>=0?line.slice(idx):'';
+      for(const m of spPart.matchAll(EMOJI_RE)){const sp=emojiSp(m[1]);if(sp){if(!cur.p.sps.includes(sp.id))cur.p.sps.push(sp.id);}else{const k=emojiPsp(m[1]);if(k&&!cur.p.psp.includes(k))cur.p.psp.push(k);else if(!k)cur.unknown.push(m[1]);}}
+      for(const m of pspPart.matchAll(EMOJI_RE)){const k=emojiPsp(m[1]);if(k){if(!cur.p.psp.includes(k))cur.p.psp.push(k);}else{const sp=emojiSp(m[1]);if(!sp)cur.unknown.push(m[1]);}}
+      continue;
+    }
+    let m;
+    if((m=line.match(/^Preferred\b(.*)$/i))){const w=m[1].replace(/[^\p{L}\s]/gu,' ').trim().split(/\s+/).pop()||'';const e=EL_ALIAS[norm(w)];if(e)cur.p.prefEl=e;continue;}
+    if((m=line.match(/^Damage\b(.*)$/i))){const f=m[1].match(/\((\d)\s*\/\s*5\)/);cur.p.stars=f?+f[1]:(m[1].match(/★/g)||[]).length||undefined;continue;}
+  }
+  return blocks;
+}
+// nieznane emoji -> użytkownik wybiera raz, zapisujemy jako alias SP / PSP
+function renderEmojiMap(list){
+  if(!list.length){$('#emojiMap').innerHTML='';return;}
+  const opts='<option value="">— wybierz —</option><optgroup label="SP">'+S.sps.map(x=>`<option value="sp:${x.id}">${esc(x.name)}</option>`).join('')+
+    '</optgroup><optgroup label="PSP">'+Object.entries(PSP).map(([k,v])=>`<option value="psp:${k}">${esc(v.label)}</option>`).join('')+'</optgroup><option value="skip">(pomiń — to nie SP/PSP)</option>';
+  $('#emojiMap').innerHTML=`<div class="warn small" style="margin-top:8px"><b>Nieznane emoji z Discorda</b> — wybierz, czym są (program zapamięta), a potem kliknij „Dodaj” jeszcze raz:
+    ${list.map(n=>`<div class="row" style="margin:4px 0"><code>:${esc(n)}:</code> → <select data-emoji="${esc(n)}">${opts}</select></div>`).join('')}</div>`;
+}
+
 function mergePlayer(np){
   const ex=findPlayer(np.name);
-  if(ex){ex.archived=false;for(const s of np.sps)if(!ex.sps.includes(s))ex.sps.push(s);if(np.el)ex.el=np.el;
+  if(ex){ex.archived=false;for(const s of np.sps)if(!ex.sps.includes(s))ex.sps.push(s);if(np.el)ex.el=np.el;if(np.prefEl)ex.prefEl=np.prefEl;if(np.stars)ex.stars=np.stars;
     for(const k of np.psp)if(!ex.psp.includes(k))ex.psp.push(k);for(const t of np.tags)if(!ex.tags.includes(t))ex.tags.push(t);ex.active=true;return 'upd';}
   S.players.push(np);return 'add';
 }
+$('#emojiMap').addEventListener('change',e=>{
+  const n=e.target.dataset.emoji,v=e.target.value;if(!n||!v)return;
+  if(v==='skip'){S.emojiSkip=[...new Set([...(S.emojiSkip||[]),n])];}
+  else{const [t,id]=v.split(':');const tgt=t==='sp'?S.sps.find(x=>x.id===id):PSP[id];const key=t==='sp'?'aliases':'alias';
+    tgt[key]=[...new Set([...(tgt[key]||[]),n.toLowerCase()])];}
+  save();e.target.closest('.row').innerHTML=`<span style="color:var(--ok)">✔ :${esc(n)}: zapamiętane</span>`;
+});
 $('#quickAdd').onclick=()=>{
   const lines=$('#quick').value.split('\n').map(s=>s.trim()).filter(Boolean);
   let added=0,upd=0;const msgs=[];
+  if(isDiscordText($('#quick').value)){                       // lista zapisów skopiowana z Discorda
+    const bl=parseDiscord($('#quick').value),unk=[...new Set(bl.flatMap(b=>b.unknown))].filter(n=>!(S.emojiSkip||[]).includes(n));
+    for(const b of bl){mergePlayer(b.p)==='add'?added++:upd++;if(!b.p.sps.length)msgs.push(b.p.name+': brak rozpoznanych SP');}
+    save();renderPlayers();renderEmojiMap(unk);
+    $('#quickMsg').innerHTML=`Discord: dodano ${added}, zaktualizowano ${upd}.`+(msgs.length?'<br><span style="color:var(--bad)">'+msgs.map(esc).join('<br>')+'</span>':'');
+    if(!unk.length&&!msgs.length)$('#quick').value='';
+    return;
+  }
   for(const l of lines){
     let r=parseLine(l);if(!r)continue;
     if(!l.includes(',')&&!l.includes(';')&&!l.includes('|')){const c=parseChat(l);if(c)r={p:c.p,errs:c.unknown.map(w=>'"'+w+'"')};}
@@ -774,7 +831,7 @@ function renderPlayers(){
   $('#pArchN').textContent=nA;
   $('#ptable').innerHTML=list.map(p=>`<tr class="${p.active&&!p.archived?'':'off'}" data-id="${p.id}">
     <td>${p.archived?`<button class="g" data-restore title="Przywróć na listę">↩</button>`:`<input type="checkbox" data-f="active" ${p.active?'checked':''}>`}</td>
-    <td><input data-f="name" value="${esc(p.name)}" style="width:120px"></td>
+    <td><input data-f="name" value="${esc(p.name)}" style="width:120px">${p.prefEl||p.stars?`<div class="small mut" title="Preferowany żywioł / damage (z Discorda)">${p.prefEl?elBadge(p.prefEl):''} ${p.stars?'★'.repeat(p.stars)+'<span style="opacity:.35">'+'★'.repeat(5-p.stars)+'</span>':''}</div>`:''}</td>
     <td class="small" ${playerClass(p).includes('/')?'style="color:var(--bad)" title="SP z różnych klas — to na pewno ta sama postać?"':''}>${esc(playerClass(p))}</td>
     ${[0,1].map(i=>{const sp=spById(p.sps[i]);return `<td style="white-space:nowrap"><select data-f="sp${i}" style="width:140px" ${i&&!p.sps[0]?'disabled':''}>${spOptions(p.sps[i]||'').replace('+ SP…','—')}</select> ${sp?elBadge(sp.el):''}${i===1&&p.sps.length>2?` <span class="mut small" title="${esc(p.sps.slice(2).map(id=>spById(id)?.name).join(', '))}">+${p.sps.length-2}</span>`:''}</td>`;}).join('')}
     <td><select data-f="el"><option value="">auto (${ELS[spById(p.sps[0])?.el||'none']})</option>${Object.entries(ELS).map(([k,v])=>`<option value="${k}" ${p.el===k?'selected':''}>${v}</option>`).join('')}</select></td>
@@ -862,7 +919,9 @@ function score(p,role,raid,cand){
   let s=10-cand.idx*3;                       // preferuj główne SP
   if(S.useHist)s+=histBonus(p);              // lepsi z historii mają pierwszeństwo
   if(cand.fallback)s-=20;
-  if(cand.noPsp)s-=25;                       // bez wymaganego PSP tylko w ostateczności
+  if(cand.noPsp)s-=25;
+  if(p.prefEl&&cand.sp?.el===p.prefEl)s+=1;                      // gracz woli SP tego żywiołu (z zapisu)
+  if(p.stars&&(role.tags||[]).includes('dd'))s+=(p.stars-3)*0.6;   // deklarowany damage przy pozycjach DD                       // bez wymaganego PSP tylko w ostateczności
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
@@ -1447,7 +1506,10 @@ const EN_DICT={
  'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — any light SP.',
  'mini 2 (drugi MA)':'mini 2 (second MA)','mini 1 / mini 2 / boss 2 (2× MA: jeden mini 1, drugi mini 2)':'mini 1 / mini 2 / boss 2 (2× MA: one mini 1, the other mini 2)',
  // okienka
- 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','✔ Teraz wciśnij Ctrl+V':'✔ Now press Ctrl+V','albo przeciągnij obrazek / wybierz plik:':'or drag an image / pick a file:',
+ 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','Zapisy z Discorda:':'Discord sign-ups:','zaznacz wpisy na Discordzie (od':'select the entries on Discord (from','do':'to',
+ '), Ctrl+C i wklej tutaj — program odczyta nick, SP i PSP z emoji, preferowany żywioł i gwiazdki damage. Można wkleić całą listę naraz.':'), Ctrl+C and paste here — the tool reads the nick, SPs and PSPs from the emoji, the preferred element and damage stars. You can paste the whole list at once.',
+ '— wybierz —':'— choose —','(pominąć — to nie SP/PSP)':'(skip — not an SP/PSP)','(pomiń — to nie SP/PSP)':'(skip — not an SP/PSP)','Nieznane emoji z Discorda':'Unknown Discord emoji',
+ '— wybierz, czym są (program zapamięta), a potem kliknij „Dodaj” jeszcze raz:':'— choose what they are (the tool will remember), then click “Add” again:','Preferowany żywioł / damage (z Discorda)':'Preferred element / damage (from Discord)','✔ Teraz wciśnij Ctrl+V':'✔ Now press Ctrl+V','albo przeciągnij obrazek / wybierz plik:':'or drag an image / pick a file:',
  'W schowku nie ma obrazka.':'There is no image in the clipboard.','W schowku nie ma obrazka. Zrób wycinek (Win+Shift+S) i spróbuj jeszcze raz.':'There is no image in the clipboard. Take a snip (Win+Shift+S) and try again.',
  'Przeglądarka nie pozwoliła odczytać schowka. Kliknij w pole obok i wciśnij Ctrl+V albo przeciągnij plik.':'The browser did not allow reading the clipboard. Click the box next to it and press Ctrl+V, or drag the file in.','Top 3':'Top 3','📷 Top 3 z rajdu (gdy nie hostujesz)':'📷 Raid top 3 (when you are not hosting)',
  'Po rajdzie zrób wycinek okienka z obrażeniami (Win+Shift+S) i wklej tutaj':'After the raid take a snip of the damage window (Win+Shift+S) and paste it here',
@@ -1476,7 +1538,7 @@ const EN_RE=[
  [/^🔴 Maraton trwa$/,'🔴 Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
  [/^(\d+) rajdów$/,(m,n)=>n+(n==='1'?' raid':' raids')],[/^\((\d+) rajdów\)$/,(m,n)=>'('+n+(n==='1'?' raid)':' raids)')],[/^Pominięte linijki \(nie wyglądają na zapis\): (\d+)$/,'Skipped lines (not sign-ups): $1'],
  [/^PSP: (.+)$/,(m,a)=>'PSP: '+trEN(a)],[/^Usunąć rajd (.+)\?$/,'Delete raid $1?'],[/^Usunąć SP (.+)\?$/,'Delete SP $1?'],[/^Usunąć PSP (.+)\?$/,'Delete PSP $1?'],[/^Usunąć (.+)\?$/,'Delete $1?'],
- [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],
+ [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^Discord: dodano (\d+), zaktualizowano (\d+)\.$/,'Discord: added $1, updated $2.'],[/^(.+): brak rozpoznanych SP$/,'$1: no SP recognised'],[/^✔ (:.+:) zapamiętane$/,'✔ $1 remembered'],
  [/^Połączono: (\d+) nowych maratonów(?: \((\d+) już było — pominięte\))?, (\d+) wspólnych graczy, (\d+) nowych \(w archiwum\)(?:, (\d+) nowych rajdów)?\.$/,(m,a,b,c,d,e)=>`Merged: ${a} new marathons${b?` (${b} already present — skipped)`:''}, ${c} shared players, ${d} new (in archive)${e?`, ${e} new raids`:''}.`],[/^Nie rozpoznano SP u: (.+) — dodaj SP z listy „\+ SP…”\.$/,'No SP recognised for: $1 — add the SP from the “+ SP…” list.'],
  [/^Wyczyścić listę \((\d+) graczy\)\?$/,'Clear the list ($1 players)?'],
  [/^Gracze trafią do archiwum: historia i ranking zostają, a gdy ktoś znowu się zapisze tym samym nickiem, wróci ze swoimi SP i PSP\.$/,'Players go to the archive: history and ranking are kept, and anyone signing up again with the same nick comes back with their SPs and PSPs.'],
