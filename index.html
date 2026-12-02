@@ -325,12 +325,12 @@ const ELEM_TEAMS=[
  ['WATER TEAM','water',[['PRI','pri','Start mobs / Platform mobs / Phase 1 / Phase 3'],['PRI','pri','Start mini / Platform mini / Phase 2'],['SEC','sec','Start mini / Phase 2'],['ELE','ele','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Jinn','jinn','Platform ele']]],
  ['SHADOW TEAM','shadow',[['ELE','ele','Start mini / Platform mini / Phase 2'],['PRI','pri','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Ragnar / Nezarun','shadowfall','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Akhenaton','akh','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Jinn','jinn','Platform ele']]],
  ['LIGHT TEAM','light',[['PRI','pri','Start mobs / Platform mobs / Phase 1 / Phase 3'],['SEC','sec','Platform mobs / Phase 3'],['ELE','ele','Start mini / Platform mini / Phase 2'],['Akhenaton','akh','Start mini / Platform mini / Phase 2'],['Jinn','jinn','Platform ele']]]];
-const A1='mobs 1 (1st) / mini 1 / mini 2 / boss 2',A2='mobs 1 (2nd) / ele / boss 1',B1='mobs 1 / ele / boss 1',B2='mini 1 / mini 2 / boss 2',C1='mini 1 / boss 1',C2='mini 2 / boss 2';
+const A1='Start mobs (1st) / Start mini / Platform mini / Phase 2',A2='Start mobs (2nd) / Platform ele / Phase 1',B1='Start mobs / Platform ele / Phase 1',B2='Start mini / Platform mini / Phase 2',C1='Start mini / Phase 1',C2='Platform mini / Phase 2';
 const ELEM_SPDEB=[['Crusader',['crusader'],A1],['Crusader',['crusader'],A2],['Wild Keeper',['wild-keeper'],A1],['Wild Keeper',['wild-keeper'],A2],
   ['Holy Mage',['holy-mage'],B1],['Holy Mage',['holy-mage'],B2],['Berserker / DK',['berserker','dragon-knight'],C1],['Berserker / DK',['berserker','dragon-knight'],C2],
   ['Dark Gunner',['dark-gunner'],C1],['Dark Gunner',['dark-gunner'],C2],['Demon Warrior',['demon-warrior'],B2],['Warrior',['warrior'],B1],['Warrior',['warrior'],B2],
-  ['Destroyer',['destroyer'],A1],['Destroyer',['destroyer'],A2],['Draconic Fist',['draconic-fist'],'mobs 1 / boss 2'],
-  ['Mystic Arts',['mystic-arts'],'mini 1 / mini 2 / boss 2 (2× MA: jeden mini 1, drugi mini 2)'],['Mystic Arts',['mystic-arts'],'mini 2 (drugi MA)']];
+  ['Destroyer',['destroyer'],A1],['Destroyer',['destroyer'],A2],['Draconic Fist',['draconic-fist'],'Start mobs / Phase 2'],
+  ['Mystic Arts',['mystic-arts'],'Start mini / Platform mini / Phase 2 (2× MA: jeden Start mini, drugi Platform mini)'],['Mystic Arts',['mystic-arts'],'Platform mini (drugi MA)']];
 const ELEM_DEB_SPS=[...new Set(ELEM_SPDEB.flatMap(x=>x[1]))].filter(x=>x!=='mystic-arts');
 const elemRoles=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:ELEM_DEB_SPS,psp,pspSoft:true,task}))),
@@ -338,7 +338,7 @@ const elemRoles=()=>[
 const DEFAULT_RAIDS = [
  {id:'giant-arma',tplV:3,name:'Giant Arma',bossEl:'none',prefEl:'',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
  {id:'ultimate-arma',tplV:3,name:'Ultimate Giant Arma',bossEl:'none',prefEl:'',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
- {id:'elemental',tplV:2,name:'Crusher Nezarun',bossEl:'',prefEl:'',prefTag:'debuff',pspNice:[],note:'20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze mobs 1.',roles:elemRoles()},
+ {id:'elemental',tplV:3,name:'Crusher Nezarun',bossEl:'',prefEl:'',prefTag:'debuff',pspNice:[],note:'20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.',roles:elemRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'',prefEl:'light',pspNice:[],note:'15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
  {id:'kirollas',tplV:6,name:'Kirollas',bossEl:'',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
  {id:'fernon',tplV:6,name:'Fernon',bossEl:'',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
@@ -367,7 +367,7 @@ function migrate(s){
       for(const w of old.split(/[\s,]+/)){const k=typeof matchPsp==='function'?matchPsp(w):null;if(k&&!p.psp.includes(k))p.psp.push(k);}}
   }
   for(const r of s.raids||[]){if(['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<3){r.roles=armaRoles();r.tplV=3;}
-    if(r.id==='elemental'&&(r.tplV||0)<2){r.roles=elemRoles();r.tplV=2;}
+    if(r.id==='elemental'&&(r.tplV||0)<3){r.roles=elemRoles();r.tplV=3;}
     if(r.id==='elemental'&&r.name==='Rajd żywiołów (20 os.)')r.name='Crusher Nezarun';
     if(['kirollas','fernon','carno'].includes(r.id)&&(r.tplV||0)<6){r.roles=smallRaid();r.tplV=6;}  // odśwież szablon Army
     r.pspNice??=[];delete r.onePsp;if(r.leverGroup!==undefined){for(const ro of r.roles)if(ro.group&&ro.group===r.leverGroup)ro.pspIn??=r.leverPspGroup||'';delete r.leverGroup;delete r.leverPspGroup;}
@@ -1704,13 +1704,13 @@ const EN_DICT={
  'Eksportuj do pliku':'Export to file','Przywróć domyślne SP, PSP i rajdy':'Restore default SPs, PSPs and raids',
  // notatki rajdów
  'Uzupełnij z wiki (moduły na 70/40/20% HP).':'Fill in from the wiki (modules at 70/40/20% HP).','Drużyna 2–12 graczy.':'Party of 2–12 players.',
- '20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze mobs 1.':
-  '20 players = 4 teams of 5 (Fire/Water/Shadow/Light). Each team only uses SPs of its element, ideally with debuffs (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). SP debuffs depend on the comp — always mobs 1.',
+ '20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.':
+  '20 players = 4 teams of 5 (Fire/Water/Shadow/Light). Each team only uses SPs of its element, ideally with debuffs (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). SP debuffs depend on the comp — always Start mobs.',
  '15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.':
   '15 players. 9 SP debuffers (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DDs on light SPs. Each debuff 2×: room 1 + boss 2 or boss 1 + boss 3.',
  'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — water SPs preferred.',
  'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — any light SP.',
- 'mini 2 (drugi MA)':'mini 2 (second MA)','mini 1 / mini 2 / boss 2 (2× MA: jeden mini 1, drugi mini 2)':'mini 1 / mini 2 / boss 2 (2× MA: one mini 1, the other mini 2)',
+ 'Platform mini (drugi MA)':'Platform mini (second MA)','Start mini / Platform mini / Phase 2 (2× MA: jeden Start mini, drugi Platform mini)':'Start mini / Platform mini / Phase 2 (2× MA: one Start mini, the other Platform mini)',
  // okienka
  'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','🖼 Pobierz grafikę':'🖼 Download image','📋 Kopiuj grafikę':'📋 Copy image',
  'Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).':'Image copied — paste it on Discord (Ctrl+V).','Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.':'The browser did not allow copying the image — use “Download image”.','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
