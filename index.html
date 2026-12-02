@@ -486,6 +486,8 @@ function emojiSp(name){
   const sp=matchSp(spaced);return sp&&norm(spaced).length>=4?sp:null;
 }
 function emojiPsp(name){const k=matchPsp(name.replace(/_/g,' '));if(k)return k;
+  const n=norm(name);   // np. "benevolentnezarun" zawiera "nezarun"
+  for(const [kk,v] of Object.entries(PSP))if([...v.alias,...v.cards,v.label].map(norm).some(a=>a.length>=5&&n.includes(a)))return kk;
   for(const w of name.replace(/([a-z])([A-Z])/g,'$1 $2').split(/[_\s]+/)){if(w.length<3)continue;const k2=matchPsp(w);if(k2)return k2;}return null;}   // Akhenaton_dog -> Akhenaton
 function parseDiscord(text){
   const blocks=[];let cur=null;
@@ -498,7 +500,7 @@ function parseDiscord(text){
       EMOJI_RE.lastIndex=0;
       const idx=line.search(/\bPSP\b/);const spPart=idx>=0?line.slice(0,idx):line,pspPart=idx>=0?line.slice(idx):'';
       for(const m of spPart.matchAll(EMOJI_RE)){const sp=emojiSp(m[1]);if(sp){if(!cur.p.sps.includes(sp.id))cur.p.sps.push(sp.id);}else{const k=emojiPsp(m[1]);if(k&&!cur.p.psp.includes(k))cur.p.psp.push(k);else if(!k)cur.unknown.push(m[1]);}}
-      for(const m of pspPart.matchAll(EMOJI_RE)){const k=emojiPsp(m[1]);if(k){if(!cur.p.psp.includes(k))cur.p.psp.push(k);}else{const sp=emojiSp(m[1]);if(!sp)cur.unknown.push(m[1]);}}
+      for(const m of pspPart.matchAll(EMOJI_RE)){if(ALL_RE.test(m[1])){cur.p.psp=Object.keys(PSP);continue;}const k=emojiPsp(m[1]);if(k){if(!cur.p.psp.includes(k))cur.p.psp.push(k);}else{const sp=emojiSp(m[1]);if(!sp)cur.unknown.push(m[1]);}}
       continue;
     }
     let m;
@@ -964,7 +966,12 @@ function assign(raid,teams){
   const isPh=ri=>!!R[ri].group;
   const memRi=R.map((r,i)=>i).filter(i=>!isPh(i)), phRi=R.map((r,i)=>i).filter(isPh);
   const size=memRi.reduce((a,i)=>a+(+R[i].count||0),0);
-  const fits=new Map(players.map(p=>[p.id,R.map(r=>eligibleSp(p,r))]));
+  // dopasowanie SP do pozycji; dla DD w rajdzie z preferowanym żywiołem wybierz SP tego żywiołu, jeśli gracz takie ma (np. Archmage zamiast Seera na Nezarunie)
+  const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c||!raid.prefEl||!(r.tags||[]).includes('dd')||c.sp?.el===raid.prefEl)return c;
+    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!sp||sp.el!==raid.prefEl||(r.el&&sp.el!==r.el))continue;
+      if((r.sps||[]).includes(sp.id)||(r.tags||[]).some(t=>sp.tags.includes(t)))return {...c,sp,idx:i,fallback:false};}
+    return c;};
+  const fits=new Map(players.map(p=>[p.id,R.map(r=>bestFit(p,r))]));
   const memFlex=new Map(players.map(p=>[p.id,memRi.filter(i=>fits.get(p.id)[i]).length]));
   const nice=(raid.pspNice||[]).filter(k=>PSP[k]);
   const mSlots=[],pSlots=[];
@@ -1082,6 +1089,16 @@ function assign(raid,teams){
   for(const si of mOrder)if(!owner[si]){const sl=mSlots[si];
     const c=players.filter(p=>!at.has(p.id)&&fits.get(p.id)[sl.ri]&&okTeam(p,sl)&&okPsp(p,sl.ri)).sort((x,y)=>mScore(y,sl)-mScore(x,sl));
     if(c.length){owner[si]=c[0];at.set(c[0].id,si);}}
+  // ---- 2b') Pozycje wymagające konkretnego SP (Berserker, Destroyer, WK…) mają pierwszeństwo przed zwykłym DD:
+  //          jeśli taka pozycja jest pusta, a ktoś z DD ma pasujące SP -> przesuń go (puste zostaje DD, nie np. dźwignia)
+  {const generic=ri=>(R[ri].tags||[]).includes('dd')&&!(R[ri].sps||[]).length&&!R[ri].psp;
+   for(let si=0;si<mSlots.length;si++){if(owner[si]||generic(mSlots[si].ri))continue;const sl=mSlots[si];
+     const cand=players.filter(p=>at.has(p.id)&&generic(mSlots[at.get(p.id)].ri)&&mSlots[at.get(p.id)].team===sl.team&&fits.get(p.id)[sl.ri]&&!fits.get(p.id)[sl.ri].noPsp&&okPsp(p,sl.ri))
+       .sort((x,y)=>score(y,R[sl.ri],raid,fits.get(y.id)[sl.ri])-score(x,R[sl.ri],raid,fits.get(x.id)[sl.ri]));
+     if(!cand.length)continue;const p=cand[0],old=at.get(p.id);owner[old]=null;owner[si]=p;at.set(p.id,si);
+     // zwolnione DD: spróbuj obsadzić kimś z rezerwy
+     const fill=players.filter(q=>!at.has(q.id)&&fits.get(q.id)[mSlots[old].ri]&&okTeam(q,mSlots[old])&&okPsp(q,mSlots[old].ri)).sort((x,y)=>mScore(y,mSlots[old])-mScore(x,mSlots[old]))[0];
+     if(fill){owner[old]=fill;at.set(fill.id,old);}}}
   // ---- 2c) Wyważenie podgrup (np. Fire/Water/Shadow/Light Team): zamiany graczy pasujących do dwóch teamów,
   //          tak żeby suma gwiazdek damage w podgrupach była jak najbardziej równa (preferowany żywioł jako drobny plus)
   if(memRi.some(ri=>R[ri].team)){
@@ -1125,8 +1142,11 @@ function assign(raid,teams){
   const groups=[...new Set(phRi.map(i=>R[i].group))];
   const res=[...Array(teams)].map(()=>({mem:memRi.map(ri=>({role:R[ri],list:[]})),phases:groups.map(g=>({g,items:phRi.filter(i=>R[i].group===g).map(ri=>({role:R[ri],ri,list:[]}))}))}));
   mSlots.forEach((sl,i)=>{const p=owner[i];res[sl.team].mem[memRi.indexOf(sl.ri)].list.push(p?{p,c:fits.get(p.id)[sl.ri]}:null);});
-  pSlots.forEach((sl,i)=>{const p=ph[i];const g=groups.indexOf(R[sl.ri].group);
-    res[sl.team].phases[g].items.find(x=>x.ri===sl.ri).list.push(p?{p,c:fits.get(p.id)[sl.ri]}:null);});
+  res.forEach(tm=>tm.mem.forEach(m=>m.list.sort((a,b)=>(!a)-(!b))));   // puste miejsca na końcu listy
+  pSlots.forEach((sl,i)=>{const p=ph[i];const g=groups.indexOf(R[sl.ri].group),r=R[sl.ri];
+    // pozycja bez wymagań co do SP (np. PRI na Nezarunie): pokaż SP, którym gracz gra w składzie
+    const mc=p&&at.has(p.id)&&!(r.sps||[]).length&&!(r.tags||[]).length?fits.get(p.id)[mSlots[at.get(p.id)].ri]:null;
+    res[sl.team].phases[g].items.find(x=>x.ri===sl.ri).list.push(p?{p,c:mc?{...fits.get(p.id)[sl.ri],sp:mc.sp,idx:mc.idx}:fits.get(p.id)[sl.ri]}:null);});
   const inTeam=memRi.length?(p=>at.has(p.id)):(p=>lock.has(p.id));
   const teamIdx=p=>memRi.length?mSlots[at.get(p.id)].team:lock.get(p.id);
   res.forEach((tm,t)=>{tm.nice=nice.map(k=>({k,list:players.filter(p=>inTeam(p)&&teamIdx(p)===t&&p.psp.includes(k))}));});
