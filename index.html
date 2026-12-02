@@ -509,8 +509,9 @@ function renderEmojiMap(list){
   if(!list.length){$('#emojiMap').innerHTML='';return;}
   const opts='<option value="">— wybierz —</option><optgroup label="SP">'+S.sps.map(x=>`<option value="sp:${x.id}">${esc(x.name)}</option>`).join('')+
     '</optgroup><optgroup label="PSP">'+Object.entries(PSP).map(([k,v])=>`<option value="psp:${k}">${esc(v.label)}</option>`).join('')+'</optgroup><option value="skip">(pomiń — to nie SP/PSP)</option>';
-  $('#emojiMap').innerHTML=`<div class="warn small" style="margin-top:8px"><b>Nieznane emoji z Discorda</b> — wybierz, czym są (program zapamięta), a potem kliknij „Dodaj” jeszcze raz:
-    ${list.map(n=>`<div class="row" style="margin:4px 0"><code>:${esc(n)}:</code> → <select data-emoji="${esc(n)}">${opts}</select></div>`).join('')}</div>`;
+  $('#emojiMap').innerHTML=`<details class="small mut" style="margin-top:6px"><summary>Pominięto nieznane emoji: ${list.length} (opcjonalnie: przypisz je do SP/PSP)</summary>
+    ${list.map(n=>`<div class="row" style="margin:4px 0"><code>:${esc(n)}:</code> → <select data-emoji="${esc(n)}">${opts}</select></div>`).join('')}
+    <div>Po przypisaniu kliknij „Dodaj” jeszcze raz.</div></details>`;
 }
 
 function mergePlayer(np){
@@ -534,7 +535,7 @@ $('#quickAdd').onclick=()=>{
     for(const b of bl){mergePlayer(b.p)==='add'?added++:upd++;if(!b.p.sps.length)msgs.push(b.p.name+': brak rozpoznanych SP');}
     save();renderPlayers();renderEmojiMap(unk);
     $('#quickMsg').innerHTML=`Discord: dodano ${added}, zaktualizowano ${upd}.`+(msgs.length?'<br><span style="color:var(--bad)">'+msgs.map(esc).join('<br>')+'</span>':'');
-    if(!unk.length&&!msgs.length)$('#quick').value='';
+    if(!msgs.length)$('#quick').value='';
     return;
   }
   for(const l of lines){
@@ -921,7 +922,10 @@ function score(p,role,raid,cand){
   if(cand.fallback)s-=20;
   if(cand.noPsp)s-=25;
   if(p.prefEl&&cand.sp?.el===p.prefEl)s+=1;                      // gracz woli SP tego żywiołu (z zapisu)
-  if(p.stars&&(role.tags||[]).includes('dd'))s+=(p.stars-3)*0.6;   // deklarowany damage przy pozycjach DD                       // bez wymaganego PSP tylko w ostateczności
+  // deklarowany damage (gwiazdki z Discorda): mocni na DD, słabsi na supporty / debuffy z SP
+  if(p.stars){const st=p.stars-3,tags=role.tags||[];
+    if(tags.includes('dd'))s+=st*1.5;
+    else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;}
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
@@ -1030,7 +1034,7 @@ function assign(raid,teams){
   const owner=new Array(mSlots.length).fill(null),at=new Map();
   const okTeam=(p,sl)=>!lock.has(p.id)||lock.get(p.id)===sl.team;
   function tryP(p,seen){
-    const opts=mSlots.map((x,i)=>i).filter(i=>okTeam(p,mSlots[i])&&fits.get(p.id)[mSlots[i].ri]&&okPsp(p,mSlots[i].ri));
+    const opts=mSlots.map((x,i)=>i).filter(i=>okTeam(p,mSlots[i])&&fits.get(p.id)[mSlots[i].ri]&&okPsp(p,mSlots[i].ri)).sort((x,y)=>score(p,R[mSlots[y].ri],raid,fits.get(p.id)[mSlots[y].ri])-score(p,R[mSlots[x].ri],raid,fits.get(p.id)[mSlots[x].ri]));   // najlepsze miejsce dla gracza (np. 5★ -> DD, nie support)
     for(const i of opts){if(seen.has(i))continue;seen.add(i);
       if(!owner[i]||tryP(owner[i],seen)){owner[i]=p;at.set(p.id,i);return true;}}
     return false;
@@ -1054,6 +1058,34 @@ function assign(raid,teams){
   for(const si of mOrder)if(!owner[si]){const sl=mSlots[si];
     const c=players.filter(p=>!at.has(p.id)&&fits.get(p.id)[sl.ri]&&okTeam(p,sl)&&okPsp(p,sl.ri)).sort((x,y)=>mScore(y,sl)-mScore(x,sl));
     if(c.length){owner[si]=c[0];at.set(c[0].id,si);}}
+  // ---- 2c) Wyważenie podgrup (np. Fire/Water/Shadow/Light Team): zamiany graczy pasujących do dwóch teamów,
+  //          tak żeby suma gwiazdek damage w podgrupach była jak najbardziej równa (preferowany żywioł jako drobny plus)
+  if(memRi.some(ri=>R[ri].team)){
+    const starsOf=p=>p.stars||3;
+    for(let t=0;t<teams;t++){
+      const idx=mSlots.map((sl,i)=>i).filter(i=>mSlots[i].team===t&&R[mSlots[i].ri].team&&owner[i]);
+      const groups=[...new Set(idx.map(i=>R[mSlots[i].ri].team))];if(groups.length<2)continue;
+      const cost=()=>{const sum={};for(const g of groups)sum[g]=0;let pref=0,q=0;
+        for(const i of idx){const p=owner[i],r=R[mSlots[i].ri];sum[r.team]+=starsOf(p);if(p.prefEl&&r.el===p.prefEl)pref++;q+=fits.get(p.id)[mSlots[i].ri].noPsp?1:0;}
+        const v=Object.values(sum),m=v.reduce((a,b)=>a+b,0)/v.length;return v.reduce((a,b)=>a+(b-m)**2,0)-0.5*pref+50*q;};
+      let cur=cost(),improved=true,guard=0;
+      while(improved&&guard++<200){improved=false;
+        for(let x=0;x<idx.length&&!improved;x++)for(let y=x+1;y<idx.length&&!improved;y++){
+          const i=idx[x],j=idx[y],a=owner[i],b=owner[j];if(R[mSlots[i].ri].team===R[mSlots[j].ri].team)continue;
+          const fa=fits.get(a.id)[mSlots[j].ri],fb=fits.get(b.id)[mSlots[i].ri];
+          if(!fa||!fb||!okPsp(a,mSlots[j].ri)||!okPsp(b,mSlots[i].ri))continue;
+          owner[i]=b;owner[j]=a;const c2=cost();
+          if(c2<cur-1e-9){cur=c2;at.set(a.id,j);at.set(b.id,i);improved=true;}else{owner[i]=a;owner[j]=b;}
+        }
+        // zamiana gracza ze składu z rezerwowym tego samego "poziomu dopasowania" też może wyrównać teamy
+        if(!improved)for(const i of idx){const a=owner[i],sl=mSlots[i];
+          for(const b of players){if(at.has(b.id)||lock.has(b.id))continue;const fb=fits.get(b.id)[sl.ri];if(!fb||fb.noPsp&&!fits.get(a.id)[sl.ri].noPsp||!okPsp(b,sl.ri))continue;
+            if(Math.abs(mScore(b,sl)-mScore(a,sl))>1.6)continue;     // nie zamieniaj wyraźnie lepszego na gorszego
+            owner[i]=b;const c2=cost();if(c2<cur-1e-9){cur=c2;at.delete(a.id);at.set(b.id,i);improved=true;break;}owner[i]=a;}
+          if(improved)break;}
+      }
+    }
+  }
   // ---- 3) Dopełnienie pustych zadań ludźmi ze składu (te same zasady)
   if(memRi.length){
     used.clear();busy.clear();teamOf.clear();refc.clear();pin.clear();pspAt.clear();optAt.clear();teamN.fill(0);
@@ -1107,7 +1139,8 @@ $('#arun').onclick=()=>{
     const el=x.c.sp?.el||playerEl(x.p);
     const bk=showPsp?brings(x.p):'';
     const np=x.c.noPsp?' <span class="small" style="color:var(--bad)">(bez PSP)</span>':'';
-    return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${task}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp?pspBadge(bk):''}</td></tr>`,
+    const stH=x.p.stars?` <span class="small" style="color:var(--acc)" title="Damage z zapisu">${'★'.repeat(x.p.stars)}</span>`:'';
+    return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp?pspBadge(bk):''}</td></tr>`,
             t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:role.name)}] ${x.p.name} — ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}${role.task?' **['+role.task+']**':''}\n`};
   };
   const head=(g)=>`<tr><td colspan="3" style="padding-top:12px;font-weight:800;color:var(--acc)">${esc(g)}</td></tr>`;
@@ -1117,7 +1150,8 @@ $('#arun').onclick=()=>{
     if(team.mem.length){const sub=team.mem.some(m=>m.role.team);let lastSub=null;
       if(!sub){html+=head('SKŁAD');txt+='\n**TEAM**\n';}
       team.mem.forEach(({role,list})=>{
-        if(sub&&role.team!==lastSub){lastSub=role.team;html+=head(role.team||'SKŁAD');txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
+        if(sub&&role.team!==lastSub){lastSub=role.team;const ps=team.mem.filter(m=>m.role.team===role.team).flatMap(m=>m.list.filter(Boolean).map(x=>x.p));
+          const ssum=ps.reduce((a,p)=>a+(p.stars||0),0);html+=head((role.team||'SKŁAD')+(ps.some(p=>p.stars)?` — ★${ssum}`:''));txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
         list.forEach(x=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;const l=line(role,x,true);html+=l.h;txt+=l.t;});});}
     team.phases.forEach(ph=>{html+=head(ph.g);let t='';
       ph.items.forEach(({role,list})=>list.forEach(x=>{if(!x&&!role.optional)missingPh++;const l=line(role,x);html+=l.h;t+=l.t;}));
@@ -1506,7 +1540,7 @@ const EN_DICT={
  'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — any light SP.',
  'mini 2 (drugi MA)':'mini 2 (second MA)','mini 1 / mini 2 / boss 2 (2× MA: jeden mini 1, drugi mini 2)':'mini 1 / mini 2 / boss 2 (2× MA: one mini 1, the other mini 2)',
  // okienka
- 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','Zapisy z Discorda:':'Discord sign-ups:','zaznacz wpisy na Discordzie (od':'select the entries on Discord (from','do':'to',
+ 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','Po przypisaniu kliknij „Dodaj” jeszcze raz.':'After assigning, click “Add” again.','Damage z zapisu':'Damage from sign-up','Zapisy z Discorda:':'Discord sign-ups:','zaznacz wpisy na Discordzie (od':'select the entries on Discord (from','do':'to',
  '), Ctrl+C i wklej tutaj — program odczyta nick, SP i PSP z emoji, preferowany żywioł i gwiazdki damage. Można wkleić całą listę naraz.':'), Ctrl+C and paste here — the tool reads the nick, SPs and PSPs from the emoji, the preferred element and damage stars. You can paste the whole list at once.',
  '— wybierz —':'— choose —','(pominąć — to nie SP/PSP)':'(skip — not an SP/PSP)','(pomiń — to nie SP/PSP)':'(skip — not an SP/PSP)','Nieznane emoji z Discorda':'Unknown Discord emoji',
  '— wybierz, czym są (program zapamięta), a potem kliknij „Dodaj” jeszcze raz:':'— choose what they are (the tool will remember), then click “Add” again:','Preferowany żywioł / damage (z Discorda)':'Preferred element / damage (from Discord)','✔ Teraz wciśnij Ctrl+V':'✔ Now press Ctrl+V','albo przeciągnij obrazek / wybierz plik:':'or drag an image / pick a file:',
@@ -1538,7 +1572,7 @@ const EN_RE=[
  [/^🔴 Maraton trwa$/,'🔴 Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
  [/^(\d+) rajdów$/,(m,n)=>n+(n==='1'?' raid':' raids')],[/^\((\d+) rajdów\)$/,(m,n)=>'('+n+(n==='1'?' raid)':' raids)')],[/^Pominięte linijki \(nie wyglądają na zapis\): (\d+)$/,'Skipped lines (not sign-ups): $1'],
  [/^PSP: (.+)$/,(m,a)=>'PSP: '+trEN(a)],[/^Usunąć rajd (.+)\?$/,'Delete raid $1?'],[/^Usunąć SP (.+)\?$/,'Delete SP $1?'],[/^Usunąć PSP (.+)\?$/,'Delete PSP $1?'],[/^Usunąć (.+)\?$/,'Delete $1?'],
- [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^Discord: dodano (\d+), zaktualizowano (\d+)\.$/,'Discord: added $1, updated $2.'],[/^(.+): brak rozpoznanych SP$/,'$1: no SP recognised'],[/^✔ (:.+:) zapamiętane$/,'✔ $1 remembered'],
+ [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^Pominięto nieznane emoji: (\d+) \(opcjonalnie: przypisz je do SP\/PSP\)$/,'Skipped unknown emoji: $1 (optional: assign them to SP/PSP)'],[/^Discord: dodano (\d+), zaktualizowano (\d+)\.$/,'Discord: added $1, updated $2.'],[/^(.+): brak rozpoznanych SP$/,'$1: no SP recognised'],[/^✔ (:.+:) zapamiętane$/,'✔ $1 remembered'],
  [/^Połączono: (\d+) nowych maratonów(?: \((\d+) już było — pominięte\))?, (\d+) wspólnych graczy, (\d+) nowych \(w archiwum\)(?:, (\d+) nowych rajdów)?\.$/,(m,a,b,c,d,e)=>`Merged: ${a} new marathons${b?` (${b} already present — skipped)`:''}, ${c} shared players, ${d} new (in archive)${e?`, ${e} new raids`:''}.`],[/^Nie rozpoznano SP u: (.+) — dodaj SP z listy „\+ SP…”\.$/,'No SP recognised for: $1 — add the SP from the “+ SP…” list.'],
  [/^Wyczyścić listę \((\d+) graczy\)\?$/,'Clear the list ($1 players)?'],
  [/^Gracze trafią do archiwum: historia i ranking zostają, a gdy ktoś znowu się zapisze tym samym nickiem, wróci ze swoimi SP i PSP\.$/,'Players go to the archive: history and ranking are kept, and anyone signing up again with the same nick comes back with their SPs and PSPs.'],
