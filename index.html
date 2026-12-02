@@ -122,6 +122,7 @@ tr.off td{opacity:.4}
       <button class="g" id="aimg">🖼 Pobierz grafikę</button><button class="g" id="aimgc">📋 Kopiuj grafikę</button>
       <button class="b" id="asave" style="background:var(--ok)">▶ Start maratonu</button>
       <label class="small" title="Gracze z lepszymi wynikami (top 3, oceny) mają pierwszeństwo, gdy chętnych jest więcej niż miejsc"><input type="checkbox" id="ahist"> pierwszeństwo wg historii</label>
+      <label class="small" title="Przy nadmiarze chętnych wchodzą wcześniej zapisani — o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)"><input type="checkbox" id="afirst"> kto pierwszy, ten lepszy</label>
     </div>
     <div id="ainfo" class="small mut"></div>
   </div>
@@ -153,7 +154,7 @@ tr.off td{opacity:.4}
 <section id="history" class="tab">
   <div class="card">
     <h2>Baza graczy — kto jest naprawdę dobry</h2>
-    <p class="mut small">Punkty z top 3 (1. miejsce = 3 pkt, 2. = 2, 3. = 1). „% top 3” = w ilu rajdach gracz był w top 3. „🔭 Cudze” = miejsca w top 3 z rajdów, których nie hostowałeś (zakładka Top 3). Kliknij nagłówek, by sortować.</p>
+    <p class="mut small">Punkty z top 3 (1. miejsce = 3 pkt, 2. = 2, 3. = 1). „% top 3” = w ilu rajdach gracz był w top 3. „🔭 Cudze” = miejsca w top 3 z rajdów, których nie hostowałeś (zakładka Top 3). „Śr. % dmg” = średni udział w obrażeniach z okienka Damage Meter (gdy gracz był w top 3). „💡 ★” = sugerowane gwiazdki po min. 3 rajdach: jak często gracz jest w top 3 w porównaniu z oczekiwaniami (w składzie 8 os. przeciętnie ~37%, w 20 os. ~15%). Kliknij nagłówek, by sortować.</p>
     <div class="scroll"><table id="rank"></table></div>
   </div>
   <div id="sessions"></div>
@@ -362,6 +363,7 @@ function migrate(s){
   if(PSP.hip&&['Hip Swing / Horned Club','Lucy / Ragnar'].includes(PSP.hip.label))PSP.hip=clone(DEFAULT_PSP.hip);
   for(const k of ['hip','shadowfall'])if(PSP[k]&&['Shadowfall','Lucy','Ragnar'].includes(PSP[k].label))PSP[k]=clone(DEFAULT_PSP[k]);
   for(const [k,v] of Object.entries(DEFAULT_PSP)){if(!PSP[k])PSP[k]=clone(v);else if(v.extra&&PSP[k].extra===undefined){PSP[k].extra=true;if(/uzupełnij/.test(PSP[k].desc))PSP[k].desc=v.desc;PSP[k].cards=v.cards;}}
+  (s.players||[]).forEach((p,i)=>{p.signedAt??=i+1;});   // starsze dane: kolejność = kolejność na liście
   for(const p of s.players||[]){
     if(!Array.isArray(p.psp)){const old=String(p.psp||'');p.psp=[];
       for(const w of old.split(/[\s,]+/)){const k=typeof matchPsp==='function'?matchPsp(w):null;if(k&&!p.psp.includes(k))p.psp.push(k);}}
@@ -517,10 +519,12 @@ function renderEmojiMap(list){
 
 function mergePlayer(np){
   const ex=findPlayer(np.name);
-  if(ex){ex.archived=false;for(const s of np.sps)if(!ex.sps.includes(s))ex.sps.push(s);if(np.el)ex.el=np.el;if(np.prefEl)ex.prefEl=np.prefEl;if(np.stars)ex.stars=np.stars;
+  if(ex){if(ex.archived||!ex.active)ex.signedAt=signStamp();ex.archived=false;for(const s of np.sps)if(!ex.sps.includes(s))ex.sps.push(s);if(np.el)ex.el=np.el;if(np.prefEl)ex.prefEl=np.prefEl;if(np.stars)ex.stars=np.stars;
     for(const k of np.psp)if(!ex.psp.includes(k))ex.psp.push(k);for(const t of np.tags)if(!ex.tags.includes(t))ex.tags.push(t);ex.active=true;return 'upd';}
-  S.players.push(np);return 'add';
+  np.signedAt=signStamp();S.players.push(np);return 'add';
 }
+// znacznik kolejności zapisu (rosnący także przy dodawaniu wielu graczy w tej samej milisekundzie)
+let _lastStamp=0;function signStamp(){_lastStamp=Math.max(Date.now(),_lastStamp+1);return _lastStamp;}
 $('#emojiMap').addEventListener('change',e=>{
   const n=e.target.dataset.emoji,v=e.target.value;if(!n||!v)return;
   if(v==='skip'){S.emojiSkip=[...new Set([...(S.emojiSkip||[]),n])];}
@@ -704,9 +708,9 @@ function parseTop3(text){
   }
   return out;
 }
-let t3Dmg=[null,null,null];
+let t3Dmg=[null,null,null],t3Pct=[null,null,null];
 function t3Fill(rows){
-  t3Dmg=[null,null,null];
+  t3Dmg=[null,null,null];t3Pct=rows.map(r=>r?.pct??null);
   document.querySelectorAll('[data-t3]').forEach((inp,i)=>{const r=rows[i];const m=r&&r.name&&matchName(r.name);inp.value=r&&r.name?(m?m.name:r.name):'';t3Dmg[i]=r?.dmg??null;});
   t3HintUpd();document.querySelector('[data-t3="0"]').focus();
 }
@@ -740,13 +744,13 @@ function rowBands(c){
 // wiersze "1. Sina 22.1M (14.2%)" -> {rank, name, dmg}; tylko miejsca 1-3 (okienko pokazuje też własną pozycję, np. 7.)
 function parseMeter(text){
   const out=[];
-  const re=/(?:^|[\s|([{'"‘’“”])([1-9])\s*[.,:]?\s*([0-9A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ_][\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ]{1,15})(?:\s+(\d{1,3}[.,]\d)\s*([MKmk]))?/g;
+  const re=/(?:^|[\s|([{'"‘’“”])([1-9])\s*[.,:]?\s*([0-9A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ_][\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ]{1,15})(?:\s+(\d{1,3}[.,]\d)\s*([MKmk])(?:\s*\(?\s*(\d{1,2}[.,]\d)\s*%)?)?/g;
   let m;
   while((m=re.exec(text))){
     const rank=+m[1];if(rank<1||rank>3)continue;
     let name=m[2].replace(/^5(?=[a-z])/,'S').replace(/^0(?=[a-z])/,'O').replace(/^1(?=[a-z])/,'l');   // OCR: 5ina -> Sina
     if(!/^[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(name)||T3_SKIP.test(name))continue;   // nick zaczyna się od litery ("34M" to nie nick)
-    out.push({rank,name,dmg:m[3]?m[3].replace(',','.')+m[4].toUpperCase():null});
+    out.push({rank,name,dmg:m[3]?m[3].replace(',','.')+m[4].toUpperCase():null,pct:m[5]?+m[5].replace(',','.'):null});
   }
   return out;
 }
@@ -757,8 +761,8 @@ async function readMeter(file,status){
   status&&status('Wczytuję moduł OCR…');const w=await getOcr();status&&status('Odczytuję tekst…');
   // kilka przebiegów (2 powiększenia × kilka trybów); dla każdego miejsca wygrywa najczęstszy nick, znani gracze mają pierwszeństwo
   const scales=[...new Set([Math.min(4,2400/img.width),Math.min(6,3200/img.width)].map(x=>Math.max(1,Math.round(x*10)/10)))];
-  const votes=[{},{},{}],dmg=[null,null,null],texts=[];
-  const add=t=>{texts.push(t);for(const r of parseMeter(t)){const v=votes[r.rank-1];v[r.name]=(v[r.name]||0)+1;if(r.dmg&&!dmg[r.rank-1])dmg[r.rank-1]=r.dmg;}};
+  const votes=[{},{},{}],dmg=[null,null,null],pct=[null,null,null],texts=[];
+  const add=t=>{texts.push(t);for(const r of parseMeter(t)){const v=votes[r.rank-1];v[r.name]=(v[r.name]||0)+1;if(r.dmg&&!dmg[r.rank-1])dmg[r.rank-1]=r.dmg;if(r.pct!=null&&pct[r.rank-1]==null&&r.pct<=100)pct[r.rank-1]=r.pct;}};
   const enough=()=>votes.every(v=>Object.values(v).some(n=>n>=2));
   for(const sc of scales){const g=prepMeter(img,sc),b=otsuCanvas(g);
     for(const [cv,psm] of [[g,'6'],[g,'11'],[b,'6'],[b,'11']]){await w.setParameters({tessedit_pageseg_mode:psm});add((await w.recognize(cv)).data.text);}
@@ -770,7 +774,7 @@ async function readMeter(file,status){
     // ten sam gracz zapisany różnie przez OCR (np. Kyoden / Skyoden) -> sumuj głosy po dopasowaniu do znanych graczy
     const agg={};for(const [n,cnt] of c){const m=matchName(n);const key=m?m.name:n;agg[key]=(agg[key]||0)+cnt+(m?0.5:0);}
     return Object.entries(agg).sort((a,b)=>b[1]-a[1])[0][0];};
-  return {url,rows:votes.map((v,i)=>{const n=pick(v);return n?{name:n,dmg:dmg[i]}:null;}),text:texts.sort((a,b)=>parseMeter(b).length-parseMeter(a).length)[0].trim()};
+  return {url,rows:votes.map((v,i)=>{const n=pick(v);return n?{name:n,dmg:dmg[i],pct:pct[i]}:null;}),text:texts.sort((a,b)=>parseMeter(b).length-parseMeter(a).length)[0].trim()};
 }
 async function t3Ocr(file){
   if(!file||!file.type.startsWith('image/'))return;
@@ -796,7 +800,7 @@ function t3Save(){
   const ids=names.map(n=>{if(!n)return '';let p=matchName(n);
     if(!p){p={id:uid(),name:n,sps:[],el:'',psp:[],tags:[],active:false,archived:true};S.players.push(p);}   // nowy gracz -> archiwum (nie zaśmieca listy)
     return p.id;});
-  const se=t3Session();se.runs.push({top:ids,dmg:t3Dmg.slice()});ids.forEach(id=>{if(id&&!se.team.includes(id))se.team.push(id);});
+  const se=t3Session();se.runs.push({top:ids,dmg:t3Dmg.slice(),pct:t3Pct.slice()});ids.forEach(id=>{if(id&&!se.team.includes(id))se.team.push(id);});
   save();document.querySelectorAll('[data-t3]').forEach(i=>i.value='');t3Dmg=[null,null,null];$('#t3Hint').innerHTML='';
   $('#t3Img').style.display='none';$('#t3Text').textContent='';$('#t3Status').innerHTML='<span style="color:var(--ok)">Zapisano ✔ — wklej kolejny screen.</span>';
   renderTop3();$('#t3Drop .pastebox').focus();
@@ -830,14 +834,14 @@ function spOptions(sel){
 }
 function renderPlayers(){
   const f=norm($('#pfilter').value||'');
-  const showA=$('#pArch')?.checked;
+  const showA=$('#pArch')?.checked;const ord=signupOrder();const HS=histStats();
   const list=S.players.filter(p=>(showA?p.archived:!p.archived)).filter(p=>!f||norm(p.name).includes(f)||p.sps.some(id=>norm(spById(id)?.name||'').includes(f)));
   const cur=S.players.filter(p=>!p.archived),nA=S.players.length-cur.length;
   $('#pcount').textContent=showA?`(archiwum: ${nA})`:`(${cur.filter(p=>p.active).length} obecnych / ${cur.length})`;
   $('#pArchN').textContent=nA;
   $('#ptable').innerHTML=list.map(p=>`<tr class="${p.active&&!p.archived?'':'off'}" data-id="${p.id}">
     <td>${p.archived?`<button class="g" data-restore title="Przywróć na listę">↩</button>`:`<input type="checkbox" data-f="active" ${p.active?'checked':''}>`}</td>
-    <td><input data-f="name" value="${esc(p.name)}" style="width:120px"><div class="small" style="margin-top:3px">${starsSelect(p,'data-f="stars"')} ${p.prefEl?`<span title="Preferowany żywioł (z Discorda)">${elBadge(p.prefEl)}</span>`:''}</div></td>
+    <td>${ord.has(p.id)?`<span class="small mut" title="Kolejność zapisu">#${ord.get(p.id)+1}</span> `:''}<input data-f="name" value="${esc(p.name)}" style="width:120px"><div class="small" style="margin-top:3px">${starsSelect(p,'data-f="stars"')}${(()=>{const x=HS[p.id];return x?.sugg&&x.sugg!==starsOf(p)?` <button class="g" data-sugg="${x.sugg}" style="padding:1px 6px" title="Sugerowane z historii: top 3 ${x.htop}× w ${x.runs} rajdach (oczekiwane ${x.exp.toFixed(1)})${x.avgPct!=null?', śr. '+x.avgPct.toFixed(1)+'% dmg':''}">💡 ${'★'.repeat(x.sugg)}</button>`:'';})()} ${p.prefEl?`<span title="Preferowany żywioł (z Discorda)">${elBadge(p.prefEl)}</span>`:''}</div></td>
     <td class="small" ${playerClass(p).includes('/')?'style="color:var(--bad)" title="SP z różnych klas — to na pewno ta sama postać?"':''}>${esc(playerClass(p))}</td>
     ${[0,1].map(i=>{const sp=spById(p.sps[i]);return `<td style="white-space:nowrap"><select data-f="sp${i}" style="width:140px" ${i&&!p.sps[0]?'disabled':''}>${spOptions(p.sps[i]||'').replace('+ SP…','—')}</select> ${sp?elBadge(sp.el):''}${i===1&&p.sps.length>2?` <span class="mut small" title="${esc(p.sps.slice(2).map(id=>spById(id)?.name).join(', '))}">+${p.sps.length-2}</span>`:''}</td>`;}).join('')}
     <td><select data-f="el"><option value="">auto (${ELS[spById(p.sps[0])?.el||'none']})</option>${Object.entries(ELS).map(([k,v])=>`<option value="${k}" ${p.el===k?'selected':''}>${v}</option>`).join('')}</select></td>
@@ -849,7 +853,7 @@ function renderPlayers(){
 $('#ptable').addEventListener('change',e=>{
   const tr=e.target.closest('tr');if(!tr)return;const p=S.players.find(x=>x.id===tr.dataset.id);if(!p)return;
   const f=e.target.dataset.f;
-  if(f==='active')p.active=e.target.checked;
+  if(f==='active'){p.active=e.target.checked;if(p.active)p.signedAt=signStamp();}
   else if(f==='name'){p.name=e.target.value.trim();splitNick(p);}
   else if(f==='stars')p.stars=e.target.value?+e.target.value:undefined;
   else if(f==='el')p.el=e.target.value;
@@ -866,6 +870,7 @@ $('#ptable').addEventListener('click',e=>{
   const tr=e.target.closest('tr');if(!tr)return;const p=S.players.find(x=>x.id===tr.dataset.id);if(!p)return;
   if(e.target.dataset.rm){e.preventDefault();p.sps=p.sps.filter(x=>x!==e.target.dataset.rm);}
   else if(e.target.dataset.up){e.preventDefault();const i=+e.target.dataset.up;const [s]=p.sps.splice(i,1);p.sps.unshift(s);}
+  else if(e.target.dataset.sugg){p.stars=+e.target.dataset.sugg;}
   else if(e.target.hasAttribute('data-restore')){p.archived=false;p.active=true;}
   else if(e.target.hasAttribute('data-del')){if(!confirm('Usunąć '+p.name+'?'))return;S.players=S.players.filter(x=>x!==p);}
   else return;
@@ -882,7 +887,7 @@ $('#allOn').onclick=()=>{S.players.forEach(p=>{if(!p.archived)p.active=true;});s
 $('#allOff').onclick=()=>{S.players.forEach(p=>{if(!p.archived)p.active=false;});save();renderPlayers();};
 $('#fixNicks').onclick=()=>{let n=0;const bad=[];for(const p of S.players){if(splitNick(p))n++;else if(!p.sps.length)bad.push(p.name);}
   save();renderPlayers();alert(`Poprawiono ${n} graczy.`+(bad.length?`\nNie rozpoznano SP u: ${bad.join(', ')} — dodaj SP z listy „+ SP…”.`:''));};
-$('#addEmpty').onclick=()=>{S.players.push({id:uid(),name:'Nowy',sps:[],el:'',psp:[],tags:[],active:true});save();renderPlayers();};
+$('#addEmpty').onclick=()=>{S.players.push({id:uid(),name:'Nowy',sps:[],el:'',psp:[],tags:[],active:true,signedAt:signStamp()});save();renderPlayers();};
 
 /* ===================== ALGORYTM PRZYDZIAŁU ===================== */
 // Zwraca najlepszy SP gracza pasujący do roli (lub null). Tag gracza też kwalifikuje.
@@ -911,14 +916,16 @@ function eligibleSpCore(p,role){
 /* ===================== HISTORIA ===================== */
 let HIST=null;
 function histStats(){
-  const st={};const g=id=>st[id]??={runs:0,t1:0,t2:0,t3:0,pts:0,rs:[],notes:[],sessions:0,htop:0,obs:0};
+  const st={};const g=id=>st[id]??={runs:0,t1:0,t2:0,t3:0,pts:0,rs:[],notes:[],sessions:0,htop:0,obs:0,exp:0,pcts:[]};
   for(const se of S.history||[]){
     const obs=!!se.observed;   // rajd obserwowany (nie hostowany): znamy tylko top 3
-    if(!obs)for(const id of se.team){const x=g(id);x.sessions++;x.runs+=se.runs.length;}
+    if(!obs)for(const id of se.team){const x=g(id);x.sessions++;x.runs+=se.runs.length;x.exp+=se.runs.length*Math.min(1,3/Math.max(3,se.team.length));}   // oczekiwane top 3 przy losowym wyniku
     for(const id of se.team){const x=g(id);if(se.ratings?.[id])x.rs.push(+se.ratings[id]);if(se.notes?.[id])x.notes.push(se.notes[id]);}
-    for(const r of se.runs)r.top.forEach((id,i)=>{if(!id)return;const x=g(id);x['t'+(i+1)]++;x.pts+=3-i;obs?x.obs++:x.htop++;});
+    for(const r of se.runs)r.top.forEach((id,i)=>{if(!id)return;const x=g(id);x['t'+(i+1)]++;x.pts+=3-i;obs?x.obs++:x.htop++;if(r.pct?.[i]!=null)x.pcts.push(r.pct[i]);});
   }
-  for(const x of Object.values(st)){x.top=x.t1+x.t2+x.t3;x.share=x.runs?x.htop/x.runs:0;x.avg=x.rs.length?x.rs.reduce((a,b)=>a+b,0)/x.rs.length:null;}
+  for(const x of Object.values(st)){x.top=x.t1+x.t2+x.t3;x.share=x.runs?x.htop/x.runs:0;x.avgPct=x.pcts.length?x.pcts.reduce((a,b)=>a+b,0)/x.pcts.length:null;
+    // sugerowane ★ (min. 3 hostowane rajdy): ile razy w top 3 względem oczekiwań (3 / wielkość składu)
+    x.ratio=x.exp?x.htop/x.exp:null;x.sugg=x.runs>=3?(x.ratio>=2?5:x.ratio>=1.3?4:x.ratio>=0.7?3:x.ratio>=0.3?2:1):null;x.avg=x.rs.length?x.rs.reduce((a,b)=>a+b,0)/x.rs.length:null;}
   return st;
 }
 // gwiazdki damage: z zapisu / ręcznie; bez nich: SP debuffowe/supportowe = 1★, bijące = 3★ (wg tagów głównego SP)
@@ -926,26 +933,32 @@ function defaultStars(p){const sp=spById(p.sps[0]);if(!sp)return 3;const t=sp.ta
 function starsOf(p){return p.stars||defaultStars(p);}
 function starsHtml(p){const n=starsOf(p);return `<span class="small" style="color:var(--acc)${p.stars?'':';opacity:.55'}" title="${p.stars?'Damage (ustawione)':'Damage (auto wg SP)'}">${'★'.repeat(n)}</span>`;}
 function starsSelect(p,attr){return `<select ${attr} title="Damage ★ (auto = wg SP)" style="padding:2px 4px">${`<option value="">auto ${'★'.repeat(defaultStars(p))}</option>`+[1,2,3,4,5].map(n=>`<option value="${n}" ${p.stars===n?'selected':''}>${'★'.repeat(n)}</option>`).join('')}</select>`;}
+// pierwszeństwo wcześniej zapisanych (gdy chętnych więcej niż miejsc); nie przebija dopasowania SP/żywiołu/PSP
+let SIGNUP=null;
+function signupOrder(){const act=S.players.filter(p=>p.active&&!p.archived).sort((a,b)=>(a.signedAt||0)-(b.signedAt||0));return new Map(act.map((p,i)=>[p.id,i]));}
+function signupBonus(p){if(!SIGNUP||!SIGNUP.size)return 0;const r=SIGNUP.get(p.id);if(r===undefined)return 0;return Math.min(15,SIGNUP.size-1-r);}   // 1 pkt za każde miejsce wyżej w kolejce
 function histBonus(p){const x=HIST?.[p.id];if(!x)return 0;return x.share*4+(x.avg!=null?(x.avg-3)*0.8:0);}
 function score(p,role,raid,cand){
   let s=10-cand.idx*3;                       // preferuj główne SP
   if(S.useHist)s+=histBonus(p);              // lepsi z historii mają pierwszeństwo
+  s+=signupBonus(p);                         // kto pierwszy, ten lepszy
   if(cand.fallback)s-=20;
   if(cand.noPsp)s-=25;
   if(p.prefEl&&cand.sp?.el===p.prefEl)s+=1;                      // gracz woli SP tego żywiołu (z zapisu)
   // deklarowany damage (gwiazdki z Discorda): mocni na DD, słabsi na supporty / debuffy z SP
   {const st=starsOf(p)-3,tags=role.tags||[];
-    if(tags.includes('dd'))s+=st*1.5;
+    if(tags.includes('dd'))s+=st*0.4;          // przy DD gwiazdki tylko lekko (o składzie decyduje kolejność zapisów)
     else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;}
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
-  if(raid.prefEl&&el===raid.prefEl)s+=(role.tags||[]).includes('dd')?7:4;     // żywioł skuteczny na bossa
+  if(raid.prefEl&&el===raid.prefEl)s+=(role.tags||[]).includes('dd')?25:4;    // żywioł skuteczny na bossa (dla DD ważniejszy niż kolejność zapisów)
   if(cand.byTag)s+=2;
   return s;
 }
 function assign(raid,teams){
   HIST=S.useHist?histStats():null;
+  SIGNUP=S.firstCome!==false?signupOrder():null;
   const players=S.players.filter(p=>p.active&&!p.archived);
   const R=raid.roles;
   const isPh=ri=>!!R[ri].group;
@@ -1184,6 +1197,7 @@ $('#arun').onclick=()=>{
     (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP — każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
     (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'');
 };
+$('#afirst').checked=S.firstCome!==false;$('#afirst').onchange=e=>{S.firstCome=e.target.checked;save();};
 $('#ahist').checked=!!S.useHist;$('#ahist').onchange=e=>{S.useHist=e.target.checked;save();};
 let lastTeams=null;
 $('#aimg').onclick=()=>lastImg?downloadRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
@@ -1280,7 +1294,7 @@ async function copyRoster(title,sections){
   catch(e){alert('Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.');}
 }
 let lastImg=null;
-let liveSwap=null,liveMsg={};
+let liveSwap=null,liveMsg={},liveOcr={};
 const grpOf=(comp,sl)=>comp.roles[sl.ri]?.team||'';
 function compStars(comp,g){return comp.slots.filter(s=>s.pid&&grpOf(comp,s)===g).reduce((a,s)=>a+starsOf(S.players.find(p=>p.id===s.pid)||{sps:[]}),0);}
 // możliwe zamiany gracza ze slotu ia z kimś z grupy g: SP/żywioł muszą pasować w obie strony; PSP: ✔ ten sam / 🔁 do zmiany / ✖ brak
@@ -1333,7 +1347,7 @@ async function liveMeter(seId,file){
   const st=m=>{liveMsg['ocr'+seId]=m;const el=document.querySelector(`[data-live="${seId}"] [data-livestatus]`);if(el)el.textContent=m;};
   try{const r=await readMeter(file,st);const miss=[];
     const ids=r.rows.map(x=>{if(!x)return '';const p=matchName(x.name);if(p&&se.team.includes(p.id))return p.id;miss.push(x.name);return '';});
-    S.live.picks[seId]=ids.filter(Boolean).length?ids:[];
+    S.live.picks[seId]=ids.filter(Boolean).length?ids:[];liveOcr[seId]={ids:ids.slice(),dmg:r.rows.map(x=>x?.dmg??null),pct:r.rows.map(x=>x?.pct??null)};
     liveMsg['ocr'+seId]=(ids.filter(Boolean).length===3?'Odczytano top 3 — sprawdź i zatwierdź.':'Odczytano '+ids.filter(Boolean).length+' z 3 — popraw klikając nicki.')+(miss.length?' Spoza składu / nieznane: '+miss.join(', '):'');
     save();renderLive();
   }catch(e){st('Błąd odczytu: '+(e.message||e));}
@@ -1371,7 +1385,8 @@ $('#live').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.pick){const i=pk.indexOf(b.dataset.pick);if(i>=0)pk[i]='';else{const e=pk.findIndex(x=>!x);if(e>=0)pk[e]=b.dataset.pick;else if(pk.length<3)pk.push(b.dataset.pick);}
     while(pk.length&&!pk[pk.length-1])pk.pop();}
-  else if(b.hasAttribute('data-confirm')){if(!pk.some(Boolean))return;se.runs.push({top:[pk[0]||'',pk[1]||'',pk[2]||'']});S.live.picks[se.id]=[];delete liveMsg['ocr'+se.id];}
+  else if(b.hasAttribute('data-confirm')){if(!pk.some(Boolean))return;const run={top:[pk[0]||'',pk[1]||'',pk[2]||'']};const o=liveOcr[se.id];
+    if(o&&o.ids.every((id,i)=>!id||id===run.top[i])){run.dmg=o.dmg;run.pct=o.pct;}delete liveOcr[se.id];se.runs.push(run);S.live.picks[se.id]=[];delete liveMsg['ocr'+se.id];}
   else if(b.dataset.swap!==undefined){liveSwap={se:se.id,i:+b.dataset.swap,g:null};}
   else if(b.dataset.swapto!==undefined){if(liveSwap)liveSwap.g=b.dataset.swapto;}
   else if(b.hasAttribute('data-swapcancel'))liveSwap=null;
@@ -1575,13 +1590,13 @@ let rankSort='pts';
 const pname=id=>S.players.find(p=>p.id===id)?.name||'(usunięty)';
 function renderHistory(){
   const st=histStats();
-  const cols=[['name','Gracz'],['sessions','Maratony'],['runs','Rajdy'],['t1','🥇'],['t2','🥈'],['t3','🥉'],['pts','Punkty'],['share','% top 3'],['obs','🔭 Cudze'],['avg','Ocena'],['notes','Notatki']];
+  const cols=[['name','Gracz'],['sessions','Maratony'],['runs','Rajdy'],['t1','🥇'],['t2','🥈'],['t3','🥉'],['pts','Punkty'],['share','% top 3'],['avgPct','Śr. % dmg'],['sugg','💡 ★'],['obs','🔭 Cudze'],['avg','Ocena'],['notes','Notatki']];
   const rows=Object.entries(st).map(([id,x])=>({id,name:pname(id),...x}));
   rows.sort((a,b)=>rankSort==='name'?a.name.localeCompare(b.name):((b[rankSort]??-1)-(a[rankSort]??-1))||b.pts-a.pts);
   $('#rank').innerHTML=`<thead><tr>${cols.map(([k,l])=>`<th data-sort="${k}" style="cursor:pointer">${l}${rankSort===k?' ▾':''}</th>`).join('')}</tr></thead><tbody>`+
     (rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${r.sessions}</td><td>${r.runs}</td><td>${r.t1}</td><td>${r.t2}</td><td>${r.t3}</td><td><b>${r.pts}</b></td>
-      <td>${r.runs?Math.round(r.share*100)+'%':'—'}</td><td>${r.obs||'—'}</td><td>${r.avg!=null?r.avg.toFixed(1):'—'}</td><td class="small mut">${esc(r.notes.slice(-3).join(' · '))}</td></tr>`).join('')
-     ||'<tr><td colspan="11" class="mut">Brak danych — ułóż skład i kliknij „Zapisz do historii”.</td></tr>')+'</tbody>';
+      <td>${r.runs?Math.round(r.share*100)+'%':'—'}</td><td>${r.avgPct!=null?r.avgPct.toFixed(1)+'%':'—'}</td><td title="${r.ratio!=null?'top 3: '+r.htop+' / oczekiwane '+r.exp.toFixed(1):''}">${r.sugg?'★'.repeat(r.sugg):'—'}</td><td>${r.obs||'—'}</td><td>${r.avg!=null?r.avg.toFixed(1):'—'}</td><td class="small mut">${esc(r.notes.slice(-3).join(' · '))}</td></tr>`).join('')
+     ||'<tr><td colspan="13" class="mut">Brak danych — ułóż skład i kliknij „Zapisz do historii”.</td></tr>')+'</tbody>';
   $('#sessions').innerHTML=(S.history||[]).map(se=>{
     const opts=sel=>'<option value="">—</option>'+se.team.map(id=>`<option value="${id}" ${id===sel?'selected':''}>${esc(pname(id))}</option>`).join('');
     return `<div class="card" data-se="${se.id}">
@@ -1695,7 +1710,7 @@ const EN_DICT={
  'Hip Swing: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +5% (Horned Club ma ten sam efekt)':'Hip Swing: non-elemental damage +10%, 100% chance: elemental damage +5% (Horned Club has the same effect)',
  'Tylko MID — zbiera moby (nie jest debuffem)':'MID only — gathers mobs (not a debuff)','Shadowfall: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +10%':'Shadowfall: non-elemental damage +10%, 100% chance: elemental damage +10%',
  // historia
- 'Baza graczy — kto jest naprawdę dobry':'Player database — who is really good','Punkty z top 3 (1. miejsce = 3 pkt, 2. = 2, 3. = 1). „% top 3” = w ilu rajdach gracz był w top 3. „🔭 Cudze” = miejsca w top 3 z rajdów, których nie hostowałeś (zakładka Top 3). Kliknij nagłówek, by sortować.':'Points from top 3 (1st = 3 pts, 2nd = 2, 3rd = 1). “% top 3” = share of hosted raids where the player was in the top 3. “🔭 Others\'” = top-3 places from raids you did not host (Top 3 tab). Click a header to sort.',
+ 'Baza graczy — kto jest naprawdę dobry':'Player database — who is really good','Punkty z top 3 (1. miejsce = 3 pkt, 2. = 2, 3. = 1). „% top 3” = w ilu rajdach gracz był w top 3. „🔭 Cudze” = miejsca w top 3 z rajdów, których nie hostowałeś (zakładka Top 3). „Śr. % dmg” = średni udział w obrażeniach z okienka Damage Meter (gdy gracz był w top 3). „💡 ★” = sugerowane gwiazdki po min. 3 rajdach: jak często gracz jest w top 3 w porównaniu z oczekiwaniami (w składzie 8 os. przeciętnie ~37%, w 20 os. ~15%). Kliknij nagłówek, by sortować.':'Points from top 3 (1st = 3 pts, 2nd = 2, 3rd = 1). “% top 3” = share of hosted raids where the player was in the top 3. “🔭 Others\'” = top-3 places from raids you did not host (Top 3 tab). “Avg % dmg” = average damage share from the Damage Meter window (when in the top 3). “💡 ★” = suggested stars after at least 3 raids: how often the player makes the top 3 compared with what is expected (about 37% in an 8-player team, about 15% in a 20-player one). Click a header to sort.',
  'Gracz':'Player','Maratony':'Marathons','Ocena':'Rating','Notatki':'Notes','Brak danych — ułóż skład i kliknij „Zapisz do historii”.':'No data yet — build a team and start a marathon.',
  '+ Rajd (wpisz top 3)':'+ Raid (enter top 3)','Oceny i notatki (opcjonalnie)':'Ratings and notes (optional)','Usuń sesję':'Delete session','np. mocny DMG, zawalił L2':'e.g. strong DMG, messed up L2',
  'Po każdym rajdzie kliknij „+ Rajd” i wybierz top 3 z okienka obrażeń.':'After each raid click “+ Raid” and pick the top 3 from the damage window.',
@@ -1712,7 +1727,9 @@ const EN_DICT={
  'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — any light SP.',
  'Platform mini (drugi MA)':'Platform mini (second MA)','Start mini / Platform mini / Phase 2 (2× MA: jeden Start mini, drugi Platform mini)':'Start mini / Platform mini / Phase 2 (2× MA: one Start mini, the other Platform mini)',
  // okienka
- 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','🖼 Pobierz grafikę':'🖼 Download image','📋 Kopiuj grafikę':'📋 Copy image',
+ 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','kto pierwszy, ten lepszy':'first come, first served','Kolejność zapisu':'Sign-up order',
+ 'Przy nadmiarze chętnych wchodzą wcześniej zapisani — o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)':'When there are too many players, earlier sign-ups get in — as long as they fit (SP/element/PSP fit comes first)',
+ 'Śr. % dmg':'Avg % dmg','🖼 Pobierz grafikę':'🖼 Download image','📋 Kopiuj grafikę':'📋 Copy image',
  'Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).':'Image copied — paste it on Discord (Ctrl+V).','Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.':'The browser did not allow copying the image — use “Download image”.','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
  'Anuluj':'Cancel','ten sam PSP — zamiana od razu':'same PSP — swap right away','Zamień':'Swap','Kopiuj zmianę na Discorda':'Copy the change for Discord','Kopiuj aktualny skład na Discorda':'Copy current team for Discord',
  '📷 Wklej screen top 3 (Ctrl+V)':'📷 Paste top 3 screenshot (Ctrl+V)','…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.':'…or click 3 players in the order shown in the damage window: first click = 🥇, second = 🥈, third = 🥉. Click again to unselect.',
@@ -1749,7 +1766,8 @@ const EN_RE=[
  [/^🔴 Maraton trwa$/,'🔴 Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
  [/^(\d+) rajdów$/,(m,n)=>n+(n==='1'?' raid':' raids')],[/^\((\d+) rajdów\)$/,(m,n)=>'('+n+(n==='1'?' raid)':' raids)')],[/^Pominięte linijki \(nie wyglądają na zapis\): (\d+)$/,'Skipped lines (not sign-ups): $1'],
  [/^PSP: (.+)$/,(m,a)=>'PSP: '+trEN(a)],[/^Usunąć rajd (.+)\?$/,'Delete raid $1?'],[/^Usunąć SP (.+)\?$/,'Delete SP $1?'],[/^Usunąć PSP (.+)\?$/,'Delete PSP $1?'],[/^Usunąć (.+)\?$/,'Delete $1?'],
- [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],
+ [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^top 3: (\d+) \/ oczekiwane ([\d.]+)$/,'top 3: $1 / expected $2'],
+ [/^Sugerowane z historii: top 3 (\d+)× w (\d+) rajdach \(oczekiwane ([\d.]+)\)(?:, śr\. ([\d.]+)% dmg)?$/,(m,a,b,c,d)=>`Suggested from history: top 3 ${a}× in ${b} raids (expected ${c})`+(d?`, avg ${d}% dmg`:'')],
  [/^auto (★+)$/,'auto $1'],[/^🔄 Zamiana: (.+)$/,'🔄 Swap: $1'],[/^\((.+)\) → do którego teamu\?$/,'($1) → to which team?'],
  [/^zmiana PSP: (.+) → (.+), (.+) → (.+)$/,'PSP change: $1 → $2, $3 → $4'],[/^(.+?) nie ma (.+?)(?:, (.+?) nie ma (.+))?$/,(m,a,b,c,d)=>`${a} has no ${b}`+(c?`, ${c} has no ${d}`:'')],
  [/^Nikt z (.+) nie może się zamienić z (.+) — brak pasujących SP w obu żywiołach\.$/,'Nobody from $1 can swap with $2 — no matching SPs in both elements.'],
