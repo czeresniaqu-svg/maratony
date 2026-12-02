@@ -293,12 +293,12 @@ const armaRoles=()=>[
   {group:'DŹWIGNIE',name:'Dźwignia',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L3',pspIn:'BOSS'}];
 // Kirollas / Carno / Fernon (max 8 os.) — wg poradnika (potwierdzone).
 const smallRaid=()=>[
-  {group:'',name:'Support: Warrior',count:1,tags:[],sps:['warrior'],psp:'',task:'Sprint / speed'},
-  {group:'',name:'Support: Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:'Speed buff, Lever, gas'},
-  {group:'',name:'Support: Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:'L&D, Break Armor'},
+  {group:'',name:'DBF: Warrior',count:1,tags:[],sps:['warrior'],psp:'',task:'Sprint / speed'},
+  {group:'',name:'DBF: Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:'Speed buff, Lever, gas'},
+  {group:'',name:'DBF: Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:'L&D, Break Armor'},
   {group:'',name:'Damage Dealer',count:5,tags:['dd'],sps:[],spsFallback:['holy-mage','demon-warrior','mystic-arts','wild-keeper','crusader'],psp:''},
-  {group:'SUPPORT',name:'Requiem',count:1,tags:[],sps:['dark-gunner'],psp:'',task:'Teleport, Requiem, Possession',optional:true},
-  {group:'SUPPORT',name:'Fill support',count:1,tags:[],sps:['holy-mage','demon-warrior','mystic-arts','wild-keeper','crusader'],psp:'',task:'Totem / song / debuff / teleport',optional:true},
+  {group:'DBF',name:'Requiem',count:1,tags:[],sps:['dark-gunner'],psp:'',task:'Teleport, Requiem, Possession',optional:true},
+  {group:'DBF',name:'Fill DBF',count:1,tags:[],sps:['holy-mage','demon-warrior','mystic-arts','wild-keeper','crusader'],psp:'',task:'Totem / song / debuff / teleport',optional:true},
   {group:'DEBUFFS',name:'PRI',count:1,tags:[],sps:[],psp:'pri',task:''},
   {group:'DEBUFFS',name:'SEC',count:1,tags:[],sps:[],psp:'sec',task:''},
   {group:'DEBUFFS',name:'ELE',count:1,tags:[],sps:[],psp:'ele',task:''},
@@ -340,9 +340,9 @@ const DEFAULT_RAIDS = [
  {id:'ultimate-arma',tplV:3,name:'Ultimate Giant Arma',bossEl:'none',prefEl:'',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
  {id:'elemental',tplV:2,name:'Crusher Nezarun',bossEl:'',prefEl:'',prefTag:'debuff',pspNice:[],note:'20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze mobs 1.',roles:elemRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'',prefEl:'light',pspNice:[],note:'15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
- {id:'kirollas',tplV:5,name:'Kirollas',bossEl:'',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
- {id:'fernon',tplV:5,name:'Fernon',bossEl:'',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
- {id:'carno',tplV:5,name:'Carno',bossEl:'',prefEl:'light',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.',roles:smallRaid()},
+ {id:'kirollas',tplV:6,name:'Kirollas',bossEl:'',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
+ {id:'fernon',tplV:6,name:'Fernon',bossEl:'',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
+ {id:'carno',tplV:6,name:'Carno',bossEl:'',prefEl:'light',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.',roles:smallRaid()},
 ];
 
 /* ===================== STAN ===================== */
@@ -369,7 +369,7 @@ function migrate(s){
   for(const r of s.raids||[]){if(['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<3){r.roles=armaRoles();r.tplV=3;}
     if(r.id==='elemental'&&(r.tplV||0)<2){r.roles=elemRoles();r.tplV=2;}
     if(r.id==='elemental'&&r.name==='Rajd żywiołów (20 os.)')r.name='Crusher Nezarun';
-    if(['kirollas','fernon','carno'].includes(r.id)&&(r.tplV||0)<5){r.roles=smallRaid();r.tplV=5;}  // odśwież szablon Army
+    if(['kirollas','fernon','carno'].includes(r.id)&&(r.tplV||0)<6){r.roles=smallRaid();r.tplV=6;}  // odśwież szablon Army
     r.pspNice??=[];delete r.onePsp;if(r.leverGroup!==undefined){for(const ro of r.roles)if(ro.group&&ro.group===r.leverGroup)ro.pspIn??=r.leverPspGroup||'';delete r.leverGroup;delete r.leverPspGroup;}
     for(const ro of r.roles){ro.group??='';ro.psp??='';}
     if(r.pspReq){ // stary format: PSP na drużynę -> osobne pozycje
