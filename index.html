@@ -243,20 +243,20 @@ const DEFAULT_SPS = [
  ['Warrior','Wojownik','fire','dd,tank'],['Ninja','Wojownik','water','dd'],['Crusader','Wojownik','light','support,tank'],
  ['Berserker','Wojownik','shadow','dd'],['Gladiator','Wojownik','fire','dd'],['Battle Monk','Wojownik','water','dd'],
  ['Death Reaper','Wojownik','shadow','dd'],['Renegade','Wojownik','light','dd'],['Waterfall Berserker','Wojownik','water','dd'],
- ['Dragon Knight','Wojownik','fire','dd'],
+ ['Dragon Knight','Wojownik','fire','dd'],['Achilles','Wojownik','shadow','dd'],
  // Łucznik
  ['Ranger','Łucznik','water','dd'],['Assassin','Łucznik','shadow','dd,niewidka'],['Destroyer','Łucznik','fire','dd'],
  ['Wild Keeper','Łucznik','light','support,dd'],['Fire Cannoneer','Łucznik','fire','dd'],['Scout','Łucznik','water','dd,niewidka'],
  ['Demon Hunter','Łucznik','shadow','dd,debuff'],['Avenging Angel','Łucznik','light','dd'],['Sunchaser','Łucznik','fire','dd'],
- ['Thunderer','Łucznik','light','dd'],['Fog Hunter','Łucznik','water','dd,niewidka'],
+ ['Thunderer','Łucznik','light','dd'],['Fog Hunter','Łucznik','water','dd,niewidka'],['Admiral Yi','Łucznik','water','dd'],
  // Mag
  ['Red Mage','Mag','fire','dd'],['Holy Mage','Mag','light','support'],['Blue Mage','Mag','water','dd'],
  ['Dark Gunner','Mag','shadow','dd'],['Volcano','Mag','fire','dd'],['Tide Lord','Mag','water','dd'],
  ['Seer','Mag','shadow','debuff,dd'],['Archmage','Mag','light','dd,support'],['Voodoo Priest','Mag','shadow','debuff,dd'],
- ['Gravity','Mag','light','dd'],
+ ['Gravity','Mag','light','dd'],['Merlin','Mag','light','dd'],
  // Mistrz Walki
  ['Draconic Fist','Mistrz Walki','fire','dd'],['Mystic Arts','Mistrz Walki','water','support,dd'],
- ['Master Wolf','Mistrz Walki','shadow','dd'],['Demon Warrior','Mistrz Walki','light','dd,niewidka'],['Flame Druid','Mistrz Walki','fire','dd'],
+ ['Master Wolf','Mistrz Walki','shadow','dd'],['Thor','Mistrz Walki','water','dd'],['Demon Warrior','Mistrz Walki','light','dd,niewidka'],['Flame Druid','Mistrz Walki','fire','dd'],
 ].map(([name,cls,el,tags])=>({id:slug(name),name,cls,el,tags:tags.split(','),aliases:defaultAliases(name)}));
 
 function defaultAliases(n){
@@ -270,7 +270,8 @@ function defaultAliases(n){
    'Battle Monk':['monk'],'Death Reaper':['reaper','dr'],'Renegade':['rene','ren'],'Waterfall Berserker':['wfb','waterfall','wf'],'Dragon Knight':['dk'],
    'Ranger':['rang'],'Assassin':['sin','assasin','asasin','asas'],'Destroyer':['des','destro'],'Wild Keeper':['wk'],'Fire Cannoneer':['fc','canon','cannon'],
    'Scout':['scout','skaut'],'Demon Hunter':['dh'],'Avenging Angel':['aa','angel','avening angel'],'Sunchaser':['sun'],'Thunderer':['thunder'],'Fog Hunter':['fog','fh','foghunter'],
-   'Draconic Fist':['draco','df'],'Mystic Arts':['mystic','ma'],'Master Wolf':['wolf','mw'],'Demon Warrior':['dw','demon war'],'Flame Druid':['druid','fd']};
+   'Draconic Fist':['draco','df'],'Mystic Arts':['mystic','ma'],'Master Wolf':['wolf','mw'],'Demon Warrior':['dw','demon war'],'Flame Druid':['druid','fd'],
+   'Achilles':['achilles','achil','achi'],'Merlin':['merlin','merl'],'Thor':['thor'],'Admiral Yi':['admiral','yi','admiralyi','admiral yi']};
   return a.concat(extra[n]||[]);
 }
 
