@@ -749,31 +749,35 @@ function parseMeter(text){
   }
   return out;
 }
+// odczyt okienka Damage Meter -> {rows:[{name,dmg}|null ×3], text}
+async function readMeter(file,status){
+  const url=URL.createObjectURL(file);
+  const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=url;});
+  status&&status('Wczytuję moduł OCR…');const w=await getOcr();status&&status('Odczytuję tekst…');
+  // kilka przebiegów (2 powiększenia × kilka trybów); dla każdego miejsca wygrywa najczęstszy nick, znani gracze mają pierwszeństwo
+  const scales=[...new Set([Math.min(4,2400/img.width),Math.min(6,3200/img.width)].map(x=>Math.max(1,Math.round(x*10)/10)))];
+  const votes=[{},{},{}],dmg=[null,null,null],texts=[];
+  const add=t=>{texts.push(t);for(const r of parseMeter(t)){const v=votes[r.rank-1];v[r.name]=(v[r.name]||0)+1;if(r.dmg&&!dmg[r.rank-1])dmg[r.rank-1]=r.dmg;}};
+  const enough=()=>votes.every(v=>Object.values(v).some(n=>n>=2));
+  for(const sc of scales){const g=prepMeter(img,sc),b=otsuCanvas(g);
+    for(const [cv,psm] of [[g,'6'],[g,'11'],[b,'6'],[b,'11']]){await w.setParameters({tessedit_pageseg_mode:psm});add((await w.recognize(cv)).data.text);}
+    if(enough())break;
+    await w.setParameters({tessedit_pageseg_mode:'7'});const lines=[];for(const row of rowBands(g))lines.push((await w.recognize(row)).data.text.trim());add(lines.join('\n'));
+    if(enough())break;}
+  await w.setParameters({tessedit_pageseg_mode:'3'});
+  const pick=v=>{const c=Object.entries(v);if(!c.length)return null;
+    // ten sam gracz zapisany różnie przez OCR (np. Kyoden / Skyoden) -> sumuj głosy po dopasowaniu do znanych graczy
+    const agg={};for(const [n,cnt] of c){const m=matchName(n);const key=m?m.name:n;agg[key]=(agg[key]||0)+cnt+(m?0.5:0);}
+    return Object.entries(agg).sort((a,b)=>b[1]-a[1])[0][0];};
+  return {url,rows:votes.map((v,i)=>{const n=pick(v);return n?{name:n,dmg:dmg[i]}:null;}),text:texts.sort((a,b)=>parseMeter(b).length-parseMeter(a).length)[0].trim()};
+}
 async function t3Ocr(file){
   if(!file||!file.type.startsWith('image/'))return;
-  const url=URL.createObjectURL(file);$('#t3Img').src=url;$('#t3Img').style.display='';
-  $('#t3Status').textContent='Wczytuję moduł OCR…';$('#t3Text').textContent='';
-  try{const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=url;});
-    const w=await getOcr();$('#t3Status').textContent='Odczytuję tekst…';
-    // kilka przebiegów (2 powiększenia × 2 tryby czytania); dla każdego miejsca wygrywa najczęstszy nick, znani gracze mają pierwszeństwo
-    const scales=[...new Set([Math.min(4,2400/img.width),Math.min(6,3200/img.width)].map(x=>Math.max(1,Math.round(x*10)/10)))];
-    const votes=[{},{},{}],dmg=[null,null,null],texts=[];
-    const add=t=>{texts.push(t);for(const r of parseMeter(t)){const v=votes[r.rank-1];v[r.name]=(v[r.name]||0)+1;if(r.dmg&&!dmg[r.rank-1])dmg[r.rank-1]=r.dmg;}};
-    const enough=()=>votes.every(v=>Object.values(v).some(n=>n>=2));
-    for(const sc of scales){const g=prepMeter(img,sc),b=otsuCanvas(g);
-      for(const [cv,psm] of [[g,'6'],[g,'11'],[b,'6'],[b,'11']]){await w.setParameters({tessedit_pageseg_mode:psm});add((await w.recognize(cv)).data.text);}
-      if(enough())break;
-      await w.setParameters({tessedit_pageseg_mode:'7'});const lines=[];for(const row of rowBands(g))lines.push((await w.recognize(row)).data.text.trim());add(lines.join('\n'));
-      if(enough())break;}
-    await w.setParameters({tessedit_pageseg_mode:'3'});
-    const pick=v=>{const c=Object.entries(v);if(!c.length)return null;
-      // ten sam gracz zapisany różnie przez OCR (np. Kyoden / Skyoden) -> sumuj głosy po dopasowaniu do znanych graczy
-      const agg={};for(const [n,cnt] of c){const m=matchName(n);const key=m?m.name:n;agg[key]=(agg[key]||0)+cnt+(m?0.5:0);}
-      return Object.entries(agg).sort((a,b)=>b[1]-a[1])[0][0];};
-    let rows=votes.map((v,i)=>{const n=pick(v);return n?{name:n,dmg:dmg[i]}:null;});
-    $('#t3Text').textContent=texts.sort((a,b)=>parseMeter(b).length-parseMeter(a).length)[0].trim();
-    t3Fill(rows.map(r=>r||{name:'',dmg:null}));
-    const n=rows.filter(Boolean).length;
+  $('#t3Text').textContent='';
+  try{const r=await readMeter(file,m=>$('#t3Status').textContent=m);
+    $('#t3Img').src=r.url;$('#t3Img').style.display='';$('#t3Text').textContent=r.text;
+    t3Fill(r.rows.map(x=>x||{name:'',dmg:null}));
+    const n=r.rows.filter(Boolean).length;
     $('#t3Status').textContent=n===3?'Sprawdź nicki i kliknij „Zapisz” (Enter).':n?'Odczytałem tylko część nicków — uzupełnij brakujące i kliknij „Zapisz”.':'Nie odczytałem nicków — wpisz je ręcznie.';
   }catch(e){$('#t3Status').innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> — wpisz nicki ręcznie.';}
 }
@@ -832,7 +836,7 @@ function renderPlayers(){
   $('#pArchN').textContent=nA;
   $('#ptable').innerHTML=list.map(p=>`<tr class="${p.active&&!p.archived?'':'off'}" data-id="${p.id}">
     <td>${p.archived?`<button class="g" data-restore title="Przywróć na listę">↩</button>`:`<input type="checkbox" data-f="active" ${p.active?'checked':''}>`}</td>
-    <td><input data-f="name" value="${esc(p.name)}" style="width:120px">${p.prefEl||p.stars?`<div class="small mut" title="Preferowany żywioł / damage (z Discorda)">${p.prefEl?elBadge(p.prefEl):''} ${p.stars?'★'.repeat(p.stars)+'<span style="opacity:.35">'+'★'.repeat(5-p.stars)+'</span>':''}</div>`:''}</td>
+    <td><input data-f="name" value="${esc(p.name)}" style="width:120px"><div class="small" style="margin-top:3px">${starsSelect(p,'data-f="stars"')} ${p.prefEl?`<span title="Preferowany żywioł (z Discorda)">${elBadge(p.prefEl)}</span>`:''}</div></td>
     <td class="small" ${playerClass(p).includes('/')?'style="color:var(--bad)" title="SP z różnych klas — to na pewno ta sama postać?"':''}>${esc(playerClass(p))}</td>
     ${[0,1].map(i=>{const sp=spById(p.sps[i]);return `<td style="white-space:nowrap"><select data-f="sp${i}" style="width:140px" ${i&&!p.sps[0]?'disabled':''}>${spOptions(p.sps[i]||'').replace('+ SP…','—')}</select> ${sp?elBadge(sp.el):''}${i===1&&p.sps.length>2?` <span class="mut small" title="${esc(p.sps.slice(2).map(id=>spById(id)?.name).join(', '))}">+${p.sps.length-2}</span>`:''}</td>`;}).join('')}
     <td><select data-f="el"><option value="">auto (${ELS[spById(p.sps[0])?.el||'none']})</option>${Object.entries(ELS).map(([k,v])=>`<option value="${k}" ${p.el===k?'selected':''}>${v}</option>`).join('')}</select></td>
@@ -846,6 +850,7 @@ $('#ptable').addEventListener('change',e=>{
   const f=e.target.dataset.f;
   if(f==='active')p.active=e.target.checked;
   else if(f==='name'){p.name=e.target.value.trim();splitNick(p);}
+  else if(f==='stars')p.stars=e.target.value?+e.target.value:undefined;
   else if(f==='el')p.el=e.target.value;
   else if(e.target.dataset.psp){const k=e.target.dataset.psp;p.psp=p.psp.filter(x=>x!==k);if(e.target.checked)p.psp.push(k);}
   else if(f==='tags')p.tags=e.target.value.toLowerCase().split(/[\s,]+/).filter(Boolean);
@@ -915,6 +920,11 @@ function histStats(){
   for(const x of Object.values(st)){x.top=x.t1+x.t2+x.t3;x.share=x.runs?x.htop/x.runs:0;x.avg=x.rs.length?x.rs.reduce((a,b)=>a+b,0)/x.rs.length:null;}
   return st;
 }
+// gwiazdki damage: z zapisu / ręcznie; bez nich: SP debuffowe/supportowe = 1★, bijące = 3★ (wg tagów głównego SP)
+function defaultStars(p){const sp=spById(p.sps[0]);if(!sp)return 3;const t=sp.tags||[];return t.includes('debuff')||t.includes('support')?1:3;}
+function starsOf(p){return p.stars||defaultStars(p);}
+function starsHtml(p){const n=starsOf(p);return `<span class="small" style="color:var(--acc)${p.stars?'':';opacity:.55'}" title="${p.stars?'Damage (ustawione)':'Damage (auto wg SP)'}">${'★'.repeat(n)}</span>`;}
+function starsSelect(p,attr){return `<select ${attr} title="Damage ★ (auto = wg SP)" style="padding:2px 4px">${`<option value="">auto ${'★'.repeat(defaultStars(p))}</option>`+[1,2,3,4,5].map(n=>`<option value="${n}" ${p.stars===n?'selected':''}>${'★'.repeat(n)}</option>`).join('')}</select>`;}
 function histBonus(p){const x=HIST?.[p.id];if(!x)return 0;return x.share*4+(x.avg!=null?(x.avg-3)*0.8:0);}
 function score(p,role,raid,cand){
   let s=10-cand.idx*3;                       // preferuj główne SP
@@ -923,7 +933,7 @@ function score(p,role,raid,cand){
   if(cand.noPsp)s-=25;
   if(p.prefEl&&cand.sp?.el===p.prefEl)s+=1;                      // gracz woli SP tego żywiołu (z zapisu)
   // deklarowany damage (gwiazdki z Discorda): mocni na DD, słabsi na supporty / debuffy z SP
-  if(p.stars){const st=p.stars-3,tags=role.tags||[];
+  {const st=starsOf(p)-3,tags=role.tags||[];
     if(tags.includes('dd'))s+=st*1.5;
     else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;}
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
@@ -1061,7 +1071,6 @@ function assign(raid,teams){
   // ---- 2c) Wyważenie podgrup (np. Fire/Water/Shadow/Light Team): zamiany graczy pasujących do dwóch teamów,
   //          tak żeby suma gwiazdek damage w podgrupach była jak najbardziej równa (preferowany żywioł jako drobny plus)
   if(memRi.some(ri=>R[ri].team)){
-    const starsOf=p=>p.stars||3;
     for(let t=0;t<teams;t++){
       const idx=mSlots.map((sl,i)=>i).filter(i=>mSlots[i].team===t&&R[mSlots[i].ri].team&&owner[i]);
       const groups=[...new Set(idx.map(i=>R[mSlots[i].ri].team))];if(groups.length<2)continue;
@@ -1139,7 +1148,7 @@ $('#arun').onclick=()=>{
     const el=x.c.sp?.el||playerEl(x.p);
     const bk=showPsp?brings(x.p):'';
     const np=x.c.noPsp?' <span class="small" style="color:var(--bad)">(bez PSP)</span>':'';
-    const stH=x.p.stars?` <span class="small" style="color:var(--acc)" title="Damage z zapisu">${'★'.repeat(x.p.stars)}</span>`:'';
+    const stH=' '+starsHtml(x.p);
     return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp?pspBadge(bk):''}</td></tr>`,
             t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:role.name)}] ${x.p.name} — ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}${role.task?' **['+role.task+']**':''}\n`};
   };
@@ -1151,7 +1160,7 @@ $('#arun').onclick=()=>{
       if(!sub){html+=head('SKŁAD');txt+='\n**TEAM**\n';}
       team.mem.forEach(({role,list})=>{
         if(sub&&role.team!==lastSub){lastSub=role.team;const ps=team.mem.filter(m=>m.role.team===role.team).flatMap(m=>m.list.filter(Boolean).map(x=>x.p));
-          const ssum=ps.reduce((a,p)=>a+(p.stars||0),0);html+=head((role.team||'SKŁAD')+(ps.some(p=>p.stars)?` — ★${ssum}`:''));txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
+          const ssum=ps.reduce((a,p)=>a+starsOf(p),0);html+=head((role.team||'SKŁAD')+` — ★${ssum}`);txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
         list.forEach(x=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;const l=line(role,x,true);html+=l.h;txt+=l.t;});});}
     team.phases.forEach(ph=>{html+=head(ph.g);let t='';
       ph.items.forEach(({role,list})=>list.forEach(x=>{if(!x&&!role.optional)missingPh++;const l=line(role,x);html+=l.h;t+=l.t;}));
@@ -1166,7 +1175,7 @@ $('#arun').onclick=()=>{
   if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<span class="tag">${esc(p.name)} — ${esc(p.sps.map(id=>spById(id)?.name).join('/'))} ${p.psp.map(pspBadge).join('')}</span>`).join(' ')}</div>`;
     txt+=`**Reserve:** ${bench.map(p=>p.name).join(', ')}\n`;}
   $('#aout').innerHTML=html;lastText=txt;
-  lastTeams={raid:raid.name,teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
+  lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
     if(!tm.mem.length)tm.phases.forEach(g=>g.items.forEach(i=>i.list.forEach(x=>x&&ids.add(x.p.id))));return [...ids];})};
   $('#ainfo').innerHTML=(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
     (missing?`<span style="color:var(--bad)">Puste miejsca w składzie: ${missing}. </span>`:'<span style="color:var(--ok)">Skład pełny ✔ </span>')+
@@ -1181,7 +1190,7 @@ $('#asave').onclick=()=>{
   if(S.live)endMarathon(true);
   const today=new Date().toISOString().slice(0,10);
   const ids=lastTeams.teams.map((team,i)=>{const se={id:uid(),date:today,raid:lastTeams.raid,teamNo:lastTeams.teams.length>1?i+1:0,team,runs:[],ratings:{},notes:{}};S.history.unshift(se);return se.id;});
-  S.live={ids,picks:Object.fromEntries(ids.map(id=>[id,[]]))};S.lastSummary=null;
+  S.live={ids,picks:Object.fromEntries(ids.map(id=>[id,[]])),comp:Object.fromEntries(ids.map((id,i)=>[id,clone(lastTeams.comp[i])]))};S.lastSummary=null;liveSwap=null;
   save();renderLive();$('#live').scrollIntoView({behavior:'smooth'});
 };
 const MEDAL=['🥇','🥈','🥉'];
@@ -1190,6 +1199,64 @@ function sessionStats(ses){const st={};for(const se of ses){for(const id of se.t
   return Object.entries(st).map(([id,x])=>({id,name:pname(id),...x})).sort((a,b)=>b.pts-a.pts||b.t[0]-a.t[0]||a.name.localeCompare(b.name));}
 function statTable(rows){return `<table style="width:auto"><thead><tr><th>#</th><th>Gracz</th><th>🥇</th><th>🥈</th><th>🥉</th><th>Punkty</th><th>% top 3</th></tr></thead><tbody>${
   rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${r.t[0]}</td><td>${r.t[1]}</td><td>${r.t[2]}</td><td><b>${r.pts}</b></td><td>${r.runs?Math.round((r.t[0]+r.t[1]+r.t[2])/r.runs*100)+'%':'—'}</td></tr>`).join('')}</tbody></table>`;}
+let liveSwap=null,liveMsg={};
+const grpOf=(comp,sl)=>comp.roles[sl.ri]?.team||'';
+function compStars(comp,g){return comp.slots.filter(s=>s.pid&&grpOf(comp,s)===g).reduce((a,s)=>a+starsOf(S.players.find(p=>p.id===s.pid)||{sps:[]}),0);}
+// możliwe zamiany gracza ze slotu ia z kimś z grupy g: SP/żywioł muszą pasować w obie strony; PSP: ✔ ten sam / 🔁 do zmiany / ✖ brak
+function swapOptions(comp,ia,g){
+  const sa=comp.slots[ia],A=S.players.find(p=>p.id===sa.pid),rA=comp.roles[sa.ri],gA=grpOf(comp,sa);
+  const pspOf=r=>r.psp&&r.psp!=='+extra'?r.psp:'';
+  return comp.slots.map((sb,ib)=>{
+    if(ib===ia||!sb.pid||grpOf(comp,sb)!==g)return null;
+    const B=S.players.find(p=>p.id===sb.pid),rB=comp.roles[sb.ri];if(!A||!B)return null;
+    const cA=eligibleSpCore(A,rB),cB=eligibleSpCore(B,rA);if(!cA||!cB)return null;
+    const needA=pspOf(rB),needB=pspOf(rA),hasA=!needA||A.psp.includes(needA),hasB=!needB||B.psp.includes(needB);
+    const level=!hasA||!hasB?2:needA===needB?0:1;
+    const before=[compStars(comp,gA),compStars(comp,g)],d=starsOf(B)-starsOf(A),after=[before[0]+d,before[1]-d];
+    return {ib,B,rA,rB,cA,cB,needA,needB,hasA,hasB,level,before,after,gA,g,A,balance:Math.abs(after[0]-after[1])-Math.abs(before[0]-before[1])};
+  }).filter(Boolean).sort((x,y)=>x.level-y.level||y.after[1]-x.after[1]);
+}
+function compHtml(se,comp){
+  const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];const sub=groups.some(Boolean);
+  let h=`<details style="margin-top:8px" ${sub?'open':''}><summary class="small"><b>Aktualny skład</b>${sub?' — zamiany między teamami (🔄)':''}</summary><table style="width:auto">`;
+  for(const g of groups){
+    if(sub)h+=`<tr><td colspan="5" style="padding-top:10px;font-weight:800;color:var(--acc)">${esc(g||'SKŁAD')} — ★${compStars(comp,g)}</td></tr>`;
+    comp.slots.forEach((sl,i)=>{if(grpOf(comp,sl)!==g)return;const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);
+      const c=p&&eligibleSp(p,r)||(p&&eligibleSpCore(p,r));
+      h+=`<tr><td><span class="tag">${esc(r.name)}</span>${r.psp&&r.psp!=='+extra'?pspBadge(r.psp):''}</td><td><b>${p?esc(p.name):'<span class="empty">— brak —</span>'}</b></td>
+        <td class="small">${c?.sp?esc(c.sp.name)+' '+elBadge(c.sp.el):''}</td><td>${p?starsSelect(p,`data-lstars="${p.id}"`):''}</td>
+        <td>${p&&sub?`<button class="g" data-swap="${i}" title="Zamień z kimś z innego teamu">🔄</button>`:''}</td></tr>`;});
+  }
+  h+='</table>';
+  if(liveSwap&&liveSwap.se===se.id){const sl=comp.slots[liveSwap.i],A=S.players.find(p=>p.id===sl.pid),gA=grpOf(comp,sl);
+    h+=`<div class="warn" style="margin-top:8px"><b>🔄 Zamiana: ${esc(A?.name)}</b> (${esc(gA)}) → do którego teamu? ${groups.filter(g=>g!==gA).map(g=>`<button class="g" data-swapto="${esc(g)}" ${liveSwap.g===g?'style="border-color:var(--acc)"':''}>${esc(g)} ★${compStars(comp,g)}</button>`).join(' ')} <button class="x" data-swapcancel title="Anuluj">×</button>`;
+    if(liveSwap.g){const opts=swapOptions(comp,liveSwap.i,liveSwap.g);
+      h+=opts.length?`<table style="width:auto;margin-top:6px">${opts.map(o=>`<tr><td>${['✔','🔁','✖'][o.level]}</td><td><b>${esc(o.B.name)}</b> ${starsHtml(o.B)} <span class="small mut">${esc(o.cB.sp?.name||'')}</span></td>
+          <td class="small">${o.level===0?'ten sam PSP — zamiana od razu':o.level===1?`zmiana PSP: ${esc(A.name)} → ${esc(PSP[o.needA]?.label||'—')}, ${esc(o.B.name)} → ${esc(PSP[o.needB]?.label||'—')}`:`<span style="color:var(--bad)">${!o.hasA?esc(A.name)+' nie ma '+esc(PSP[o.needA].label):''}${!o.hasA&&!o.hasB?', ':''}${!o.hasB?esc(o.B.name)+' nie ma '+esc(PSP[o.needB].label):''}</span>`}</td>
+          <td class="small mut">${esc(o.gA)} ★${o.before[0]}→${o.after[0]} · ${esc(o.g)} ★${o.before[1]}→${o.after[1]}</td><td><button class="b" data-doswap="${o.ib}">Zamień</button></td></tr>`).join('')}</table>`
+        :`<div class="small" style="margin-top:6px">Nikt z ${esc(liveSwap.g)} nie może się zamienić z ${esc(A?.name)} — brak pasujących SP w obu żywiołach.</div>`;}
+    h+='</div>';}
+  if(liveMsg[se.id])h+=`<div class="row" style="margin-top:8px"><span class="small" style="color:var(--ok)">${esc(liveMsg[se.id].pl)}</span><button class="g" data-copyswap>Kopiuj zmianę na Discorda</button></div>`;
+  h+=`<div class="row" style="margin-top:6px"><button class="g" data-copycomp>Kopiuj aktualny skład na Discorda</button></div></details>`;
+  return h;
+}
+function compText(se,comp){
+  const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];let t=`**${se.raid} — current team**\n`;
+  for(const g of groups){if(g)t+=`\n**${en(g)}** (★${compStars(comp,g)})\n`;
+    comp.slots.forEach(sl=>{if(grpOf(comp,sl)!==g||!sl.pid)return;const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);const c=eligibleSp(p,r)||eligibleSpCore(p,r);
+      t+=`[${en(r.name)}] ${p.name} — ${c?.sp?.name||'?'}${r.task?' **['+r.task+']**':''}\n`;});}
+  return t;
+}
+async function liveMeter(seId,file){
+  if(!file||!file.type.startsWith('image/'))return;const se=S.history.find(x=>x.id===seId);
+  const st=m=>{liveMsg['ocr'+seId]=m;const el=document.querySelector(`[data-live="${seId}"] [data-livestatus]`);if(el)el.textContent=m;};
+  try{const r=await readMeter(file,st);const miss=[];
+    const ids=r.rows.map(x=>{if(!x)return '';const p=matchName(x.name);if(p&&se.team.includes(p.id))return p.id;miss.push(x.name);return '';});
+    S.live.picks[seId]=ids.filter(Boolean).length?ids:[];
+    liveMsg['ocr'+seId]=(ids.filter(Boolean).length===3?'Odczytano top 3 — sprawdź i zatwierdź.':'Odczytano '+ids.filter(Boolean).length+' z 3 — popraw klikając nicki.')+(miss.length?' Spoza składu / nieznane: '+miss.join(', '):'');
+    save();renderLive();
+  }catch(e){st('Błąd odczytu: '+(e.message||e));}
+}
 function renderLive(){
   if(!S.live){$('#live').innerHTML=S.lastSummary||'';return;}
   const ses=S.live.ids.map(id=>S.history.find(x=>x.id===id)).filter(Boolean);
@@ -1197,15 +1264,22 @@ function renderLive(){
   $('#live').innerHTML=ses.map(se=>{const pk=S.live.picks[se.id]||[];
     return `<div class="card livecard" data-live="${se.id}">
       <h2 style="display:flex;justify-content:space-between"><span>🔴 Maraton trwa — ${esc(se.raid)}${se.teamNo?' — Drużyna '+se.teamNo:''}</span><span>Rajd #${se.runs.length+1}</span></h2>
-      <p class="mut small">Kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.</p>
+      <div class="dropzone" data-livezone="${se.id}" style="padding:8px;justify-content:flex-start">
+        <div class="pastebox" contenteditable="true" spellcheck="false" data-ph="📷 Wklej screen top 3 (Ctrl+V)" data-ph2="✔ Teraz wciśnij Ctrl+V" style="min-width:220px;padding:8px 12px"></div>
+        <button class="g" data-clip>📋 Wklej ze schowka</button><span class="small mut" data-livestatus>${esc(liveMsg['ocr'+se.id]||'')}</span></div>
+      <p class="mut small">…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.</p>
       <div>${se.team.map(id=>{const i=pk.indexOf(id);return `<button class="pick ${i>=0?'on':''}" data-pick="${id}"><span class="medal">${i>=0?MEDAL[i]:'▫'}</span>${esc(pname(id))}</button>`;}).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="b" data-confirm ${pk.length?'':'disabled style="opacity:.5"'}>✔ Zatwierdź rajd #${se.runs.length+1}</button>
         <button class="g" data-clear>Wyczyść zaznaczenie</button>
         ${se.runs.length?`<button class="g" data-undo>↶ Cofnij ostatni rajd</button>`:''}
         <span class="mut small">Zapisane rajdy: ${se.runs.length}</span></div>
       ${se.runs.length?`<details style="margin-top:8px" open><summary class="small">Wyniki na bieżąco</summary>${statTable(sessionStats([se]).filter(r=>r.pts))}</details>`:''}
+      ${S.live.comp?.[se.id]?compHtml(se,S.live.comp[se.id]):''}
     </div>`;}).join('')+`<div class="row"><button class="b" id="liveEnd" style="background:var(--bad);color:#fff">⏹ Koniec maratonu</button></div>`;
+  document.querySelectorAll('[data-livezone]').forEach(z=>setupPasteZone(z,f=>liveMeter(z.dataset.livezone,f)));
 }
+$('#live').addEventListener('change',e=>{const id=e.target.dataset.lstars;if(!id)return;const p=S.players.find(x=>x.id===id);if(!p)return;
+  p.stars=e.target.value?+e.target.value:undefined;save();renderLive();});
 $('#live').addEventListener('click',e=>{
   if(e.target.closest('#liveEnd')){if(confirm('Zakończyć maraton i podliczyć wyniki?'))endMarathon();return;}
   if(e.target.closest('#sumCopy')){navigator.clipboard.writeText(S.lastSummaryText||'').then(()=>alert('Skopiowano!'));return;}
@@ -1214,8 +1288,23 @@ $('#live').addEventListener('click',e=>{
   const card=e.target.closest('[data-live]');if(!card||!S.live)return;
   const se=S.history.find(x=>x.id===card.dataset.live);const pk=S.live.picks[se.id]??=[];
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.pick){const i=pk.indexOf(b.dataset.pick);if(i>=0)pk.splice(i,1);else if(pk.length<3)pk.push(b.dataset.pick);}
-  else if(b.hasAttribute('data-confirm')){if(!pk.length)return;se.runs.push({top:[pk[0]||'',pk[1]||'',pk[2]||'']});S.live.picks[se.id]=[];}
+  if(b.dataset.pick){const i=pk.indexOf(b.dataset.pick);if(i>=0)pk[i]='';else{const e=pk.findIndex(x=>!x);if(e>=0)pk[e]=b.dataset.pick;else if(pk.length<3)pk.push(b.dataset.pick);}
+    while(pk.length&&!pk[pk.length-1])pk.pop();}
+  else if(b.hasAttribute('data-confirm')){if(!pk.some(Boolean))return;se.runs.push({top:[pk[0]||'',pk[1]||'',pk[2]||'']});S.live.picks[se.id]=[];delete liveMsg['ocr'+se.id];}
+  else if(b.dataset.swap!==undefined){liveSwap={se:se.id,i:+b.dataset.swap,g:null};}
+  else if(b.dataset.swapto!==undefined){if(liveSwap)liveSwap.g=b.dataset.swapto;}
+  else if(b.hasAttribute('data-swapcancel'))liveSwap=null;
+  else if(b.dataset.doswap!==undefined){const comp=S.live.comp[se.id];const o=swapOptions(comp,liveSwap.i,liveSwap.g).find(x=>x.ib===+b.dataset.doswap);if(!o)return;
+    const L=PSP;const ins=[];if(o.level>=1){if(o.needA&&o.needA!==o.needB||o.level===2)ins.push(`• ${o.A.name}: ${o.hasA?'załóż PSP '+(L[o.needA]?.label||'—'):'nie ma PSP '+L[o.needA].label+' — tego debuffu zabraknie w '+o.g}`);
+      ins.push(`• ${o.B.name}: ${o.hasB?'załóż PSP '+(L[o.needB]?.label||'—'):'nie ma PSP '+L[o.needB].label+' — tego debuffu zabraknie w '+o.gA}`);}
+    if(ins.length&&!confirm('Żeby ta zamiana działała:\n'+ins.join('\n')+'\n\nZamienić?'))return;
+    const sa=comp.slots[liveSwap.i],sb=comp.slots[o.ib];[sa.pid,sb.pid]=[sb.pid,sa.pid];
+    const pP=(k,has)=>k?(has?' (PSP '+L[k].label+')':' (brak PSP '+L[k].label+'!)'):'',pE=(k,has)=>k?(has?' (PSP: '+L[k].label+')':' (missing PSP '+L[k].label+'!)'):'';
+    const pl=`Zamiana: ${o.A.name} → ${o.g}${pP(o.needA,o.hasA)}, ${o.B.name} → ${o.gA}${pP(o.needB,o.hasB)}`;
+    const enT=`🔄 Swap: **${o.A.name}** ${en(o.gA)} → ${en(o.g)}${pE(o.needA,o.hasA)} ↔ **${o.B.name}** ${en(o.g)} → ${en(o.gA)}${pE(o.needB,o.hasB)}`;
+    liveMsg[se.id]={pl,en:enT};liveSwap=null;}
+  else if(b.hasAttribute('data-copyswap')){navigator.clipboard.writeText(liveMsg[se.id]?.en||'').then(()=>alert('Skopiowano!'));return;}
+  else if(b.hasAttribute('data-copycomp')){navigator.clipboard.writeText(compText(se,S.live.comp[se.id])).then(()=>alert('Skopiowano!'));return;}
   else if(b.hasAttribute('data-clear'))S.live.picks[se.id]=[];
   else if(b.hasAttribute('data-undo')){if(confirm('Usunąć wynik ostatniego rajdu?'))se.runs.pop();}
   else return;
@@ -1540,7 +1629,11 @@ const EN_DICT={
  'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — any light SP.',
  'mini 2 (drugi MA)':'mini 2 (second MA)','mini 1 / mini 2 / boss 2 (2× MA: jeden mini 1, drugi mini 2)':'mini 1 / mini 2 / boss 2 (2× MA: one mini 1, the other mini 2)',
  // okienka
- 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','Po przypisaniu kliknij „Dodaj” jeszcze raz.':'After assigning, click “Add” again.','Damage z zapisu':'Damage from sign-up','Zapisy z Discorda:':'Discord sign-ups:','zaznacz wpisy na Discordzie (od':'select the entries on Discord (from','do':'to',
+ 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
+ 'Anuluj':'Cancel','ten sam PSP — zamiana od razu':'same PSP — swap right away','Zamień':'Swap','Kopiuj zmianę na Discorda':'Copy the change for Discord','Kopiuj aktualny skład na Discorda':'Copy current team for Discord',
+ '📷 Wklej screen top 3 (Ctrl+V)':'📷 Paste top 3 screenshot (Ctrl+V)','…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.':'…or click 3 players in the order shown in the damage window: first click = 🥇, second = 🥈, third = 🥉. Click again to unselect.',
+ 'Odczytano top 3 — sprawdź i zatwierdź.':'Top 3 read — check and confirm.','Damage ★ (auto = wg SP)':'Damage ★ (auto = by SP)','Damage (ustawione)':'Damage (set)','Damage (auto wg SP)':'Damage (auto by SP)',
+ 'Żeby ta zamiana działała:':'For this swap to work:','Zamienić?':'Swap?','Preferowany żywioł (z Discorda)':'Preferred element (from Discord)','Po przypisaniu kliknij „Dodaj” jeszcze raz.':'After assigning, click “Add” again.','Damage z zapisu':'Damage from sign-up','Zapisy z Discorda:':'Discord sign-ups:','zaznacz wpisy na Discordzie (od':'select the entries on Discord (from','do':'to',
  '), Ctrl+C i wklej tutaj — program odczyta nick, SP i PSP z emoji, preferowany żywioł i gwiazdki damage. Można wkleić całą listę naraz.':'), Ctrl+C and paste here — the tool reads the nick, SPs and PSPs from the emoji, the preferred element and damage stars. You can paste the whole list at once.',
  '— wybierz —':'— choose —','(pominąć — to nie SP/PSP)':'(skip — not an SP/PSP)','(pomiń — to nie SP/PSP)':'(skip — not an SP/PSP)','Nieznane emoji z Discorda':'Unknown Discord emoji',
  '— wybierz, czym są (program zapamięta), a potem kliknij „Dodaj” jeszcze raz:':'— choose what they are (the tool will remember), then click “Add” again:','Preferowany żywioł / damage (z Discorda)':'Preferred element / damage (from Discord)','✔ Teraz wciśnij Ctrl+V':'✔ Now press Ctrl+V','albo przeciągnij obrazek / wybierz plik:':'or drag an image / pick a file:',
@@ -1572,7 +1665,14 @@ const EN_RE=[
  [/^🔴 Maraton trwa$/,'🔴 Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
  [/^(\d+) rajdów$/,(m,n)=>n+(n==='1'?' raid':' raids')],[/^\((\d+) rajdów\)$/,(m,n)=>'('+n+(n==='1'?' raid)':' raids)')],[/^Pominięte linijki \(nie wyglądają na zapis\): (\d+)$/,'Skipped lines (not sign-ups): $1'],
  [/^PSP: (.+)$/,(m,a)=>'PSP: '+trEN(a)],[/^Usunąć rajd (.+)\?$/,'Delete raid $1?'],[/^Usunąć SP (.+)\?$/,'Delete SP $1?'],[/^Usunąć PSP (.+)\?$/,'Delete PSP $1?'],[/^Usunąć (.+)\?$/,'Delete $1?'],
- [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^Pominięto nieznane emoji: (\d+) \(opcjonalnie: przypisz je do SP\/PSP\)$/,'Skipped unknown emoji: $1 (optional: assign them to SP/PSP)'],[/^Discord: dodano (\d+), zaktualizowano (\d+)\.$/,'Discord: added $1, updated $2.'],[/^(.+): brak rozpoznanych SP$/,'$1: no SP recognised'],[/^✔ (:.+:) zapamiętane$/,'✔ $1 remembered'],
+ [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],
+ [/^auto (★+)$/,'auto $1'],[/^🔄 Zamiana: (.+)$/,'🔄 Swap: $1'],[/^\((.+)\) → do którego teamu\?$/,'($1) → to which team?'],
+ [/^zmiana PSP: (.+) → (.+), (.+) → (.+)$/,'PSP change: $1 → $2, $3 → $4'],[/^(.+?) nie ma (.+?)(?:, (.+?) nie ma (.+))?$/,(m,a,b,c,d)=>`${a} has no ${b}`+(c?`, ${c} has no ${d}`:'')],
+ [/^Nikt z (.+) nie może się zamienić z (.+) — brak pasujących SP w obu żywiołach\.$/,'Nobody from $1 can swap with $2 — no matching SPs in both elements.'],
+ [/^Odczytano (\d) z 3 — popraw klikając nicki\.(?: Spoza składu \/ nieznane: (.+))?$/,(m,n,x)=>`Read ${n} of 3 — fix by clicking nicknames.`+(x?` Not in team / unknown: ${x}`:'')],
+ [/^Odczytano top 3 — sprawdź i zatwierdź\. Spoza składu \/ nieznane: (.+)$/,'Top 3 read — check and confirm. Not in team / unknown: $1'],[/^Błąd odczytu: (.+)$/,'Read error: $1'],
+ [/^• (.+?): załóż PSP (.+)$/,'• $1: switch PSP to $2'],[/^• (.+?): nie ma PSP (.+?) — tego debuffu zabraknie w (.+)$/,'• $1: has no PSP $2 — $3 will be missing this debuff'],
+ [/^Zamiana: (.+)$/,(m,a)=>'Swap: '+a.replace(/\(brak PSP (.+?)!\)/g,'(missing PSP $1!)')],[/^Pominięto nieznane emoji: (\d+) \(opcjonalnie: przypisz je do SP\/PSP\)$/,'Skipped unknown emoji: $1 (optional: assign them to SP/PSP)'],[/^Discord: dodano (\d+), zaktualizowano (\d+)\.$/,'Discord: added $1, updated $2.'],[/^(.+): brak rozpoznanych SP$/,'$1: no SP recognised'],[/^✔ (:.+:) zapamiętane$/,'✔ $1 remembered'],
  [/^Połączono: (\d+) nowych maratonów(?: \((\d+) już było — pominięte\))?, (\d+) wspólnych graczy, (\d+) nowych \(w archiwum\)(?:, (\d+) nowych rajdów)?\.$/,(m,a,b,c,d,e)=>`Merged: ${a} new marathons${b?` (${b} already present — skipped)`:''}, ${c} shared players, ${d} new (in archive)${e?`, ${e} new raids`:''}.`],[/^Nie rozpoznano SP u: (.+) — dodaj SP z listy „\+ SP…”\.$/,'No SP recognised for: $1 — add the SP from the “+ SP…” list.'],
  [/^Wyczyścić listę \((\d+) graczy\)\?$/,'Clear the list ($1 players)?'],
  [/^Gracze trafią do archiwum: historia i ranking zostają, a gdy ktoś znowu się zapisze tym samym nickiem, wróci ze swoimi SP i PSP\.$/,'Players go to the archive: history and ranking are kept, and anyone signing up again with the same nick comes back with their SPs and PSPs.'],
