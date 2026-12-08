@@ -1079,6 +1079,8 @@ function assign(raid,teams){
     const r=R[sl.ri],pn=pin.get(p.id);
     if(r.pspIn&&pspAt.has(p.id)&&pspAt.get(p.id)!==r.pspIn)return false;
     if(r.pspIn&&pn&&pn.sec!==r.pspIn)return false;
+    // mustIn: np. L1 MUSI być na starcie — tylko gracz z wymaganym PSP w tej sekcji
+    if(r.mustIn&&!reqPsp.some(sj=>pSlots[sj].team===sl.team&&R[pSlots[sj].ri].group===r.mustIn&&fits.get(p.id)[pSlots[sj].ri]))return false;
     if(r.psp&&pn&&pn.sec!==r.group)return false;
     return !busy.has(p.id+'|'+R[sl.ri].group);
   }
@@ -1093,7 +1095,12 @@ function assign(raid,teams){
     .sort((a,b)=>((R[pSlots[b].ri].spsPref||[]).length>0)-((R[pSlots[a].ri].spsPref||[]).length>0));
   const hasPspIn=(p,sec,t)=>reqPsp.some(si=>pSlots[si].team===t&&R[pSlots[si].ri].group===sec&&fits.get(p.id)[pSlots[si].ri]);
   const okMem=p=>!memRi.length||memFlex.get(p.id);
-  const lScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];return score(p,r,raid,fitOf(p,sl.ri))+(hasPspIn(p,r.pspIn,sl.team)?6:0)-p.psp.length*0.3;};
+  const lScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];
+    let s=score(p,r,raid,fitOf(p,sl.ri))+(hasPspIn(p,r.pspIn,sl.team)?6:0)-p.psp.length*0.3;
+    // mustIn: dźwignia MUSI być robiona przez kogoś, kto stoi w tej sekcji (np. L1 zawsze na START).
+    // Jeśli nikt z tej sekcji jej nie zrobi, wchodzi ten z wymaganym SP, nawet gdy stoi gdzie indziej — byle nie był debufferem.
+    if(r.mustIn&&!hasPspIn(p,r.mustIn,sl.team))s-=40;
+    return s;};
   function kuhn(slotsList,candFn,scoreFn){
     const own=new Map(),at=new Map(),cc=new Map();
     function go(si,seen){
