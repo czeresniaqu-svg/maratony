@@ -209,7 +209,7 @@ const DEFAULT_PSP = {
   ele:{label:'ELE',must:true,color:'#5ec4b6',desc:'Wszystkie odporności na żywioły −20',cards:['Amon','Freya','Archangel Lucifer'],
        alias:['3','ele','elem','elemental','res','resy','amon','freya','lucifer','archangel']},
   pri:{label:'PRI',must:true,color:'#e58ad1',desc:'100% szansy: +20% otrzymywanych obrażeń (magia/dystans/wręcz), uniki −200',cards:['One-Winged Perti','Sheriff Chloe','Laurena'],
-       alias:['1','pri','prim','primary','perti','chloe','sheriff','laurena']},
+       alias:['1','pri','prim','primm','primary','perti','chloe','sheriff','laurena']},
   sec:{label:'SEC',must:true,color:'#b6c25e',desc:'25% szansy: +20% otrzymywanych obrażeń (magia/dystans/wręcz)',cards:['Palina Puppet Master','Daniel Ducats','Harlequin'],
        alias:['2','sec','secondary','second','sek','palina','puppet','daniel','ducats','harlequin','arlekin']},
   akh:{label:'Akhenaton (pies)',extra:true,color:'#d9b36a',desc:'Curse of the Pharaoh: 100% szansy +10% otrzymywanych obrażeń z żywiołów, płaskie obrażenia żywiołów celu −10%, co 2 s HP −(poziom×8)',
@@ -248,7 +248,7 @@ const DEFAULT_SPS = [
  ['Ranger','Łucznik','water','dd'],['Assassin','Łucznik','shadow','dd,niewidka'],['Destroyer','Łucznik','fire','dd'],
  ['Wild Keeper','Łucznik','light','support,dd'],['Fire Cannoneer','Łucznik','fire','dd'],['Scout','Łucznik','water','dd,niewidka'],
  ['Demon Hunter','Łucznik','shadow','dd,debuff'],['Avenging Angel','Łucznik','light','dd'],['Sunchaser','Łucznik','fire','dd'],
- ['Thunderer','Łucznik','light','dd'],['Fog Hunter','Łucznik','water','dd,niewidka'],['Admiral Yi','Łucznik','water','dd'],
+ ['Thunderer','Łucznik','light','dd'],['Fog Hunter','Łucznik','shadow','dd,niewidka'],['Admiral Yi','Łucznik','water','dd'],
  // Mag
  ['Red Mage','Mag','fire','dd'],['Holy Mage','Mag','light','support'],['Blue Mage','Mag','water','dd'],
  ['Dark Gunner','Mag','shadow','dd'],['Volcano','Mag','fire','dd'],['Tide Lord','Mag','water','dd'],
@@ -269,7 +269,7 @@ function defaultAliases(n){
    'Warrior':['war'],'Crusader':['crus','krzyżowiec'],'Berserker':['serk','zerk','bers','berek','berser'],'Ninja':['nin'],'Gladiator':['glad'],
    'Battle Monk':['monk'],'Death Reaper':['reaper','dr'],'Renegade':['rene','ren'],'Waterfall Berserker':['wfb','waterfall','wf'],'Dragon Knight':['dk'],
    'Ranger':['rang'],'Assassin':['sin','assasin','asasin','asas'],'Destroyer':['des','destro'],'Wild Keeper':['wk'],'Fire Cannoneer':['fc','canon','cannon'],
-   'Scout':['scout','skaut'],'Demon Hunter':['dh'],'Avenging Angel':['aa','angel','avening angel'],'Sunchaser':['sun'],'Thunderer':['thunder'],'Fog Hunter':['fog','fh','foghunter'],
+   'Scout':['scout','skaut'],'Demon Hunter':['dh'],'Avenging Angel':['aa','angel','avening angel'],'Sunchaser':['sun'],'Thunderer':['thunder'],'Fog Hunter':['fog','foghunter','fog hunter'],
    'Draconic Fist':['draco','df'],'Mystic Arts':['mystic','ma'],'Master Wolf':['wolf','mw'],'Demon Warrior':['dw','demon war'],'Flame Druid':['druid','fd'],
    'Achilles':['achilles','achil','achi'],'Merlin':['merlin','merl'],'Thor':['thor'],'Admiral Yi':['admiral','yi','admiralyi','admiral yi']};
   return a.concat(extra[n]||[]);
@@ -337,14 +337,30 @@ const ELEM_DEB_SPS=[...new Set(ELEM_SPDEB.flatMap(x=>x[1]))].filter(x=>x!=='myst
 const elemRoles=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:ELEM_DEB_SPS,psp,pspSoft:true,task}))),
   ...ELEM_SPDEB.map(([name,sps,task])=>({group:'SP DEBUFFS',name,count:1,tags:[],sps,psp:'',task,optional:true}))];
+// Tabela obrażeń między żywiołami (z gry): kto bije w kogo i z jakim mnożnikiem.
+// Atakujący -> obrońca. Mrok bije światło ×3, światło wodę ×1.5, woda ogień ×2, ogień mrok ×1.5,
+// mrok ogień ×1.5, światło mrok ×1.5, woda mrok ×1.5, ogień światło ×1.5. Żywioł "brak" (none)
+// obrażeń żywiołowych nie zadaje i nie dostaje (×1.3 od wszystkich, ale to nie SP).
+const EL_DMG={
+  shadow:{light:3,  fire:1.5, water:1.5},
+  light: {water:1.5, shadow:1.5},
+  water: {fire:2,   shadow:1.5},
+  fire:  {shadow:1.5,light:1.5},
+};
+// najskuteczniejsze żywioły SP na bossa o danym żywiole (posortowane)
+function bestEls(bossEl){
+  if(!bossEl||bossEl==='none')return [];
+  return ['shadow','light','water','fire'].map(el=>({el,mult:EL_DMG[el]?.[bossEl]||1})).sort((a,b)=>b.mult-a.mult);
+}
+// Żywioł bossa wg tabeli: arma jest ŚWIATŁA (bijemy mrokiem ×3), Nezarun i Kirollas/Fernon wodne, Carno ogniste.
 const DEFAULT_RAIDS = [
- {id:'giant-arma',tplV:3,name:'Giant Arma',bossEl:'none',prefEl:'',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
- {id:'ultimate-arma',tplV:3,name:'Ultimate Giant Arma',bossEl:'none',prefEl:'',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
- {id:'elemental',tplV:3,name:'Crusher Nezarun',bossEl:'',prefEl:'',prefTag:'debuff',pspNice:[],note:'20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.',roles:elemRoles()},
- {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'',prefEl:'light',pspNice:[],note:'15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
- {id:'kirollas',tplV:6,name:'Kirollas',bossEl:'',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
- {id:'fernon',tplV:6,name:'Fernon',bossEl:'',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
- {id:'carno',tplV:6,name:'Carno',bossEl:'',prefEl:'light',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.',roles:smallRaid()},
+ {id:'giant-arma',tplV:3,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
+ {id:'ultimate-arma',tplV:3,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
+ {id:'elemental',tplV:3,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) — nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.',roles:elemRoles()},
+ {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny — DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
+ {id:'kirollas',tplV:6,name:'Kirollas',bossEl:'fire',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
+ {id:'fernon',tplV:6,name:'Fernon',bossEl:'fire',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
+ {id:'carno',tplV:6,name:'Carno',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.',roles:smallRaid()},
 ];
 
 /* ===================== STAN ===================== */
@@ -473,6 +489,15 @@ function parseChat(line){
   // ocena "czy to zapis na rajd": dokładne SP mocno, PSP lekko, nieznane słowa odejmują
   const score=spExact*3+spFuzzy+Math.min(pspN,4)-unknown.length*1.5;
   const signup=((spExact+spFuzzy)>0&&score>=2)||(pspN>0&&!unknown.length);   // samo PSP (np. "123 neza") też jest zapisem
+  // linia ze statusem / rolą (np. „Giant Arma DD”, „Army DD”, „mid”, „zapis”) nie jest zgłoszeniem — inaczej brakujący
+  // przecinek skleiłby dwóch graczy w jednej linii. Takie linie pokazujemy na liście „pominiętych”, żeby dało się je dodać ręcznie.
+  // skróty ról pisane po nicku ("Nick Giant Arma DD", "Nick army dps") NIE są SP — inaczej trafiają do "pominiętych"
+  // i przez brak przecinka zjadają kolejnego gracza z listy
+  const roleAbbr=new Set(["dd","dps","tank","heal","healer","sup","supp","support","debuf","debuff","mid","army","arma","giant","ultimate","start","boss","pt","ba"]);
+  for(const w of (msg||"").split(/[\s,]+/)){const nw=norm(w);if(roleAbbr.has(nw)){const at=unknown.indexOf(w);if(at>=0)unknown.splice(at,1);}}
+  const statusy=new Set(['dd','dps','tank','heal','healer','sup','support','debuf','debuff','dbf','mid','start','boss','pt','lever','dzwignia','dźwignia','ba','zapis','zapisuje','zapisany','chetzapisac','chcęzapisać','chcezapisac','na','rajd','army','arma','giant','ultimate','fernon','carno','kirollas','nezarun','crusher']);
+  const nazwa=norm(name);
+  if(statusy.has(nazwa)||/^(army|giant|ultimate)/.test(nazwa)||(!name.includes(' ')&&/dd$/.test(nazwa)&&nazwa.length>2))signup=false;
   return {p,unknown,score,signup};
 }
 const nameKey=n=>n.toLowerCase().replace(/[l1|!]/g,'i').replace(/0/g,'o');
@@ -489,7 +514,7 @@ function emojiSp(name){
 function emojiPsp(name){const k=matchPsp(name.replace(/_/g,' '));if(k)return k;
   const n=norm(name);   // np. "benevolentnezarun" zawiera "nezarun"
   for(const [kk,v] of Object.entries(PSP))if([...v.alias,...v.cards,v.label].map(norm).some(a=>a.length>=5&&n.includes(a)))return kk;
-  for(const w of name.replace(/([a-z])([A-Z])/g,'$1 $2').split(/[_\s]+/)){if(w.length<3)continue;const k2=matchPsp(w);if(k2)return k2;}return null;}   // Akhenaton_dog -> Akhenaton
+  for(const w of name.replace(/([a-z])([A-Z])/g,'$1 $2').split(/[_\s\/]+/)){if(w.length<3)continue;const k2=matchPsp(w);if(k2)return k2;}return null;}   // Akhenaton_dog -> Akhenaton
 function parseDiscord(text){
   const blocks=[];let cur=null;
   for(const raw of text.split('\n')){
@@ -522,7 +547,11 @@ function renderEmojiMap(list){
 
 function mergePlayer(np){
   const ex=findPlayer(np.name);
-  if(ex){if(ex.archived||!ex.active)ex.signedAt=signStamp();ex.archived=false;for(const s of np.sps)if(!ex.sps.includes(s))ex.sps.push(s);if(np.el)ex.el=np.el;if(np.prefEl)ex.prefEl=np.prefEl;if(np.stars)ex.stars=np.stars;
+  if(ex){if(ex.archived||!ex.active)ex.signedAt=signStamp();ex.archived=false;
+    // SP zapisane wprost w tym zgłoszeniu zastępują zapamiętane (gracz jednym presetem zapisuje się na wszystkie rajdy):
+    // dotąd „kumulowały się” i stara klasa (np. Ranger) zostawała graczowi, który teraz pisze Wild Keeper
+    if(np.sps.length){ex.sps=np.sps.slice();ex.keepSps=np.sps.slice();}
+    for(const s of np.sps)if(!ex.sps.includes(s))ex.sps.push(s);if(np.el)ex.el=np.el;if(np.prefEl)ex.prefEl=np.prefEl;if(np.stars)ex.stars=np.stars;
     for(const k of np.psp)if(!ex.psp.includes(k))ex.psp.push(k);for(const t of np.tags)if(!ex.tags.includes(t))ex.tags.push(t);ex.active=true;return 'upd';}
   np.signedAt=signStamp();S.players.push(np);return 'add';
 }
@@ -574,7 +603,7 @@ function activeRaid(){return S.raids.find(r=>r.id===S.curRaid)||S.raids[0];}
 function fitsText(p){
   const r=activeRaid();if(!r)return '';
   const names=[];for(const ro of r.roles){const c=eligibleSp(p,ro);if(!c)continue;
-    const nm=(ro.group?ro.group+': ':'')+ro.name+(ro.psp&&ro.psp!=='+extra'?'':'');
+    const nm=(ro.group?ro.group+': ':'')+ro.name+(c.sp?' ('+c.sp.name+')':'');   // pokaż, jakim SP wejdzie (np. Fog Hunter)
     const good=(ro.spsPref||[]).includes(c.sp?.id)||(r.prefEl&&(ro.tags||[]).includes('dd')&&c.sp?.el===r.prefEl);
     if(!names.some(x=>x.nm===nm))names.push({nm,good,fb:c.fallback});}
   const special=names.filter(x=>!/^Damage Dealer$/.test(x.nm));
@@ -835,6 +864,7 @@ function spOptions(sel){
   return '<option value="">+ SP…</option>'+CLASSES.map(c=>`<optgroup label="${c}">`+S.sps.filter(s=>s.cls===c).map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(s.name)}</option>`).join('')+'</optgroup>').join('')
    +S.sps.filter(s=>!CLASSES.includes(s.cls)).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
 }
+function suggBtn(p,HS){const x=HS[p.id];if(!x?.sugg||x.sugg===starsOf(p))return '';const t="Sugerowane z historii: top 3 "+x.htop+"× w "+x.runs+" rajdach (oczekiwane "+x.exp.toFixed(1)+")"+(x.avgPct!=null?', śr. '+x.avgPct.toFixed(1)+'% dmg':'');return ' <button class="g" data-sugg="'+x.sugg+'" style="padding:1px 6px" title="'+esc(t)+'">💡 '+'★'.repeat(x.sugg)+'</button>';}
 function renderPlayers(){
   const f=norm($('#pfilter').value||'');
   const showA=$('#pArch')?.checked;const ord=signupOrder();const HS=histStats();
@@ -844,7 +874,7 @@ function renderPlayers(){
   $('#pArchN').textContent=nA;
   $('#ptable').innerHTML=list.map(p=>`<tr class="${p.active&&!p.archived?'':'off'}" data-id="${p.id}">
     <td>${p.archived?`<button class="g" data-restore title="Przywróć na listę">↩</button>`:`<input type="checkbox" data-f="active" ${p.active?'checked':''}>`}</td>
-    <td>${ord.has(p.id)?`<span class="small mut" title="Kolejność zapisu">#${ord.get(p.id)+1}</span> `:''}<input data-f="name" value="${esc(p.name)}" style="width:120px"><div class="small" style="margin-top:3px">${starsSelect(p,'data-f="stars"')}${(()=>{const x=HS[p.id];return x?.sugg&&x.sugg!==starsOf(p)?` <button class="g" data-sugg="${x.sugg}" style="padding:1px 6px" title="Sugerowane z historii: top 3 ${x.htop}× w ${x.runs} rajdach (oczekiwane ${x.exp.toFixed(1)})${x.avgPct!=null?', śr. '+x.avgPct.toFixed(1)+'% dmg':''}">💡 ${'★'.repeat(x.sugg)}</button>`:'';})()} ${p.prefEl?`<span title="Preferowany żywioł (z Discorda)">${elBadge(p.prefEl)}</span>`:''}</div></td>
+    <td>${ord.has(p.id)?`<span class="small mut" title="Kolejność zapisu">#${ord.get(p.id)+1}</span> `:''}<input data-f="name" value="${esc(p.name)}" style="width:120px">${spNote(p)}<div class="small" style="margin-top:3px">${starsSelect(p,'data-f="stars"')}${suggBtn(p,HS)}${p.prefEl?`<span title="Preferowany żywioł (z Discorda)">${elBadge(p.prefEl)}</span>`:''}</div></td>
     <td class="small" ${playerClass(p).includes('/')?'style="color:var(--bad)" title="SP z różnych klas — to na pewno ta sama postać?"':''}>${esc(playerClass(p))}</td>
     ${[0,1].map(i=>{const sp=spById(p.sps[i]);return `<td style="white-space:nowrap"><select data-f="sp${i}" style="width:140px" ${i&&!p.sps[0]?'disabled':''}>${spOptions(p.sps[i]||'').replace('+ SP…','—')}</select> ${sp?elBadge(sp.el):''}${i===1&&p.sps.length>2?` <span class="mut small" title="${esc(p.sps.slice(2).map(id=>spById(id)?.name).join(', '))}">+${p.sps.length-2}</span>`:''}</td>`;}).join('')}
     <td><select data-f="el"><option value="">auto (${ELS[spById(p.sps[0])?.el||'none']})</option>${Object.entries(ELS).map(([k,v])=>`<option value="${k}" ${p.el===k?'selected':''}>${v}</option>`).join('')}</select></td>
@@ -866,7 +896,9 @@ $('#ptable').addEventListener('change',e=>{
     const j=v?p.sps.indexOf(v):-1;
     if(j>=0&&j!==i){[p.sps[i],p.sps[j]]=[p.sps[j],p.sps[i]];}   // to samo SP w drugiej kolumnie -> zamiana miejscami
     else if(v)p.sps[i]=v;else p.sps.splice(i,1);
-    p.sps=p.sps.filter(Boolean);}
+    p.sps=p.sps.filter(Boolean);
+    if(p.keepSps){p.keepSps=p.keepSps.filter(id=>p.sps.includes(id));if(!p.keepSps.length)delete p.keepSps;}
+  }
   save();renderPlayers();
 });
 $('#ptable').addEventListener('click',e=>{
@@ -955,8 +987,15 @@ function score(p,role,raid,cand){
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
-  if(raid.prefEl&&el===raid.prefEl)s+=(role.tags||[]).includes('dd')?25:4;    // żywioł skuteczny na bossa (dla DD ważniejszy niż kolejność zapisów)
+  // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) — musi przebić różnicę kolejności zapisu i gwiazdek,
+  // inaczej gracz z 4 SP dostaje pierwsze pasujące SP (np. Ranger/woda) zamiast mroku (Fog Hunter)
+  // mnożnik z tabeli obrażeń: mrok na światło x3, woda na ogień x2, reszta x1.5 — im większy, tym mocniej premia
+  {const mult=(EL_DMG[el]&&EL_DMG[el][raid.bossEl])||(el===raid.prefEl?1.5:1);
+   s+=Math.round((mult-1)*30);}    // żywioł skuteczny na bossa (dla DD ważniejszy niż kolejność zapisów)
   if(cand.byTag)s+=2;
+  // żywioł wprost podany w roli (np. FIRE TEAM): rola pilnuje tylko, że gracz MA takie SP — o wyborze SP decyduje
+  // to, czym gra w składzie (role.el ustawia się dalej z tego SP), więc nie mieszaj do tego jego innych SP
+  if(role.el)s-=0;else if(raid.bossEl&&raid.bossEl!=='none'&&!(EL_DMG[el]&&EL_DMG[el][raid.bossEl]))s-=30;   // SP, który nie ma premii na tego bossa   // SP spoza żywiołu bossa: tylko gdy naprawdę nie ma nikogo z właściwym   // SP spoza żywiołu bossa tylko, gdy nikt lepszy się nie zgłosił
   return s;
 }
 function assign(raid,teams){
@@ -968,12 +1007,16 @@ function assign(raid,teams){
   const memRi=R.map((r,i)=>i).filter(i=>!isPh(i)), phRi=R.map((r,i)=>i).filter(isPh);
   const size=memRi.reduce((a,i)=>a+(+R[i].count||0),0);
   // dopasowanie SP do pozycji; dla DD w rajdzie z preferowanym żywiołem wybierz SP tego żywiołu, jeśli gracz takie ma (np. Archmage zamiast Seera na Nezarunie)
-  const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c||!raid.prefEl||!(r.tags||[]).includes('dd')||c.sp?.el===raid.prefEl)return c;
-    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!sp||sp.el!==raid.prefEl||(r.el&&sp.el!==r.el))continue;
+  const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c||!raid.bossEl||!(r.tags||[]).includes('dd'))return c;
+    const mlt=sp=>((EL_DMG[sp?.el]||{})[raid.bossEl]||1);
+    if(mlt(c.sp)>1)return c;   // ma SP z premią na tego bossa
+    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!sp||mlt(sp)<=1||(r.el&&sp.el!==r.el))continue;
       if((r.sps||[]).includes(sp.id)||(r.tags||[]).some(t=>sp.tags.includes(t)))return {...c,sp,idx:i,fallback:false};}
     return c;};
   const fits=new Map(players.map(p=>[p.id,R.map(r=>bestFit(p,r))]));
   const memFlex=new Map(players.map(p=>[p.id,memRi.filter(i=>fits.get(p.id)[i]).length]));
+  // czym gracz gra w podgrupie (np. FIRE TEAM): SP tego żywiołu, jeśli je ma — inaczej pierwsze pasujące
+  const teamEl=new Map(players.map(p=>[p.id,(()=>{const s=bestFit(p,{tags:['dd']});return s&&s.sp?s.sp.el:(spById(p.sps[0])?.el||playerEl(p));})()]));
   const nice=(raid.pspNice||[]).filter(k=>PSP[k]);
   const mSlots=[],pSlots=[];
   for(let t=0;t<teams;t++){memRi.forEach(ri=>{for(let k=0;k<R[ri].count;k++)mSlots.push({team:t,ri});});
@@ -991,7 +1034,8 @@ function assign(raid,teams){
   const restW=[];for(let i=pOrder.length;i>=0;i--)restW[i]=i===pOrder.length?0:restW[i+1]+W(pOrder[i]);
   const cur=new Array(pSlots.length).fill(null);let best=cur.slice(),bestN=-1,bestSc=-1e9,budget=40000;
   const used=new Set(),busy=new Set(),teamOf=new Map(),refc=new Map(),teamN=new Array(teams).fill(0);
-  const phScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];let x=score(p,r,raid,fits.get(p.id)[sl.ri])+(teamOf.get(p.id)===sl.team?3:0)-p.psp.length*0.5;
+  const fitOf=(p,ri)=>{const c=fits.get(p.id)[ri];return c?{...c,el:teamEl.get(p.id)}:c;};   // czym gracz gra w składzie (żywioł podgrupy)
+  const phScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];let x=score(p,r,raid,fitOf(p,sl.ri))+(teamOf.get(p.id)===sl.team?3:0)-p.psp.length*0.5;
     if(r.psp&&pin.get(p.id)?.sec===r.group)x+=r.optional?2:8;                 // np. L1 bierze wolny PSP na starcie
     if(r.psp&&memRi.some(i=>R[i].psp&&R[i].psp!==r.psp&&p.psp.includes(R[i].psp)))x-=4; // oszczędzaj np. jedynego Jinna
     if(r.pspIn&&pspAt.get(p.id)===r.pspIn)x+=optAt.has(p.id)?2:8;   // L1 = ktoś z wymaganym PSP ze startu
@@ -1021,7 +1065,7 @@ function assign(raid,teams){
     .sort((a,b)=>((R[pSlots[b].ri].spsPref||[]).length>0)-((R[pSlots[a].ri].spsPref||[]).length>0));
   const hasPspIn=(p,sec,t)=>reqPsp.some(si=>pSlots[si].team===t&&R[pSlots[si].ri].group===sec&&fits.get(p.id)[pSlots[si].ri]);
   const okMem=p=>!memRi.length||memFlex.get(p.id);
-  const lScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];return score(p,r,raid,fits.get(p.id)[sl.ri])+(hasPspIn(p,r.pspIn,sl.team)?6:0)-p.psp.length*0.3;};
+  const lScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];return score(p,r,raid,fitOf(p,sl.ri))+(hasPspIn(p,r.pspIn,sl.team)?6:0)-p.psp.length*0.3;};
   function kuhn(slotsList,candFn,scoreFn){
     const own=new Map(),at=new Map(),cc=new Map();
     function go(si,seen){
@@ -1038,7 +1082,7 @@ function assign(raid,teams){
   // 1b) Wymagane PSP (PRI/ELE/SEC/Jinn): maksymalne skojarzenie; ludzie z dźwigni tylko w swojej fazie i z pierwszeństwem
   const prefOther=(p,si)=>{const sl=pSlots[si];return reqPsp.some(sj=>{const o=pSlots[sj];return o.team===sl.team&&R[o.ri].group!==R[sl.ri].group&&
       (R[o.ri].spsPref||[]).includes(fits.get(p.id)[o.ri]?.sp?.id);});};
-  const aScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];return score(p,r,raid,fits.get(p.id)[sl.ri])-p.psp.length*0.5+(lPin.has(p.id)?10:0)-(prefOther(p,si)?4:0);};
+  const aScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];return score(p,r,raid,fitOf(p,sl.ri))-p.psp.length*0.5+(lPin.has(p.id)?10:0)-(prefOther(p,si)?4:0);};
   const aOwn=kuhn(reqPsp,(p,si)=>{const sl=pSlots[si];if(!fits.get(p.id)[sl.ri]||!okMem(p))return false;
       const lp=lPin.get(p.id);return !lp||(lp.sec===R[sl.ri].group&&lp.team===sl.team);},aScore);
   // zabezpieczenie: dźwignie nie mogą zmniejszyć liczby obsadzonych wymaganych PSP
@@ -1075,7 +1119,7 @@ function assign(raid,teams){
   const mFlex=new Map(players.map(p=>[p.id,memFlex.get(p.id)]));
   const mOrder=mSlots.map((x,i)=>i).filter(i=>!owner[i]).sort((a,b)=>elig[mSlots[a].ri]-elig[mSlots[b].ri]||mSlots[a].team-mSlots[b].team);
   const wantsExtra=R.some(r=>r.psp==='+extra');
-  const mScore=(p,sl)=>score(p,R[sl.ri],raid,fits.get(p.id)[sl.ri])-mFlex.get(p.id)+p.psp.filter(k=>nice.includes(k)).length*2+p.psp.length*0.5+(wantsExtra&&p.psp.some(k=>PSP[k]?.extra)?1.5:0);
+  const mScore=(p,sl)=>score(p,R[sl.ri],raid,fitOf(p,sl.ri))-mFlex.get(p.id)+p.psp.filter(k=>nice.includes(k)).length*2+p.psp.length*0.5+(wantsExtra&&p.psp.some(k=>PSP[k]?.extra)?1.5:0);
   // przejście 1: tylko pełne dopasowania (z wymaganym PSP); przejście 2: wolne miejsca awaryjnie (bez PSP)
   function tryS(si,seen){
     const sl=mSlots[si];
