@@ -118,6 +118,7 @@ tr.off td{opacity:.4}
       <label>Liczba drużyn: <input id="ateams" type="number" min="1" value="1" style="width:60px"></label>
       <label class="small"><input type="checkbox" id="aauto" checked> auto (ile się da z obecnych)</label>
       <button class="b" id="arun">Ułóż skład</button>
+      <button class="g" id="ademo" title="Przykładowy skład z PSP i SP — tylko podgląd, nie zmienia Twoich graczy">👁 Przykład</button>
       <button class="g" id="acopy">Kopiuj na Discorda</button>
       <button class="g" id="aimg">🖼 Pobierz grafikę</button><button class="g" id="aimgc">📋 Kopiuj grafikę</button>
       <button class="b" id="asave" style="background:var(--ok)">▶ Start maratonu</button>
@@ -1275,6 +1276,32 @@ $('#ahist').checked=!!S.useHist;$('#ahist').onchange=e=>{S.useHist=e.target.chec
 let lastTeams=null;
 $('#aimg').onclick=()=>lastImg?downloadRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
 $('#aimgc').onclick=()=>lastImg?copyRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
+// „Przykład” — grafika poglądowa z przykładowymi graczami (nie rusza listy graczy ani historii)
+// Przykładowi gracze do podglądu grafiki (nazwy zmyślone, żeby nie mieszać z prawdziwą listą)
+function DEMO_PLAYERS(){
+  const pick=n=>S.sps.find(x=>x.id===slug(n))?.id;
+  const mk=(name,cls,sps,psp,stars,prefEl)=>({id:uid(),name,sps:sps.map(pick).filter(Boolean),el:"",psp,stars,prefEl,active:true,archived:false,tags:[]});
+  return [
+    mk("Przykład 01","Wojownik",["Berserker"],["pri"],4),
+    mk("Przykład 02","Wojownik",["Dark Gunner"],["sec"],4),
+    mk("Przykład 03","Łucznik",["Fog Hunter","Ranger"],["ele","shadowfall"],5,"shadow"),
+    mk("Przykład 04","Łucznik",["Demon Hunter"],["ele"],4),
+    mk("Przykład 05","Mag",["Seer","Archmage"],["pri"],4),
+    mk("Przykład 06","Mag",["Voodoo Priest"],["sec"],3),
+    mk("Przykład 07","Wojownik",["Death Reaper"],["jinn"],4),
+    mk("Przykład 08","Mag",["Dark Gunner"],["ele"],5),
+    mk("Przykład 09","Łucznik",["Wild Keeper"],["hip"],3),
+    mk("Przykład 10","Wojownik",["Gladiator"],["pri"],4),
+    mk("Przykład 11","Mag",["Blue Mage"],["sec"],3),
+    mk("Przykład 12","Wojownik",["Waterfall Berserker"],["ele"],4),
+  ];
+}
+$('#ademo').onclick=()=>{const raid=activeRaid();if(!raid)return alert('Wybierz rajd.');
+  const res=assign(raid,1);const sections=sectionsFromRes(raid,res,[],{});
+  lastImg={title:raid.name,sections};lastTeams=null;
+  // jeśli nie ma jeszcze graczy, zrób przykładowych (tylko w podglądzie, bez zapisu do listy)
+  if(!S.players.filter(p=>p.active&&!p.archived).length){const bak=S.players.slice();S.players=DEMO_PLAYERS();try{const r2=assign(raid,1);downloadRoster(raid.name+" — przykład",sectionsFromRes(raid,r2,[],{}));}finally{S.players=bak;}return;}
+  downloadRoster(raid.name+" — przykład",sections);};
 $('#asave').onclick=()=>{
   if(!lastTeams)return alert('Najpierw ułóż skład.');
   if(S.live&&!confirm('Maraton już trwa. Zakończyć go i zacząć nowy z tym składem?'))return;
