@@ -1312,12 +1312,22 @@ function DEMO_PLAYERS(){
     mk("Przykład 12","Wojownik",["Waterfall Berserker"],["ele"],4),
   ];
 }
-$('#ademo').onclick=()=>{const raid=activeRaid();if(!raid)return alert('Wybierz rajd.');
-  const res=assign(raid,1);const sections=sectionsFromRes(raid,res,[],{});
+$('#ademo').onclick=()=>{
+  const raid=activeRaid();if(!raid)return alert('Wybierz rajd.');
+  // assign() zwraca {res,bench,size,brings} — bierzemy .res, bo to tablica drużyn
+  const build=()=>{const a=assign(raid,1);return sectionsFromRes(raid,a.res,a.bench,a.brings);};
+  const empty=!S.players.filter(p=>p.active&&!p.archived).length;
+  if(empty){
+    // brak graczy: podstaw przykładowych TYLKO na czas rysowania, potem przywróć listę
+    const bak=S.players.slice(),bakSps=S.sps;
+    S.players=DEMO_PLAYERS();
+    let sections;try{sections=build();}finally{S.players=bak;S.sps=bakSps;}
+    downloadRoster(raid.name+' — przykład',sections);return;
+  }
+  const sections=build();
   lastImg={title:raid.name,sections};lastTeams=null;
-  // jeśli nie ma jeszcze graczy, zrób przykładowych (tylko w podglądzie, bez zapisu do listy)
-  if(!S.players.filter(p=>p.active&&!p.archived).length){const bak=S.players.slice();S.players=DEMO_PLAYERS();try{const r2=assign(raid,1);downloadRoster(raid.name+" — przykład",sectionsFromRes(raid,r2,[],{}));}finally{S.players=bak;}return;}
-  downloadRoster(raid.name+" — przykład",sections);};
+  downloadRoster(raid.name+' — przykład',sections);
+};
 $('#asave').onclick=()=>{
   if(!lastTeams)return alert('Najpierw ułóż skład.');
   if(S.live&&!confirm('Maraton już trwa. Zakończyć go i zacząć nowy z tym składem?'))return;
