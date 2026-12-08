@@ -203,6 +203,17 @@ tr.off td{opacity:.4}
 </main>
 
 <script>
+/* Strażnik: każdy błąd JS pokazujemy na górze strony — bez tego strona wygląda na "pustą" i nie wiadomo dlaczego. */
+window.addEventListener('error',e=>{
+  try{
+    let b=document.getElementById('__err');
+    if(!b){b=document.createElement('div');b.id='__err';b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;background:#7a1f1f;color:#fff;padding:10px 14px;font:13px/1.4 monospace;white-space:pre-wrap;border-bottom:2px solid #d9534f';
+      b.onclick=()=>b.remove();document.body.appendChild(b);}
+    b.textContent='Błąd na stronie (kliknij, aby ukryć): '+(e.message||e.error)+'\n'+(e.filename||'').split('/').pop()+':'+(e.lineno||'?')+':'+(e.colno||'?');
+  }catch(_){}
+},true);
+</script>
+<script>
 /* ===================== DANE DOMYŚLNE ===================== */
 const ELS = {fire:'Ogień',water:'Woda',light:'Światło',shadow:'Cień',none:'Brak'};
 const EL_ALIAS = {ogien:'fire','ogień':'fire',fire:'fire',fajer:'fire',woda:'water',water:'water',wodny:'water',
