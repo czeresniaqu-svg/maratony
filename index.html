@@ -388,6 +388,14 @@ function migrate(s){
   for(const r of s.raids||[]){if(['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<3){r.roles=armaRoles();r.tplV=3;}
     if(r.id==='elemental'&&(r.tplV||0)<3){r.roles=elemRoles();r.tplV=3;}
     if(r.id==='elemental'&&r.name==='Rajd żywiołów (20 os.)')r.name='Crusher Nezarun';
+    // żywioły bossów wg tabeli obrażeń (ustawiamy raz; potem użytkownik może zmienić w edytorze)
+    if(!r.elV||r.elV<1){
+      const E={'giant-arma':['light','shadow'],'ultimate-arma':['light','shadow'],
+               'nezarun':['shadow','light'],'elemental':['none',''],
+               'kirollas':['fire','water'],'fernon':['fire','water'],
+               'carno':['shadow','light']};
+      const e=E[r.id];if(e){r.bossEl=e[0];r.prefEl=e[1];r.elV=1;}
+    }
     if(['kirollas','fernon','carno'].includes(r.id)&&(r.tplV||0)<6){r.roles=smallRaid();r.tplV=6;}  // odśwież szablon Army
     r.pspNice??=[];delete r.onePsp;if(r.leverGroup!==undefined){for(const ro of r.roles)if(ro.group&&ro.group===r.leverGroup)ro.pspIn??=r.leverPspGroup||'';delete r.leverGroup;delete r.leverPspGroup;}
     for(const ro of r.roles){ro.group??='';ro.psp??='';}
