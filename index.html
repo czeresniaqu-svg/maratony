@@ -1211,6 +1211,8 @@ function assign(raid,teams){
 function raidSize(r){const m=r.roles.filter(x=>!x.group);return (m.length?m:r.roles).reduce((a,x)=>a+(+x.count||0),0);}
 
 function renderAssignSel(){
+  S.raids??=[];   // brak listy rajdów nie może wywalić całego wyboru rajdu
+  if(!S.raids.length)S.raids=clone(DEFAULT_RAIDS);   // np. stary zapis w przeglądarce bez rajdów
   if(!S.raids.find(r=>r.id===S.curRaid))S.curRaid=S.raids[0]?.id;
   const o=S.raids.map(r=>`<option value="${r.id}" ${r.id===S.curRaid?'selected':''}>${esc(r.name)} (${raidSize(r)} os.)</option>`).join('');
   $('#araid').innerHTML=o;$('#praid').innerHTML=o;
@@ -1344,7 +1346,7 @@ function sectionsFromComp(comp){
   const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];const sub=groups.some(Boolean);
   return [{title:'',sections:groups.map(g=>{const rows=comp.slots.filter(s=>grpOf(comp,s)===g).map(sl=>{const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);
     return rowFrom(r,p,p&&(eligibleSp(p,r)||eligibleSpCore(p,r)));});
-    return {title:sub?`${en(g)}  ★${compStars(comp,g)}`:'TEAM',rows};})}];
+    return {title:sub?en(g):'',rows};})}];
 }
 function drawRoster(title,bands){
   const S2=2,colW=410,gap=16,pad=24,rowH=44,headH=38,titleH=64,footH=34,bandH=34;
@@ -1360,7 +1362,7 @@ function drawRoster(title,bands){
   const rr=(X,Y,w,h,r,fill)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);x.fillStyle=fill;x.fill();};
   const fit=(t,w)=>{if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…';};
   x.fillStyle='#14161c';x.fillRect(0,0,W,H);
-  x.fillStyle='#e0a63a';x.font=`700 24px ${F}`;x.textBaseline='middle';x.fillText('⚔ '+title,pad,titleH/2+2);
+  x.fillStyle='#e0a63a';x.font=`700 24px ${F}`;x.textBaseline='middle';x.fillText(title,pad,titleH/2+2);
   let by=titleH;
   for(const {bd,cols,h} of laid){
    if(bd.title){x.fillStyle='#9aa1b2';x.font=`800 17px ${F}`;x.fillText(bd.title,pad,by+bandH/2-2);x.fillStyle='#2c3140';x.fillRect(pad+x.measureText(bd.title).width+12,by+bandH/2-3,W-pad*2-x.measureText(bd.title).width-12,2);}
@@ -1369,21 +1371,17 @@ function drawRoster(title,bands){
     for(const {s,y} of c.items){const Y=top+y;rr(X,Y,colW,secH(s),10,'#1d2029');
       x.fillStyle='#e0a63a';x.font=`800 15px ${F}`;x.fillText(fit(s.title,colW-24),X+12,Y+headH/2+2);
       s.rows.forEach((r,i)=>{const ry=Y+headH+i*rowH;if(i%2)rr(X+6,ry,colW-12,rowH,6,'#22262f');
+        // Wiersz: plakietka PSP (jeśli jest) + nick, pod spodem samo SP
         let cx=X+12;
-        if(r.chip){x.font=`700 12px ${F}`;const cw=Math.min(150,x.measureText(r.chip).width+14);rr(cx,ry+8,cw,20,5,r.chipColor||'#4a5168');
-          x.fillStyle=r.chipColor&&r.chipColor!=='#4a5168'?'#111':'#e6e8ee';x.fillText(fit(r.chip,cw-12),cx+7,ry+18);cx+=cw+8;}
-        const starsW=r.stars?72:0;
-        x.font=`700 15px ${F}`;x.fillStyle=r.empty?'#d9534f':'#e6e8ee';x.fillText(fit(r.empty?'— empty —':r.name,X+colW-12-starsW-cx),cx,ry+18);
-        if(r.stars){x.font=`13px ${F}`;x.fillStyle='#e0a63a';const t='★'.repeat(r.stars);x.fillText(t,X+colW-14-x.measureText(t).width,ry+18);}
-        // druga linia: SP (kolor żywiołu) + zadanie / PSP
-        let lx=X+12+(r.chip?0:0);x.font=`12px ${F}`;
-        if(r.sp){x.beginPath();x.arc(lx+5,ry+35,4.5,0,7);x.fillStyle=EL_COL[r.el]||'#888';x.fill();x.fillStyle='#9aa1b2';const t=fit(r.sp,150);x.fillText(t,lx+14,ry+35);lx+=14+x.measureText(t).width+10;}
-        const extra=[r.task?'['+r.task+']':'',r.note].filter(Boolean).join('  ');
-        if(extra){x.font=`700 12px ${F}`;x.fillStyle='#e0a63a';x.fillText(fit(extra,X+colW-12-lx),lx,ry+35);}
+        if(r.chip&&r.chipColor&&r.chipColor!=='#4a5168'){x.font=`700 12px ${F}`;const cw=Math.min(120,x.measureText(r.chip).width+14);rr(cx,ry+8,cw,20,5,r.chipColor);
+          x.fillStyle='#111';x.fillText(fit(r.chip,cw-12),cx+7,ry+18);cx+=cw+8;}
+        x.font=`700 15px ${F}`;x.fillStyle=r.empty?'#d9534f':'#e6e8ee';x.fillText(fit(r.empty?'— wolne —':r.name,X+colW-12-cx),cx,ry+18);
+        let lx=X+12;x.font=`12px ${F}`;
+        if(r.sp){x.beginPath();x.arc(lx+5,ry+35,4.5,0,7);x.fillStyle=EL_COL[r.el]||'#888';x.fill();x.fillStyle='#9aa1b2';const t=fit(r.sp,colW-40);x.fillText(t,lx+14,ry+35);}
       });}
    });
    by+=h;}
-  x.font=`12px ${F}`;x.fillStyle='#6b7385';x.fillText('Raid Marathon · '+new Date().toISOString().slice(0,10),pad,H-footH/2);
+  
   return cv;
 }
 function rosterFile(title,sections){return new Promise(ok=>drawRoster(title,sections).toBlob(b=>ok(b),'image/png'));}
