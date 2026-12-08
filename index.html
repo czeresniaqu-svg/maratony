@@ -19,6 +19,9 @@ main{padding:16px 18px;max-width:1300px;margin:auto}
 .card{background:var(--pan);border:1px solid #2c3140;border-radius:10px;padding:14px;margin-bottom:14px}
 h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:12px 0 6px;color:var(--acc)}
 input,select,textarea{background:var(--pan2);color:var(--tx);border:1px solid #394055;border-radius:6px;padding:6px 8px;font:inherit}
+/* lista rozwijana: tło i kolor opcji muszą być ciemne jawnie, inaczej Windows pokazuje białe pole z niewidocznym tekstem */
+select option{background:#262a36;color:#e6e8ee}
+select#araid,select#praid{min-width:230px;background:#262a36;color:#e6e8ee}
 textarea{width:100%;min-height:70px}
 button.b{background:var(--acc);color:#1a1a1a;border:0;border-radius:6px;padding:7px 12px;font-weight:600;cursor:pointer}
 button.g{background:var(--pan2);color:var(--tx);border:1px solid #394055;border-radius:6px;padding:6px 10px;cursor:pointer}
