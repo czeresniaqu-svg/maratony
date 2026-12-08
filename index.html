@@ -547,7 +547,12 @@ function parseDiscord(text){
     const line=raw.trim();if(!line)continue;
     // nick: po "@" albo po ikonce 👤 (gracze bez wzmianki na Discordzie) — do spacji ideograficznej / emoji klasy
     const at=line.match(/(?:@|👤\s*)([^　\t]+?)(?=　|\t|\s{2,}|\s[\p{Extended_Pictographic}]|$)/u);
-    if(at){cur={p:{id:uid(),name:at[1].trim(),sps:[],el:'',psp:[],tags:[],active:true},unknown:[]};blocks.push(cur);continue;}
+    if(at){cur={p:{id:uid(),name:at[1].trim(),sps:[],el:'',psp:[],tags:[],active:true},unknown:[]};
+      // klasa postaci z nagłówka (⚔️ Swordsman / 🏹 Archer / 🔮 Mage / 🥋 Martial Artist) — do ostrzeżeń o niezgodnych SP
+      const clsM=line.match(/\b(Swordsman|Archer|Mage|Martial\s*Artist)\b/i);
+      if(clsM){const map={swordsman:'Wojownik',archer:'Łucznik',mage:'Mag'};const k=clsM[1].toLowerCase().replace(/\s+/g,' ');
+        cur.p.cls=map[k]||(k==='martial artist'?'Mistrz Walki':'');}
+      blocks.push(cur);continue;}
     if(!cur)continue;
     if(/\bP?SP\b/.test(line)&&EMOJI_RE.test(line)){
       EMOJI_RE.lastIndex=0;
@@ -1365,10 +1370,11 @@ const EL_COL={fire:'#e2653c',water:'#3f8fe0',light:'#e8c74a',shadow:'#9a6ad8',no
 function spNote(p){
   const n=(p.sps||[]).filter(Boolean).length;if(!n)return '';
   const extra=(p.sps||[]).slice(2).filter(Boolean).length;
-  const cls=(p.sps||[]).filter(Boolean).map(id=>spById(id)?.cls).filter(Boolean);
-  const mixed=cls.length>1&&new Set(cls).size>1;
-  const t=(extra?n+' SP (+'+extra+')':n+' SP')+(mixed?' · różne klasy':'');
-  return ` <span class="small mut" title="${esc(t)}">${esc(t)}</span>`;
+  // ostrzeżenie tylko wtedy, gdy któryś SP jest z INNEJ klasy niż postać z Discorda (np. Archer z SP Maga)
+  const wrong=(p.sps||[]).filter(Boolean).map(id=>spById(id)).filter(sp=>sp&&p.cls&&sp.cls!==p.cls).map(sp=>sp.name);
+  const t=extra?n+' SP (+'+extra+')':n+' SP';
+  const bad=wrong.length?` · ⚠ ${wrong.length} SP z innej klasy (${wrong.slice(0,3).join(', ')}${wrong.length>3?'…':''})`:'';
+  return ` <span class="small ${wrong.length?'':'mut'}" ${wrong.length?'style="color:var(--bad)"':''} title="${esc(t+bad)}">${esc(t)}${bad?` <b>${esc(bad)}</b>`:''}</span>`;
 }
 function rowFrom(role,p,c,opt){
   const k=role.psp==='+extra'&&p?realPsp(p,role):role.psp;
