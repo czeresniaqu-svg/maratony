@@ -260,8 +260,8 @@ const DEFAULT_SPS = [
  ['Death Reaper','Wojownik','shadow','dd'],['Renegade','Wojownik','light','dd'],['Waterfall Berserker','Wojownik','water','dd'],
  ['Dragon Knight','Wojownik','fire','dd'],['Achilles','Wojownik','shadow','dd'],
  // Łucznik
- ['Ranger','Łucznik','water','dd'],['Assassin','Łucznik','shadow','dd,niewidka'],['Destroyer','Łucznik','fire','debuff,dd'],
- ['Wild Keeper','Łucznik','light','debuff,support,dd'],['Fire Cannoneer','Łucznik','fire','dd'],['Scout','Łucznik','water','dd,niewidka'],
+ ['Ranger','Łucznik','water','dd'],['Assassin','Wojownik','shadow','dd,niewidka'],['Destroyer','Łucznik','fire','debuff,dd'],
+ ['Wild Keeper','Łucznik','light','debuff,support,dd'],['Fire Cannoneer','Łucznik','fire','dd'],['Scout','Wojownik','water','dd,niewidka'],
  ['Demon Hunter','Łucznik','shadow','dd,debuff'],['Avenging Angel','Łucznik','light','dd'],['Sunchaser','Łucznik','fire','dd'],
  ['Thunderer','Łucznik','light','dd'],['Fog Hunter','Łucznik','shadow','dd,niewidka'],['Admiral Yi','Łucznik','water','dd'],
  // Mag
@@ -293,21 +293,21 @@ function defaultAliases(n){
 const armaRoles=()=>[
   {group:'',name:'Damage Dealer',count:12,tags:['dd'],sps:[],psp:''},
   {group:'START',name:'PRI',count:1,tags:[],sps:['berserker'],psp:'pri',task:'BA'},
-  {group:'START',name:'ELE',count:1,tags:[],sps:[],spsPref:['dark-gunner'],psp:'ele',task:''},
   {group:'START',name:'SEC',count:1,tags:[],sps:[],spsPref:['dark-gunner'],psp:'sec',task:''},
+  {group:'START',name:'ELE',count:1,tags:[],sps:[],spsPref:['dark-gunner'],psp:'ele',task:''},
   {group:'MID',name:'PRI',count:1,tags:[],sps:[],psp:'pri',task:''},
-  {group:'MID',name:'ELE',count:1,tags:[],sps:[],psp:'ele',task:''},
   {group:'MID',name:'SEC',count:1,tags:[],sps:[],psp:'sec',task:''},
+  {group:'MID',name:'ELE',count:1,tags:[],sps:[],psp:'ele',task:''},
   {group:'MID',name:'Jinn',count:1,tags:[],sps:[],psp:'jinn',task:''},
   {group:'MID',name:'Debuff dod.',count:1,tags:[],sps:[],psp:'+extra',task:'',optional:true},
   {group:'BOSS',name:'PRI',count:1,tags:[],sps:[],psp:'pri',task:''},
-  {group:'BOSS',name:'ELE',count:1,tags:[],sps:[],psp:'ele',task:''},
   {group:'BOSS',name:'SEC',count:1,tags:[],sps:[],psp:'sec',task:''},
+  {group:'BOSS',name:'ELE',count:1,tags:[],sps:[],psp:'ele',task:''},
   {group:'BOSS',name:'Debuff dod.',count:1,tags:[],sps:[],psp:'+extra',task:'',optional:true},
   {group:'BOSS',name:'Break Armor',count:1,tags:[],sps:['berserker'],psp:'',task:'BA'},
-  {group:'DŹWIGNIE',name:'Dźwignia',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],psp:'',task:'L1',pspIn:'START'},
-  {group:'DŹWIGNIE',name:'Dźwignia',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L2+PT',pspIn:'BOSS'},
-  {group:'DŹWIGNIE',name:'Dźwignia',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L3',pspIn:'BOSS'}];
+  {group:'DŹWIGNIE',name:'Dźwignia L1',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],psp:'',task:'L1',pspIn:'START'},
+  {group:'DŹWIGNIE',name:'Dźwignia L2',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L2+PT',pspIn:'BOSS'},
+  {group:'DŹWIGNIE',name:'Dźwignia L3',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L3',pspIn:'BOSS'}];
 // Kirollas / Carno / Fernon (max 8 os.) — wg poradnika (potwierdzone).
 const smallRaid=()=>[
   {group:'',name:'DBF: Warrior',count:1,tags:[],sps:['warrior'],psp:'',task:'Sprint / speed'},
