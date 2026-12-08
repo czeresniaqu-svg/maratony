@@ -545,7 +545,8 @@ function parseDiscord(text){
   const blocks=[];let cur=null;
   for(const raw of text.split('\n')){
     const line=raw.trim();if(!line)continue;
-    const at=line.match(/@([^　\t]+?)(?=　|\t|\s{2,}|\s[\p{Extended_Pictographic}]|$)/u);   // nick do spacji ideograficznej / emoji klasy
+    // nick: po "@" albo po ikonce 👤 (gracze bez wzmianki na Discordzie) — do spacji ideograficznej / emoji klasy
+    const at=line.match(/(?:@|👤\s*)([^　\t]+?)(?=　|\t|\s{2,}|\s[\p{Extended_Pictographic}]|$)/u);
     if(at){cur={p:{id:uid(),name:at[1].trim(),sps:[],el:'',psp:[],tags:[],active:true},unknown:[]};blocks.push(cur);continue;}
     if(!cur)continue;
     if(/\bP?SP\b/.test(line)&&EMOJI_RE.test(line)){
