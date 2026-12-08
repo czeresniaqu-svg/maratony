@@ -1430,6 +1430,8 @@ function swapOptions(comp,ia,g){
   const sa=comp.slots[ia],A=S.players.find(p=>p.id===sa.pid),rA=comp.roles[sa.ri],gA=grpOf(comp,sa);
   const pspOf=r=>r.psp&&r.psp!=='+extra'?r.psp:'';
   const aLocked=isDebuff(A);                       // debuffera nie ruszamy
+  const pspOfGroup=gg=>{const c={};comp.slots.forEach(s=>{if(grpOf(comp,s)!==gg||!s.pid)return;const pp=pspOf(comp.roles[s.ri]);if(pp)c[pp]=(c[pp]||0)+1;});return c;};
+  const beforeGA=pspOfGroup(gA),beforeG=pspOfGroup(g);
   return comp.slots.map((sb,ib)=>{
     if(ib===ia||!sb.pid||grpOf(comp,sb)!==g)return null;
     const B=S.players.find(p=>p.id===sb.pid),rB=comp.roles[sb.ri];if(!A||!B)return null;
@@ -1437,12 +1439,22 @@ function swapOptions(comp,ia,g){
     const cA=eligibleSpCore(A,rB),cB=eligibleSpCore(B,rA);if(!cA||!cB)return null;
     const needA=pspOf(rB),needB=pspOf(rA),hasA=!needA||A.psp.includes(needA),hasB=!needB||B.psp.includes(needB);
     const level=!hasA||!hasB?2:needA===needB?0:1;
+    // PSP po zamianie: gracz wchodzi na slot drugiego i MUSI mieć PSP wymagane przez ten slot
+    const afterGA={...beforeGA},afterG={...beforeG};
+    if(needA){afterGA[needA]=(afterGA[needA]||0)-1;afterG[needA]=(afterG[needA]||0)+1;}
+    if(needB){afterG[needB]=(afterG[needB]||0)-1;afterGA[needB]=(afterGA[needB]||0)+1;}
+    const missing=[];   // czego zabraknie po zamianie (nikt nie pokryje PSP)
+    for(const [k,n] of Object.entries(afterGA))if(n<beforeGA[k])missing.push({grp:gA,psp:k,ubylo:beforeGA[k]-n});
+    for(const [k,n] of Object.entries(afterG))if(n<beforeG[k])missing.push({grp:g,psp:k,ubylo:beforeG[k]-n});
     const before=[compStars(comp,gA),compStars(comp,g)],d=starsOf(B)-starsOf(A),after=[before[0]+d,before[1]-d];
     return {ib,B,rA,rB,cA,cB,needA,needB,hasA,hasB,level,before,after,gA,g,A,
       gain:after[1]-before[1],                       // ile zyskuje wyspa docelowa
       balance:Math.abs(after[0]-after[1])-Math.abs(before[0]-before[1]),
-      opt:isDebuffOpt(B)};
-  }).filter(Boolean).sort((x,y)=>x.level-y.level||y.gain-x.gain||x.balance-y.balance);
+      opt:isDebuffOpt(B),
+      pspOk:missing.length===0,missing};
+  }).filter(Boolean)
+   // najpierw takie, po których żadne PSP nie zostaje bez pokrycia; potem bez zmiany PSP, potem największy zysk
+   .sort((x,y)=>(x.pspOk===y.pspOk?0:x.pspOk?-1:1)||x.level-y.level||y.gain-x.gain||x.balance-y.balance);
 }
 function compHtml(se,comp){
   const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];const sub=groups.some(Boolean);
@@ -1464,9 +1476,9 @@ function compHtml(se,comp){
       if(needPsp.length)h+=`<div class="warn small" style="margin-top:6px">⚠ <b>Te zamiany wymagają zmiany PSP:</b> `+
         [...new Set(needPsp.flatMap(o=>[[o.A.name,o.needA,o.hasA],[o.B.name,o.needB,o.hasB]]).filter(([,n,has])=>n&&!has).map(([nm,n])=>`${esc(nm)} → ${esc(PSP[n]?.label||n)}`))].join(', ')+
         `</div>`;
-      h+=opts.length?`<table style="width:auto;margin-top:6px">${opts.map(o=>`<tr><td>${['✔','🔁','✖'][o.level]}</td><td><b>${esc(o.B.name)}</b> ${starsHtml(o.B)} <span class="small mut">${esc(o.cB.sp?.name||'')}</span></td>
-          <td class="small">${o.level===0?'ten sam PSP — zamiana od razu':o.level===1?`zmiana PSP: ${esc(A.name)} → ${esc(PSP[o.needA]?.label||'—')}, ${esc(o.B.name)} → ${esc(PSP[o.needB]?.label||'—')}`:`<span style="color:var(--bad)">${!o.hasA?esc(A.name)+' nie ma '+esc(PSP[o.needA].label):''}${!o.hasA&&!o.hasB?', ':''}${!o.hasB?esc(o.B.name)+' nie ma '+esc(PSP[o.needB].label):''}</span>`}</td>
-          <td class="small mut">${esc(o.gA)} ★${o.before[0]}→${o.after[0]} · ${esc(o.g)} ★${o.before[1]}→${o.after[1]}</td><td><button class="b" data-doswap="${o.ib}">Zamień</button></td></tr>`).join('')}</table>`
+      h+=opts.length?`<table style="width:auto;margin-top:6px">${opts.map(o=>`<tr><td>${o.pspOk?['✔','🔁','✖'][o.level]:'✖'}</td><td><b>${esc(o.B.name)}</b> ${starsHtml(o.B)} <span class="small mut">${esc(o.cB.sp?.name||'')}</span></td>
+          <td class="small">${!o.pspOk?`<span style="color:var(--bad)"><b>niepokryte PSP:</b> ${o.missing.map(m=>esc(m.grp)+' '+esc(PSP[m.psp]?.label||m.psp)+' (brak '+m.ubylo+')').join(', ')}</span>`:(o.level===0?'ten sam PSP — zamiana od razu':`zmiana PSP: ${esc(A.name)} → ${esc(PSP[o.needA]?.label||'—')}, ${esc(o.B.name)} → ${esc(PSP[o.needB]?.label||'—')}`)}</td>
+          <td class="small mut">${esc(o.gA)} ★${o.before[0]}→${o.after[0]} · ${esc(o.g)} ★${o.before[1]}→${o.after[1]}</td><td>${o.pspOk?`<button class="b" data-doswap="${o.ib}">Zamień</button>`:`<button class="x" disabled title="Zamiana zostawiłaby PSP bez pokrycia">✖</button>`}</td></tr>`).join('')}</table>`
         :`<div class="small" style="margin-top:6px">Nikt z ${esc(liveSwap.g)} nie może się zamienić z ${esc(A?.name)} — brak pasujących SP w obu żywiołach.</div>`;}
     h+='</div>';}
   if(liveMsg[se.id])h+=`<div class="row" style="margin-top:8px"><span class="small" style="color:var(--ok)">${esc(liveMsg[se.id].pl)}</span><button class="g" data-copyswap>Kopiuj zmianę na Discorda</button></div>`;
