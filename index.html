@@ -260,8 +260,8 @@ const DEFAULT_SPS = [
  ['Death Reaper','Wojownik','shadow','dd'],['Renegade','Wojownik','light','dd'],['Waterfall Berserker','Wojownik','water','dd'],
  ['Dragon Knight','Wojownik','fire','dd'],['Achilles','Wojownik','shadow','dd'],
  // Łucznik
- ['Ranger','Łucznik','water','dd'],['Assassin','Wojownik','shadow','dd,niewidka'],['Destroyer','Łucznik','fire','debuff,dd'],
- ['Wild Keeper','Łucznik','light','debuff,support,dd'],['Fire Cannoneer','Łucznik','fire','dd'],['Scout','Wojownik','water','dd,niewidka'],
+ ['Ranger','Łucznik','water','dd'],['Assassin','Łucznik','shadow','dd,niewidka'],['Destroyer','Łucznik','fire','debuff,dd'],
+ ['Wild Keeper','Łucznik','light','debuff,support,dd'],['Fire Cannoneer','Łucznik','fire','dd'],['Scout','Łucznik','water','dd,niewidka'],
  ['Demon Hunter','Łucznik','shadow','dd,debuff'],['Avenging Angel','Łucznik','light','dd'],['Sunchaser','Łucznik','fire','dd'],
  ['Thunderer','Łucznik','light','dd'],['Fog Hunter','Łucznik','shadow','dd,niewidka'],['Admiral Yi','Łucznik','water','dd'],
  // Mag
@@ -291,7 +291,9 @@ function defaultAliases(n){
 }
 
 const armaRoles=()=>[
-  {group:'',name:'Damage Dealer',count:12,tags:['dd'],sps:[],psp:''},
+  // DD na Armę (boss światło): najpierw SP mroku (×3). Gdy gracz nie ma żadnego SP mroku,
+  // wchodzi Berserker (mrok, dd) — nie Warrior (ogień), bo ogień na światło nie ma premii.
+  {group:'',name:'Damage Dealer',count:12,tags:['dd'],sps:[],spsFallback:['berserker'],elPref:'shadow',psp:''},
   {group:'START',name:'PRI',count:1,tags:[],sps:['berserker'],psp:'pri',task:'BA'},
   {group:'START',name:'SEC',count:1,tags:[],sps:[],spsPref:['dark-gunner'],psp:'sec',task:''},
   {group:'START',name:'ELE',count:1,tags:[],sps:[],spsPref:['dark-gunner'],psp:'ele',task:''},
@@ -305,7 +307,8 @@ const armaRoles=()=>[
   {group:'BOSS',name:'ELE',count:1,tags:[],sps:[],psp:'ele',task:''},
   {group:'BOSS',name:'Debuff dod.',count:1,tags:[],sps:[],psp:'+extra',task:'',optional:true},
   {group:'BOSS',name:'Break Armor',count:1,tags:[],sps:['berserker'],psp:'',task:'BA'},
-  {group:'DŹWIGNIE',name:'Dźwignia L1',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],psp:'',task:'L1',pspIn:'START'},
+  // L1 zawsze na starcie: albo SP z niewidką, albo Dark Gunner (fallback). pspIn:'START' pilnuje sekcji.
+  {group:'DŹWIGNIE',name:'Dźwignia L1',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],psp:'',task:'L1',pspIn:'START',mustIn:'START'},
   {group:'DŹWIGNIE',name:'Dźwignia L2',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L2+PT',pspIn:'BOSS'},
   {group:'DŹWIGNIE',name:'Dźwignia L3',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L3',pspIn:'BOSS'}];
 // Kirollas / Carno / Fernon (max 8 os.) — wg poradnika (potwierdzone).
@@ -1008,6 +1011,8 @@ function score(p,role,raid,cand){
     if(tags.includes('dd'))s+=st*0.4;          // przy DD gwiazdki tylko lekko (o składzie decyduje kolejność zapisów)
     else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;}
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
+  // rola woli konkretny żywioł SP (np. DD na Armę -> mrok): mocno ponad kolejność zapisu i gwiazdki
+  if(role.elPref&&cand.sp?.el===role.elPref)s+=25;
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
   // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) — musi przebić różnicę kolejności zapisu i gwiazdek,
