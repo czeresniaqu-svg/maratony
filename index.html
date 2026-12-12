@@ -1262,6 +1262,26 @@ function assign(raid,teams){
       if(c.length)put(c[0],si,true),ph[si]=c[0];});
     ph.forEach((p,si)=>{if(p&&R[pSlots[si].ri].psp)carry.set(p.id,realPsp(p,R[pSlots[si].ri]));});
   }
+  // ---- 3b) Więcej PSP w rajdzie: została pusta dodatkowa PSP (np. Ragnar/Nezarun na bossie), ktoś z wymaganą PSP ma też dodatkową,
+  //          a w składzie jest gracz bez żadnej PSP w rajdzie, który może przejąć tę wymaganą -> przesuń
+  //          (np. goblin bierze SEC na bossie, a Pütti z kompletem PSP bierze Nezę).
+  if(memRi.length){const inT=(q,t)=>at.has(q.id)&&mSlots[at.get(q.id)].team===t;
+    const slotsOf=q=>ph.map((x,sj)=>x===q?sj:-1).filter(sj=>sj>=0);
+    const carries=q=>slotsOf(q).some(k=>R[pSlots[k].ri].psp)||(at.has(q.id)&&R[mSlots[at.get(q.id)].ri].psp);
+    for(let guard=0,moved=true;moved&&guard<20;guard++){moved=false;
+      for(let si=0;si<pSlots.length&&!moved;si++){const sl=pSlots[si],r=R[sl.ri];if(ph[si]||!r.psp||!opt(sl.ri))continue;
+        const keys=new Set(ph.map((x,k)=>x&&pSlots[k].team===sl.team&&R[pSlots[k].ri].psp?realPsp(x,R[pSlots[k].ri]):'').filter(Boolean));
+        for(let sj=0;sj<pSlots.length;sj++){const X=ph[sj],o=pSlots[sj],ro=R[o.ri];
+          if(!X||o.team!==sl.team||!ro.psp||opt(o.ri)||!fits.get(X.id)[sl.ri]||fits.get(X.id)[sl.ri].noPsp)continue;
+          const xs=slotsOf(X);if(xs.some(k=>k!==sj&&R[pSlots[k].ri].psp))continue;                 // X nosi tylko tę jedną PSP
+          if(xs.some(k=>k!==sj&&R[pSlots[k].ri].group===r.group))continue;                          // X nie ma innego zadania w tej fazie
+          if(xs.some(k=>R[pSlots[k].ri].pspIn&&R[pSlots[k].ri].pspIn!==r.group))continue;          // dźwignia X wymaga PSP w swojej fazie
+          const nk=realPsp(X,r);if(!nk||keys.has(nk))continue;                                       // ta dodatkowa PSP jeszcze nie jest w użyciu
+          const Y=players.filter(q=>inT(q,sl.team)&&!carries(q)&&!slotsOf(q).some(k=>R[pSlots[k].ri].group===ro.group||(R[pSlots[k].ri].pspIn&&R[pSlots[k].ri].pspIn!==ro.group))&&fits.get(q.id)[o.ri]&&!fits.get(q.id)[o.ri].noPsp)
+            .sort((a,b)=>score(b,ro,raid,fits.get(b.id)[o.ri])-score(a,ro,raid,fits.get(a.id)[o.ri]))[0];
+          if(!Y)continue;
+          ph[sj]=Y;ph[si]=X;carry.set(Y.id,realPsp(Y,ro));carry.set(X.id,nk);moved=true;break;}
+      }}}
   // ---- wynik
   const groups=[...new Set(phRi.map(i=>R[i].group))];
   const res=[...Array(teams)].map(()=>({mem:memRi.map(ri=>({role:R[ri],list:[]})),phases:groups.map(g=>({g,items:phRi.filter(i=>R[i].group===g).map(ri=>({role:R[ri],ri,list:[]}))}))}));
