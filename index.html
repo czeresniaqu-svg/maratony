@@ -247,7 +247,7 @@ function matchPsp(txt){
   return null;
 }
 // Tłumaczenie tekstu na Discorda (EN). Nieznane nazwy zostają bez zmian.
-const EN={'SKŁAD':'TEAM','DŹWIGNIE':'LEVERS','Dźwignia':'Lever','Debuff dod.':'Extra debuff','Zwiadowca':'Scout','Damage Dealer':'Damage Dealer',
+const EN={'SKŁAD':'TEAM','DŹWIGNIE':'LEVERS','Dźwignia':'Lever','Dźwignia L1':'Lever','Dźwignia L2':'Lever','Dźwignia L3':'Lever','Debuff dod.':'Extra debuff','Zwiadowca':'Scout','Damage Dealer':'Damage Dealer',
   'Break Armor':'Break Armor','Support':'Support','Akhenaton (pies)':'Akhenaton','Pozycja':'Position','Rola':'Role'};
 const en=t=>EN[t]??t;
 function realPsp(p,role){return role.psp==='+extra'?(p.psp.find(k=>PSP[k]?.extra)||''):role.psp;}
@@ -514,7 +514,7 @@ function parseChat(line){
   }
   // ocena "czy to zapis na rajd": dokładne SP mocno, PSP lekko, nieznane słowa odejmują
   const score=spExact*3+spFuzzy+Math.min(pspN,4)-unknown.length*1.5;
-  const signup=((spExact+spFuzzy)>0&&score>=2)||(pspN>0&&!unknown.length);   // samo PSP (np. "123 neza") też jest zapisem
+  let signup=((spExact+spFuzzy)>0&&score>=2)||(pspN>0&&!unknown.length);   // samo PSP (np. "123 neza") też jest zapisem
   // linia ze statusem / rolą (np. „Giant Arma DD”, „Army DD”, „mid”, „zapis”) nie jest zgłoszeniem — inaczej brakujący
   // przecinek skleiłby dwóch graczy w jednej linii. Takie linie pokazujemy na liście „pominiętych”, żeby dało się je dodać ręcznie.
   // skróty ról pisane po nicku ("Nick Giant Arma DD", "Nick army dps") NIE są SP — inaczej trafiają do "pominiętych"
@@ -1005,7 +1005,7 @@ let SIGNUP=null;
 function signupOrder(){const act=S.players.filter(p=>p.active&&!p.archived).sort((a,b)=>(a.signedAt||0)-(b.signedAt||0));return new Map(act.map((p,i)=>[p.id,i]));}
 function signupBonus(p){if(!SIGNUP||!SIGNUP.size)return 0;const r=SIGNUP.get(p.id);if(r===undefined)return 0;return Math.min(15,SIGNUP.size-1-r);}   // 1 pkt za każde miejsce wyżej w kolejce
 function histBonus(p){const x=HIST?.[p.id];if(!x)return 0;return x.share*4+(x.avg!=null?(x.avg-3)*0.8:0);}
-function score(p,role,raid,cand){
+function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (przy wyborze, GDZIE stoi gracz, który i tak jest w składzie)
   let s=10-cand.idx*3;                       // preferuj główne SP
   if(S.useHist)s+=histBonus(p);              // lepsi z historii mają pierwszeństwo
   s+=signupBonus(p);                         // kto pierwszy, ten lepszy
@@ -1018,18 +1018,19 @@ function score(p,role,raid,cand){
     else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;}
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   // rola woli konkretny żywioł SP (np. DD na Armę -> mrok): mocno ponad kolejność zapisu i gwiazdki
-  if(role.elPref&&cand.sp?.el===role.elPref)s+=25;
+  if(!noEl&&role.elPref&&cand.sp?.el===role.elPref)s+=25;
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
   // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) — musi przebić różnicę kolejności zapisu i gwiazdek,
   // inaczej gracz z 4 SP dostaje pierwsze pasujące SP (np. Ranger/woda) zamiast mroku (Fog Hunter)
   // mnożnik z tabeli obrażeń: mrok na światło x3, woda na ogień x2, reszta x1.5 — im większy, tym mocniej premia
-  {const mult=(EL_DMG[el]&&EL_DMG[el][raid.bossEl])||(el===raid.prefEl?1.5:1);
+  const isDD=(role.tags||[]).includes('dd')&&!noEl;   // żywioł liczy się tylko tam, gdzie się zadaje obrażenia (DD), nie przy PSP / dźwigniach / BA
+  if(isDD){const mult=(EL_DMG[el]&&EL_DMG[el][raid.bossEl])||(el===raid.prefEl?1.5:1);
    s+=Math.round((mult-1)*30);}    // żywioł skuteczny na bossa (dla DD ważniejszy niż kolejność zapisów)
   if(cand.byTag)s+=2;
   // żywioł wprost podany w roli (np. FIRE TEAM): rola pilnuje tylko, że gracz MA takie SP — o wyborze SP decyduje
   // to, czym gra w składzie (role.el ustawia się dalej z tego SP), więc nie mieszaj do tego jego innych SP
-  if(role.el)s-=0;else if(raid.bossEl&&raid.bossEl!=='none'&&!(EL_DMG[el]&&EL_DMG[el][raid.bossEl]))s-=30;   // SP, który nie ma premii na tego bossa   // SP spoza żywiołu bossa: tylko gdy naprawdę nie ma nikogo z właściwym   // SP spoza żywiołu bossa tylko, gdy nikt lepszy się nie zgłosił
+  if(isDD&&!role.el&&raid.bossEl&&raid.bossEl!=='none'&&!(EL_DMG[el]&&EL_DMG[el][raid.bossEl]))s-=30;   // SP, który nie ma premii na tego bossa   // SP spoza żywiołu bossa: tylko gdy naprawdę nie ma nikogo z właściwym   // SP spoza żywiołu bossa tylko, gdy nikt lepszy się nie zgłosił
   return s;
 }
 function assign(raid,teams){
@@ -1043,10 +1044,12 @@ function assign(raid,teams){
   // dopasowanie SP do pozycji; dla DD w rajdzie z preferowanym żywiołem wybierz SP tego żywiołu, jeśli gracz takie ma (np. Archmage zamiast Seera na Nezarunie)
   const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c||!raid.bossEl||!(r.tags||[]).includes('dd'))return c;
     const mlt=sp=>((EL_DMG[sp?.el]||{})[raid.bossEl]||1);
-    if(mlt(c.sp)>1)return c;   // ma SP z premią na tego bossa
-    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!sp||mlt(sp)<=1||(r.el&&sp.el!==r.el))continue;
-      if((r.sps||[]).includes(sp.id)||(r.tags||[]).some(t=>sp.tags.includes(t)))return {...c,sp,idx:i,fallback:false};}
-    return c;};
+    // wybierz SP z NAJWIĘKSZĄ premią na tego bossa (np. Berserker/mrok ×3 zamiast Warriora/ogień ×1,5 na Armę)
+    let best=c,bm=mlt(c.sp);
+    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!sp||(r.el&&sp.el!==r.el))continue;
+      if(!((r.sps||[]).includes(sp.id)||(r.tags||[]).some(t=>sp.tags.includes(t))))continue;
+      if(mlt(sp)>bm){bm=mlt(sp);best={...c,sp,idx:i,fallback:false};}}
+    return best;};
   const fits=new Map(players.map(p=>[p.id,R.map(r=>bestFit(p,r))]));
   const memFlex=new Map(players.map(p=>[p.id,memRi.filter(i=>fits.get(p.id)[i]).length]));
   // czym gracz gra w podgrupie (np. FIRE TEAM): SP tego żywiołu, jeśli je ma — inaczej pierwsze pasujące
@@ -1118,7 +1121,22 @@ function assign(raid,teams){
     for(const si of slotsList)go(si,new Set());
     return own;
   }
-  const lOwn=kuhn(leverSl,(p,si)=>fits.get(p.id)[pSlots[si].ri]&&okMem(p),lScore);
+  // dźwignie wybierane ZESTAWEM (na drużynę): najpierw jak najmniej awaryjnych (np. DG zamiast niewidki), potem preferencje
+  // (Scout na L2/L3, L1 z PSP na starcie). Przydział po kolei potrafił oddać Scoutów na L2/L3 i zostawić DG na L1.
+  const lOwn=(()=>{const own=new Map();
+    for(const t of [...new Set(leverSl.map(si=>pSlots[si].team))]){
+      const sl=leverSl.filter(si=>pSlots[si].team===t);
+      const cands=sl.map(si=>{const r=R[pSlots[si].ri];return players.filter(p=>fits.get(p.id)[pSlots[si].ri]&&okMem(p)&&(!r.mustIn||hasPspIn(p,r.mustIn,t)))
+        .map(p=>({p,s:lScore(p,si)+(fits.get(p.id)[pSlots[si].ri].fallback?0:100)})).sort((a,b)=>b.s-a.s).slice(0,7);});
+      let best=null,bestS=-1e9;const pick=[],used=new Set();
+      (function go(i,sum){
+        if(i===sl.length){if(sum>bestS){bestS=sum;best=pick.slice();}return;}
+        for(const c of cands[i]){if(used.has(c.p.id))continue;used.add(c.p.id);pick[i]=c.p;go(i+1,sum+c.s);used.delete(c.p.id);}
+        pick[i]=null;go(i+1,sum-200);   // puste miejsce tylko, gdy nie ma kim obsadzić
+      })(0,0);
+      (best||[]).forEach((p,i)=>{if(p)own.set(sl[i],p);});
+    }
+    return own;})();
   const lPin=new Map();for(const [si,p] of lOwn)lPin.set(p.id,{sec:R[pSlots[si].ri].pspIn,team:pSlots[si].team});
   // 1b) Wymagane PSP (PRI/ELE/SEC/Jinn): maksymalne skojarzenie; ludzie z dźwigni tylko w swojej fazie i z pierwszeństwem
   const prefOther=(p,si)=>{const sl=pSlots[si];return reqPsp.some(sj=>{const o=pSlots[sj];return o.team===sl.team&&R[o.ri].group!==R[sl.ri].group&&
@@ -1145,13 +1163,22 @@ function assign(raid,teams){
   }
   dfs(0,0,0);
   const ph=best.slice();
+  // L1 (mustIn) MUSI stać w swojej sekcji z PSP (np. na starcie). Jeśli po przydziale tak nie jest, a ktoś z PSP w tej sekcji
+  // może zrobić dźwignię (niewidka albo awaryjnie DG) i nie ma w tej fazie innego zadania — oddaj dźwignię jemu.
+  pSlots.forEach((sl,si)=>{const r=R[sl.ri];if(!r.mustIn)return;const cur=ph[si];
+    const holdsIn=q=>ph.some((x,sj)=>x===q&&pSlots[sj].team===sl.team&&R[pSlots[sj].ri].psp&&R[pSlots[sj].ri].group===r.mustIn);
+    if(cur&&holdsIn(cur))return;
+    const busyHere=q=>ph.some((x,sj)=>x===q&&sj!==si&&R[pSlots[sj].ri].group===r.group);
+    const c=players.filter(q=>holdsIn(q)&&fits.get(q.id)[sl.ri]&&!busyHere(q))
+      .sort((a,b)=>(fits.get(a.id)[sl.ri].fallback?1:0)-(fits.get(b.id)[sl.ri].fallback?1:0)||score(b,r,raid,fits.get(b.id)[sl.ri])-score(a,r,raid,fits.get(a.id)[sl.ri]));
+    if(c.length)ph[si]=c[0];});
   // ---- 2) Skład: nosiciele zadań muszą trafić do swojej drużyny
   const lock=new Map(),carry=new Map();ph.forEach((p,si)=>{if(p){lock.set(p.id,pSlots[si].team);if(R[pSlots[si].ri].psp)carry.set(p.id,realPsp(p,R[pSlots[si].ri]));}});
   const okPsp=(p,ri)=>!R[ri].psp||!carry.has(p.id)||carry.get(p.id)===R[ri].psp;
   const owner=new Array(mSlots.length).fill(null),at=new Map();
   const okTeam=(p,sl)=>!lock.has(p.id)||lock.get(p.id)===sl.team;
   function tryP(p,seen){
-    const opts=mSlots.map((x,i)=>i).filter(i=>okTeam(p,mSlots[i])&&fits.get(p.id)[mSlots[i].ri]&&okPsp(p,mSlots[i].ri)).sort((x,y)=>score(p,R[mSlots[y].ri],raid,fits.get(p.id)[mSlots[y].ri])-score(p,R[mSlots[x].ri],raid,fits.get(p.id)[mSlots[x].ri]));   // najlepsze miejsce dla gracza (np. 5★ -> DD, nie support)
+    const opts=mSlots.map((x,i)=>i).filter(i=>okTeam(p,mSlots[i])&&fits.get(p.id)[mSlots[i].ri]&&okPsp(p,mSlots[i].ri)).sort((x,y)=>score(p,R[mSlots[y].ri],raid,fits.get(p.id)[mSlots[y].ri],true)-score(p,R[mSlots[x].ri],raid,fits.get(p.id)[mSlots[x].ri],true));   // najlepsze miejsce dla gracza (np. 5★ -> DD, nie support)
     for(const i of opts){if(seen.has(i))continue;seen.add(i);
       if(!owner[i]||tryP(owner[i],seen)){owner[i]=p;at.set(p.id,i);return true;}}
     return false;
@@ -1426,11 +1453,16 @@ function drawRoster(title,bands){
       s.rows.forEach((r,i)=>{const ry=Y+headH+i*rowH;if(i%2)rr(X+6,ry,colW-12,rowH,6,'#22262f');
         // Wiersz: plakietka PSP (jeśli jest) + nick, pod spodem samo SP
         let cx=X+12;
-        if(r.chip&&r.chipColor&&r.chipColor!=='#4a5168'){x.font=`700 12px ${F}`;const cw=Math.min(120,x.measureText(r.chip).width+14);rr(cx,ry+8,cw,20,5,r.chipColor);
-          x.fillStyle='#111';x.fillText(fit(r.chip,cw-12),cx+7,ry+18);cx+=cw+8;}
-        x.font=`700 15px ${F}`;x.fillStyle=r.empty?'#d9534f':'#e6e8ee';x.fillText(fit(r.empty?'— wolne —':r.name,X+colW-12-cx),cx,ry+18);
+        // plakietka: PSP w kolorze albo nazwa pozycji (Break Armor, Lever…); zwykłe „Damage Dealer” pomijamy, żeby nie zaśmiecać
+        const psChip=r.chip&&r.chipColor&&r.chipColor!=='#4a5168',roleChip=r.chip&&!psChip&&r.chip!=='Damage Dealer';
+        if(psChip||roleChip){x.font=`700 12px ${F}`;const cw=Math.min(130,x.measureText(r.chip).width+14);rr(cx,ry+8,cw,20,5,psChip?r.chipColor:'#4a5168');
+          x.fillStyle=psChip?'#111':'#e6e8ee';x.fillText(fit(r.chip,cw-12),cx+7,ry+18);cx+=cw+8;}
+        x.font=`700 15px ${F}`;x.fillStyle=r.empty?'#d9534f':'#e6e8ee';x.fillText(fit(r.empty?'— empty —':r.name,X+colW-12-cx),cx,ry+18);
+        // druga linia: SP (kropka w kolorze żywiołu) + zadanie [L1]/[BA] + PSP do zabrania
         let lx=X+12;x.font=`12px ${F}`;
-        if(r.sp){x.beginPath();x.arc(lx+5,ry+35,4.5,0,7);x.fillStyle=EL_COL[r.el]||'#888';x.fill();x.fillStyle='#9aa1b2';const t=fit(r.sp,colW-40);x.fillText(t,lx+14,ry+35);}
+        if(r.sp){x.beginPath();x.arc(lx+5,ry+35,4.5,0,7);x.fillStyle=EL_COL[r.el]||'#888';x.fill();x.fillStyle='#9aa1b2';const t=fit(r.sp,170);x.fillText(t,lx+14,ry+35);lx+=14+x.measureText(t).width+10;}
+        const extra=[r.task?'['+r.task+']':'',r.note].filter(Boolean).join('  ');
+        if(extra){x.font=`700 12px ${F}`;x.fillStyle='#e0a63a';x.fillText(fit(extra,X+colW-12-lx),lx,ry+35);}
       });}
    });
    by+=h;}
@@ -1948,7 +1980,7 @@ const EN_DICT={
  'Rajd:':'Raid:','Liczba drużyn:':'Number of teams:','auto (ile się da z obecnych)':'auto (as many as possible)','Ułóż skład':'Build team','Kopiuj na Discorda':'Copy for Discord',
  '▶ Start maratonu':'▶ Start marathon','pierwszeństwo wg historii':'priority by history',
  'Gracze z lepszymi wynikami (top 3, oceny) mają pierwszeństwo, gdy chętnych jest więcej niż miejsc':'Players with better results (top 3, ratings) get priority when there are more players than slots',
- 'SKŁAD':'TEAM','DŹWIGNIE':'LEVERS','POZOSTALI':'OTHERS','Dźwignia':'Lever','Debuff dod.':'Extra debuff','dodatkowy':'extra','Zwiadowca':'Scout','Pozycja':'Position','Rola':'Role',
+ 'SKŁAD':'TEAM','DŹWIGNIE':'LEVERS','POZOSTALI':'OTHERS','Dźwignia':'Lever','Dźwignia L1':'Lever','Dźwignia L2':'Lever','Dźwignia L3':'Lever','Debuff dod.':'Extra debuff','dodatkowy':'extra','Zwiadowca':'Scout','Pozycja':'Position','Rola':'Role',
  '— brak —':'— empty —','— (opcjonalne, brak wolnej osoby) —':'— (optional, nobody free) —','(zap.)':'(backup)','(awaryjnie)':'(fallback)','(bez PSP)':'(no PSP)','cel:':'target:',
  'Skład pełny ✔':'Team full ✔','Fazy obsadzone ✔':'Phases filled ✔','Wszystkie pozycje obsadzone ✔':'All positions filled ✔',
  // live / podsumowanie
