@@ -124,7 +124,7 @@ tr.off td{opacity:.4}
       <button class="g" id="ademo" title="Przykładowy skład z PSP i SP — tylko podgląd, nie zmienia Twoich graczy">👁 Przykład</button>
       <button class="g" id="acopy">Kopiuj na Discorda</button>
       <button class="g" id="aimg">🖼 Pobierz grafikę</button><button class="g" id="aimgc">📋 Kopiuj grafikę</button>
-      <label class="small" title="Tło grafiki ze składem">Tło: <select id="aimgth"><option value="glade">Polana</option><option value="tree">Drzewo</option></select></label>
+      <label class="small" title="Tło grafiki ze składem">Tło: <select id="aimgth"><option value="glade">Polana</option><option value="tree">Drzewo</option><option value="custom">Własny obrazek…</option></select></label><input type="file" id="aimgbg" accept="image/*" style="display:none">
       <button class="b" id="asave" style="background:var(--ok)">▶ Start maratonu</button>
       <label class="small" title="Gracze z lepszymi wynikami (top 3, oceny) mają pierwszeństwo, gdy chętnych jest więcej niż miejsc"><input type="checkbox" id="ahist"> pierwszeństwo wg historii</label>
       <label class="small" title="Przy nadmiarze chętnych wchodzą wcześniej zapisani — o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)"><input type="checkbox" id="afirst"> kto pierwszy, ten lepszy</label>
@@ -1345,7 +1345,11 @@ $('#afirst').checked=S.firstCome!==false;$('#afirst').onchange=e=>{S.firstCome=e
 $('#ahist').checked=!!S.useHist;$('#ahist').onchange=e=>{S.useHist=e.target.checked;save();};
 let lastTeams=null;
 $('#aimg').onclick=()=>lastImg?downloadRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
-$('#aimgth').value=S.imgTheme||'glade';$('#aimgth').onchange=e=>{S.imgTheme=e.target.value;save();};
+loadBgImg();$('#aimgth').value=S.imgTheme||'glade';
+$('#aimgth').onchange=e=>{const v=e.target.value;if(v==='custom'){$('#aimgbg').value='';$('#aimgbg').click();$('#aimgth').value=S.imgBg?'custom':(S.imgTheme||'glade');if(S.imgBg){S.imgTheme='custom';save();}return;}S.imgTheme=v;save();};
+// własne tło: zmniejszamy do 1920 px i zapisujemy jako JPEG (mieści się w pamięci przeglądarki)
+$('#aimgbg').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,1920/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  S.imgBg=c.toDataURL('image/jpeg',.82);S.imgTheme='custom';try{save();}catch(err){alert('Obrazek jest za duży do zapisania.');}loadBgImg();$('#aimgth').value='custom';URL.revokeObjectURL(im.src);};im.src=URL.createObjectURL(f);};
 $('#aimgc').onclick=()=>lastImg?copyRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
 // „Przykład” — grafika poglądowa z przykładowymi graczami (nie rusza listy graczy ani historii)
 // Przykładowi gracze do podglądu grafiki (nazwy zmyślone, żeby nie mieszać z prawdziwą listą)
@@ -1453,7 +1457,8 @@ function drawRoster(title,bands){
   const fit=(t,w)=>{if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…';};
   // Paleta: stonowana, ciemna zieleń + przygaszone złoto (bez ostrego kontrastu)
   const C={gold:'#c9a55e',text:'#dcd7ca',sub:'#929a92',card:'rgba(27,34,34,.90)',alt:'rgba(255,255,255,.028)',chip:'#3b4846',empty:'#c7766a',band:'#a3b59d',line:'rgba(160,180,150,.16)'};
-  ((S.imgTheme||'glade')==='glade'?drawGladeBg:drawYggBg)(x,W,H,titleH);
+  const th=S.imgTheme||'glade';
+  if(th==='custom'&&bgImg&&bgImg.complete&&bgImg.naturalWidth)drawCustomBg(x,W,H);else (th==='tree'?drawYggBg:drawGladeBg)(x,W,H,titleH);
   // nagłówek: emblemat + nazwa gildii + nazwa rajdu
   drawYggEmblem(x,pad+34,titleH/2,30);
   x.textBaseline='middle';const SER='"Cinzel","Trajan Pro",Georgia,"Times New Roman",serif';
@@ -1462,6 +1467,10 @@ function drawRoster(title,bands){
   x.shadowColor='rgba(201,165,94,.25)';x.shadowBlur=12;x.fillStyle=gG;x.fillText('YGGDRASIL',pad+80,36);x.shadowBlur=0;
   if('letterSpacing' in x)x.letterSpacing='0px';
   x.font=`600 17px ${F}`;x.fillStyle=C.text;x.globalAlpha=.85;x.fillText(fit(title,W-pad*2-90),pad+82,68);x.globalAlpha=1;
+  // drużyna chibi po prawej stronie nagłówka (jeśli jest miejsce)
+  {x.font=`700 31px ${SER}`;if('letterSpacing' in x)x.letterSpacing='6px';const tw1=x.measureText('YGGDRASIL').width;if('letterSpacing' in x)x.letterSpacing='0px';x.font=`600 17px ${F}`;
+   const used=pad+82+Math.max(tw1,x.measureText(title).width)+30,need=4*64;
+   if(W-pad-used>=need)drawParty(x,W-pad-need+32,titleH-15,82);}
   // ozdobna linia pod nagłówkiem
   const ly=titleH-12,lg=x.createLinearGradient(pad,0,W-pad,0);lg.addColorStop(0,'rgba(201,165,94,0)');lg.addColorStop(.5,'rgba(201,165,94,.45)');lg.addColorStop(1,'rgba(201,165,94,0)');
   x.fillStyle=lg;x.fillRect(pad,ly,W-pad*2,1.5);
@@ -1567,6 +1576,67 @@ function drawGladeBg(x,W,H){
   const v=x.createRadialGradient(W/2,H/2,R*.25,W/2,H/2,R*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.4)');x.fillStyle=v;x.fillRect(0,0,W,H);
   // pas pod nagłówkiem nieco ciemniejszy, by napis był czytelny
   const hg=x.createLinearGradient(0,0,0,130);hg.addColorStop(0,'rgba(10,14,10,.55)');hg.addColorStop(1,'rgba(10,14,10,0)');x.fillStyle=hg;x.fillRect(0,0,W,130);
+}
+var bgImg;function loadBgImg(){bgImg=null;if(S.imgBg){bgImg=new Image();bgImg.src=S.imgBg;}}
+function drawCustomBg(x,W,H){
+  const k=Math.max(W/bgImg.naturalWidth,H/bgImg.naturalHeight),w=bgImg.naturalWidth*k,h=bgImg.naturalHeight*k;
+  x.drawImage(bgImg,(W-w)/2,(H-h)/2,w,h);
+  x.fillStyle='rgba(14,18,15,.64)';x.fillRect(0,0,W,H);
+  const R=Math.max(W,H),v=x.createRadialGradient(W/2,H/2,R*.25,W/2,H/2,R*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.4)');x.fillStyle=v;x.fillRect(0,0,W,H);
+  const hg=x.createLinearGradient(0,0,0,130);hg.addColorStop(0,'rgba(10,14,10,.55)');hg.addColorStop(1,'rgba(10,14,10,0)');x.fillStyle=hg;x.fillRect(0,0,W,130);
+}
+// --- Drużyna chibi (własne postacie w stylu "duża głowa, małe ciało"): wojownik, łuczniczka, mag, adept walki ---
+function drawChibi(x,cx,base,h,o){
+  const sh=(c,a)=>{x.fillStyle=c;x.globalAlpha=a??1;},el=(X,Y,rx,ry)=>{x.beginPath();x.ellipse(X,Y,rx,ry,0,0,7);x.fill();};
+  x.save();
+  sh('rgba(0,0,0,.35)');el(cx,base,h*.24,h*.05);x.globalAlpha=1;
+  const hy=base-h*.68,hr=h*.25;
+  // włosy z tyłu
+  if(o.longHair){sh(o.hairD);x.beginPath();x.moveTo(cx-hr*1.05,hy);x.quadraticCurveTo(cx-hr*1.2,hy+hr*1.7,cx-hr*.5,hy+hr*1.8);x.lineTo(cx+hr*.5,hy+hr*1.8);x.quadraticCurveTo(cx+hr*1.2,hy+hr*1.7,cx+hr*1.05,hy);x.fill();}
+  // broń z tyłu (łuk, kostur)
+  if(o.weapon==='staff'){x.strokeStyle='#7a4f2a';x.lineWidth=h*.04;x.lineCap='round';x.beginPath();x.moveTo(cx+h*.22,base-h*.02);x.lineTo(cx+h*.26,base-h*.82);x.stroke();
+    const g=x.createRadialGradient(cx+h*.26,base-h*.87,0,cx+h*.26,base-h*.87,h*.12);g.addColorStop(0,'rgba(200,235,255,.95)');g.addColorStop(.4,o.glow);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;el(cx+h*.26,base-h*.87,h*.12,h*.12);}
+  // nogi
+  sh(o.boots);x.beginPath();x.roundRect?x.roundRect(cx-h*.1,base-h*.17,h*.08,h*.17,h*.03):x.rect(cx-h*.1,base-h*.17,h*.08,h*.17);x.fill();
+  x.beginPath();x.roundRect?x.roundRect(cx+h*.02,base-h*.17,h*.08,h*.17,h*.03):x.rect(cx+h*.02,base-h*.17,h*.08,h*.17);x.fill();
+  // tułów (tunika / szata)
+  const bw=o.robe?.2:.15;sh(o.cloth);x.beginPath();x.moveTo(cx-h*.13,base-h*.46);x.lineTo(cx+h*.13,base-h*.46);x.lineTo(cx+h*bw,base-(o.robe?h*.06:h*.15));x.lineTo(cx-h*bw,base-(o.robe?h*.06:h*.15));x.closePath();x.fill();
+  sh(o.clothD);x.fillRect(cx-h*.14,base-h*.27,h*.28,h*.035);x.fillStyle=o.trim;x.fillRect(cx-h*.02,base-h*.275,h*.04,h*.045);
+  // ręce
+  sh(o.cloth);el(cx-h*.15,base-h*.36,h*.05,h*.09);el(cx+h*.15,base-h*.36,h*.05,h*.09);
+  sh(o.fists?o.trim:o.skin);el(cx-h*.16,base-h*.27,h*(o.fists?.055:.035),h*(o.fists?.055:.035));el(cx+h*.16,base-h*.27,h*(o.fists?.055:.035),h*(o.fists?.055:.035));
+  // łuk (z przodu, w lewej ręce)
+  if(o.weapon==='bow'){const bx=cx-h*.27,by=base-h*.3,r=h*.25;x.strokeStyle='#9a6630';x.lineWidth=h*.035;x.lineCap='round';x.beginPath();x.arc(bx-r*.55,by,r,-1.05,1.05);x.stroke();
+    x.strokeStyle='rgba(240,230,205,.85)';x.lineWidth=1.2;x.beginPath();x.moveTo(bx-r*.55+Math.cos(-1.05)*r,by+Math.sin(-1.05)*r);x.lineTo(bx-r*.55+Math.cos(1.05)*r,by+Math.sin(1.05)*r);x.stroke();
+    sh(o.skin);el(cx-h*.17,base-h*.29,h*.035,h*.035);}
+  // miecz
+  if(o.weapon==='sword'){x.save();x.translate(cx+h*.17,base-h*.27);x.rotate(.35);x.fillStyle='#d7dde4';x.beginPath();x.moveTo(-h*.022,-h*.05);x.lineTo(-h*.022,-h*.5);x.lineTo(0,-h*.56);x.lineTo(h*.022,-h*.5);x.lineTo(h*.022,-h*.05);x.fill();x.fillStyle='#a9b3bd';x.fillRect(0,-h*.5,h*.022,h*.45);
+    x.fillStyle=o.trim;x.fillRect(-h*.07,-h*.05,h*.14,h*.03);x.fillStyle='#5b3b22';x.fillRect(-h*.015,-h*.02,h*.03,h*.07);x.restore();}
+  // głowa
+  sh(o.skin);el(cx,hy,hr,hr*.95);
+  // oczy
+  for(const s of [-1,1]){sh('#2a2233');el(cx+s*hr*.38,hy+hr*.18,hr*.13,hr*.19);sh(o.eye);el(cx+s*hr*.38,hy+hr*.25,hr*.1,hr*.1);sh('#fff');el(cx+s*hr*.33,hy+hr*.1,hr*.05,hr*.06);
+    sh('rgba(240,120,120,.45)');el(cx+s*hr*.62,hy+hr*.45,hr*.12,hr*.06);}
+  sh('#8a4a3a');x.beginPath();x.arc(cx,hy+hr*.5,hr*.08,.2,Math.PI-.2);x.fill();
+  // grzywka / fryzura
+  sh(o.hair);x.beginPath();x.moveTo(cx-hr*1.05,hy+hr*.15);x.quadraticCurveTo(cx-hr*1.1,hy-hr*1.15,cx,hy-hr*1.1);x.quadraticCurveTo(cx+hr*1.1,hy-hr*1.15,cx+hr*1.05,hy+hr*.15);
+  const sp=o.spiky?[.75,.45,.1,-.25,-.6]:[.7,.3,-.1,-.5];sp.forEach((t,i)=>{const X=cx+t*hr;x.lineTo(X+hr*.12,hy-hr*(o.spiky?.05:.15));x.lineTo(X-hr*.12,hy-hr*.35-(i%2)*hr*.1);});x.closePath();x.fill();
+  sh('rgba(255,255,255,.18)');el(cx-hr*.35,hy-hr*.7,hr*.3,hr*.1);
+  // dodatki
+  if(o.hat){sh(o.cloth);x.beginPath();x.moveTo(cx-hr*1.35,hy-hr*.55);x.quadraticCurveTo(cx,hy-hr*.85,cx+hr*1.35,hy-hr*.55);x.quadraticCurveTo(cx,hy-hr*.35,cx-hr*1.35,hy-hr*.55);x.fill();
+    x.beginPath();x.moveTo(cx-hr*.7,hy-hr*.62);x.quadraticCurveTo(cx-hr*.1,hy-hr*1.6,cx+hr*.6,hy-hr*2.1);x.quadraticCurveTo(cx+hr*.35,hy-hr*1.3,cx+hr*.7,hy-hr*.62);x.fill();sh(o.trim);x.fillRect(cx-hr*.72,hy-hr*.78,hr*1.44,hr*.14);}
+  if(o.band){sh(o.trim);x.fillRect(cx-hr*.98,hy-hr*.42,hr*1.96,hr*.16);x.beginPath();x.moveTo(cx+hr*.95,hy-hr*.4);x.lineTo(cx+hr*1.45,hy-hr*.15);x.lineTo(cx+hr*1.3,hy+hr*.05);x.closePath();x.fill();}
+  if(o.feather){sh(o.trim);x.save();x.translate(cx-hr*.8,hy-hr*.6);x.rotate(-.6);el(0,-hr*.3,hr*.12,hr*.4);x.restore();}
+  if(o.pauldron){sh('#aab3bd');el(cx-h*.14,base-h*.44,h*.065,h*.04);el(cx+h*.14,base-h*.44,h*.065,h*.04);}
+  x.restore();
+}
+function drawParty(x,left,base,h){
+  const P=[
+    {hair:'#d9b25a',hairD:'#9c7a35',skin:'#f6d6bd',eye:'#3c78c8',cloth:'#3f6fa8',clothD:'#2c4f7a',trim:'#d8b45a',boots:'#4a3424',weapon:'sword',spiky:true,pauldron:true},
+    {hair:'#6fbf73',hairD:'#3f8a4a',skin:'#f6d6bd',eye:'#4f9a3c',cloth:'#5f8a3a',clothD:'#3f6127',trim:'#e0c070',boots:'#5a3e26',weapon:'bow',longHair:true,feather:true},
+    {hair:'#b99ae8',hairD:'#7b5fb0',skin:'#f6d6bd',eye:'#8a4fd0',cloth:'#6a4aa0',clothD:'#4a3375',trim:'#e3c46a',boots:'#3a2a44',weapon:'staff',glow:'rgba(150,120,255,.6)',robe:true,hat:true,longHair:true},
+    {hair:'#d8664a',hairD:'#9a3f2c',skin:'#f1cdb0',eye:'#c8582c',cloth:'#c9873c',clothD:'#8f5c25',trim:'#c94a3a',boots:'#3d2b1e',fists:true,band:true,spiky:true}];
+  x.save();x.globalAlpha=.92;P.forEach((o,i)=>drawChibi(x,left+i*64,base,h,o));x.restore();
 }
 function drawYggBg(x,W,H,titleH){
   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#172022');g.addColorStop(.5,'#141b1c');g.addColorStop(1,'#101516');
@@ -2165,7 +2235,7 @@ const EN_DICT={
  '🎥 Odczytano wynik — czekam na kolejny rajd…':'🎥 Result read — waiting for the next raid…','Gotowe':'Done','Zaznacz prostokąt z okienkiem Damage Meter.':'Select a rectangle around the Damage Meter window.',
  'Zaznacz myszką okienko':'Drag a rectangle around the','(przeciągnij prostokąt), potem „Gotowe”.':'window, then click “Done”.','Ta przeglądarka nie obsługuje udostępniania ekranu.':'This browser does not support screen sharing.','kto pierwszy, ten lepszy':'first come, first served','Kolejność zapisu':'Sign-up order',
  'Przy nadmiarze chętnych wchodzą wcześniej zapisani — o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)':'When there are too many players, earlier sign-ups get in — as long as they fit (SP/element/PSP fit comes first)',
- 'Śr. % dmg':'Avg % dmg','🖼 Pobierz grafikę':'🖼 Download image','Tło:':'Background:','Polana':'Glade','Drzewo':'Tree','Tło grafiki ze składem':'Roster image background','📋 Kopiuj grafikę':'📋 Copy image',
+ 'Śr. % dmg':'Avg % dmg','🖼 Pobierz grafikę':'🖼 Download image','Tło:':'Background:','Polana':'Glade','Drzewo':'Tree','Własny obrazek…':'Custom image…','Tło grafiki ze składem':'Roster image background','📋 Kopiuj grafikę':'📋 Copy image',
  'Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).':'Image copied — paste it on Discord (Ctrl+V).','Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.':'The browser did not allow copying the image — use “Download image”.','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
  'Anuluj':'Cancel','ten sam PSP — zamiana od razu':'same PSP — swap right away','Zamień':'Swap','Kopiuj zmianę na Discorda':'Copy the change for Discord','Kopiuj aktualny skład na Discorda':'Copy current team for Discord',
  '📷 Wklej screen top 3 (Ctrl+V)':'📷 Paste top 3 screenshot (Ctrl+V)','…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.':'…or click 3 players in the order shown in the damage window: first click = 🥇, second = 🥈, third = 🥉. Click again to unselect.',
