@@ -1020,7 +1020,8 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   // deklarowany damage (gwiazdki z Discorda): mocni na DD, słabsi na supporty / debuffy z SP
   {const st=starsOf(p)-3,tags=role.tags||[];
     if(tags.includes('dd'))s+=st*0.4;          // przy DD gwiazdki tylko lekko (o składzie decyduje kolejność zapisów)
-    else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;}
+    else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;
+    if(role.task==='BA')s-=st*3;}            // Break Armor zabiera czas na bicie -> słabszy Berserker, mocny ma bić
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   // rola woli konkretny żywioł SP (np. DD na Armę -> mrok): mocno ponad kolejność zapisu i gwiazdki
   if(!noEl&&role.elPref&&cand.sp?.el===role.elPref)s+=25;
@@ -1321,18 +1322,25 @@ $('#arun').onclick=()=>{
   if($('#aauto').checked){teams=Math.max(1,Math.floor(n/size));$('#ateams').value=teams;}
   const noSp=S.players.filter(p=>p.active&&!p.archived&&!p.sps.length);
   const {res,bench,brings}=assign(raid,teams);
+  lastRes={raid,res,bench,brings,teams,noSp,n,size};renderRes();
+};
+let lastRes=null;
+function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
+  // PSP, które gracz faktycznie niesie (po ręcznych zmianach liczy się to, co jest w fazach)
+  const brings=p=>{for(const tm of res)for(const g of tm.phases)for(const it of g.items)for(const y of it.list)if(y&&y.p.id===p.id&&it.role.psp){const k=realPsp(p,it.role);if(k)return k;}
+    return lastRes.edited?(p.psp.find(k=>!['pri','sec','ele'].includes(k)&&!res.some(tm=>tm.phases.some(g=>g.items.some(it=>it.role.psp===k))))||''):lastRes.brings(p);};
   let html='<div class="grid">',txt='';
   let missing=0,missingPh=0,noPspN=0;
-  const line=(role,x,showPsp)=>{
+  const line=(role,x,showPsp,ed)=>{
     const tk=x?.task||role.task;const task=tk?` <b style="color:var(--acc)">[${esc(tk)}]</b>`:'';
     const lab=`<span class="tag">${esc(role.name)}</span>${role.psp?pspBadge(x&&role.psp==='+extra'?realPsp(x.p,role):role.psp):''}`;
-    if(!x&&role.optional)return {h:`<tr><td>${lab}</td><td class="mut small" colspan="2">— (opcjonalne, brak wolnej osoby) —</td></tr>`,t:''};
-    if(!x)return {h:`<tr><td>${lab}</td><td class="empty" colspan="2">— brak —${task}</td></tr>`,t:`[${en(role.name)}] — *(empty)*${role.task?' **['+role.task+']**':''}\n`};
+    if(!x&&role.optional)return {h:`<tr><td>${lab}</td><td class="mut small" colspan="2">— (opcjonalne, brak wolnej osoby) —${ed||''}</td></tr>`,t:''};
+    if(!x)return {h:`<tr><td>${lab}</td><td class="empty" colspan="2">— brak —${task}${ed||''}</td></tr>`,t:`[${en(role.name)}] — *(empty)*${role.task?' **['+role.task+']**':''}\n`};
     const el=x.c.sp?.el||playerEl(x.p);
     const bk=showPsp?brings(x.p):'';
     const np=x.c.noPsp?' <span class="small" style="color:var(--bad)">(bez PSP)</span>':'';
     const stH=' '+starsHtml(x.p);
-    return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp?pspBadge(bk):''}</td></tr>`,
+    return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}${ed||''}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp?pspBadge(bk):''}</td></tr>`,
             t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:role.name)}] ${x.p.name} — ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}${tk?' **['+tk+']**':''}\n`};
   };
   const head=(g)=>`<tr><td colspan="3" style="padding-top:12px;font-weight:800;color:var(--acc)">${esc(g)}</td></tr>`;
@@ -1345,8 +1353,13 @@ $('#arun').onclick=()=>{
         if(sub&&role.team!==lastSub){lastSub=role.team;const ps=team.mem.filter(m=>m.role.team===role.team).flatMap(m=>m.list.filter(Boolean).map(x=>x.p));
           const ssum=ps.reduce((a,p)=>a+starsOf(p),0);html+=head((role.team||'SKŁAD')+` — ★${ssum}`);txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
         list.forEach(x=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;const l=line(role,x,true);html+=l.h;txt+=l.t;});});}
-    team.phases.forEach(ph=>{html+=head(ph.g);let t='';
-      ph.items.forEach(({role,list})=>list.forEach(x=>{if(!x&&!role.optional)missingPh++;const l=line(role,x);html+=l.h;t+=l.t;}));
+    // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP — jeśli zadanie go wymaga)
+    const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
+    team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
+      ph.items.forEach(({role,list},ii)=>list.forEach((x,li)=>{if(!x&&!role.optional)missingPh++;
+        const opts=pool.filter(p=>eligibleSp(p,role)&&(!x||p.id!==x.p.id));
+        const ed=opts.length?` <select class="small edsel" data-ed="${ti}|${gi}|${ii}|${li}" title="Zmień osobę na tym zadaniu"><option value="">✏️ zmień…</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select>`:'';
+        const l=line(role,x,false,ed);html+=l.h;t+=l.t;}));
       if(t)txt+=`\n**${en(ph.g)}**\n`+t;});
     if(team.nice.length){
       html+=`<tr><td colspan="3" style="padding-top:12px" class="mut small">Mile widziane PSP w składzie: ${team.nice.map(n=>pspBadge(n.k)+' '+(n.list.length?esc(n.list.map(p=>p.name).join(', ')):'—')).join(' &nbsp; ')}</td></tr>`;
@@ -1364,8 +1377,22 @@ $('#arun').onclick=()=>{
   $('#ainfo').innerHTML=(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
     (missing?`<span style="color:var(--bad)">Puste miejsca w składzie: ${missing}. </span>`:'<span style="color:var(--ok)">Skład pełny ✔ </span>')+
     (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP — każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
-    (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'');
-};
+    (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'')+
+    (lastRes.edited?' <span class="small" style="color:var(--acc)">✏️ ręcznie zmienione (grafika i tekst uwzględniają zmiany)</span>':'');
+}
+// ręczna zmiana osoby na zadaniu (przed startem maratonu). Jeśli wybrany gracz ma już zadanie w tej fazie — zamieniają się.
+$('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-ed]');if(!sel||!lastRes||!sel.value)return;
+  const [ti,gi,ii,li]=sel.dataset.ed.split('|').map(Number),ph=lastRes.res[ti].phases[gi],it=ph.items[ii],cur=it.list[li];
+  if(sel.value==='-'){it.list[li]=null;}
+  else{const p=S.players.find(x=>x.id===sel.value);if(!p)return;
+    // zamiana w tej samej fazie: dotychczasowy gracz wchodzi na miejsce wybranego (jeśli pasuje), inaczej miejsce zostaje puste
+    ph.items.forEach(o=>o.list.forEach((y,k)=>{if(y&&y.p.id===p.id&&!(o===it&&k===li)){o.list[k]=cur&&eligibleSp(cur.p,o.role)?{p:cur.p,c:eligibleSp(cur.p,o.role)}:null;}}));
+    // PSP: jeden gracz = jedno PSP w rajdzie; gdy wybrany ma już inne PSP w innej fazie, ostrzeż
+    const k=it.role.psp?realPsp(p,it.role):'';
+    if(k){const other=lastRes.res[ti].phases.flatMap(g=>g===ph?[]:g.items.flatMap(o=>o.list.filter(y=>y&&y.p.id===p.id&&o.role.psp&&realPsp(p,o.role)!==k).map(()=>g.g)));
+      if(other.length&&!confirm(`${p.name} ma już inne PSP w: ${[...new Set(other)].join(', ')} (1 PSP na rajd). Mimo to wstawić?`)){renderRes();return;}}
+    it.list[li]={p,c:eligibleSp(p,it.role)};}
+  lastRes.edited=true;renderRes();});
 $('#afirst').checked=S.firstCome!==false;$('#afirst').onchange=e=>{S.firstCome=e.target.checked;save();};
 $('#ahist').checked=!!S.useHist;$('#ahist').onchange=e=>{S.useHist=e.target.checked;save();};
 let lastTeams=null;
@@ -1413,7 +1440,8 @@ $('#asave').onclick=()=>{
   if(S.live)endMarathon(true);
   const today=new Date().toISOString().slice(0,10);
   const ids=lastTeams.teams.map((team,i)=>{const se={id:uid(),date:today,raid:lastTeams.raid,teamNo:lastTeams.teams.length>1?i+1:0,team,runs:[],ratings:{},notes:{}};S.history.unshift(se);return se.id;});
-  S.live={ids,picks:Object.fromEntries(ids.map(id=>[id,[]])),comp:Object.fromEntries(ids.map((id,i)=>[id,clone(lastTeams.comp[i])]))};S.lastSummary=null;liveSwap=null;
+  S.live={ids,picks:Object.fromEntries(ids.map(id=>[id,[]])),comp:Object.fromEntries(ids.map((id,i)=>[id,clone(lastTeams.comp[i])])),
+    img:lastImg?Object.fromEntries(ids.map((id,i)=>[id,ids.length>1?[lastImg.sections[i]].filter(Boolean):lastImg.sections])):{}};   // grafika z fazami (z ręcznymi zmianami)S.lastSummary=null;liveSwap=null;
   save();renderLive();$('#live').scrollIntoView({behavior:'smooth'});
   if(lastImg)downloadRoster(lastImg.title,lastImg.sections);   // grafika rozpiski do wrzucenia na Discorda
 };
@@ -1804,13 +1832,13 @@ $('#live').addEventListener('click',e=>{
     const L=PSP;const ins=[];if(o.level>=1){if(o.needA&&o.needA!==o.needB||o.level===2)ins.push(`• ${o.A.name}: ${o.hasA?'załóż PSP '+(L[o.needA]?.label||'—'):'nie ma PSP '+L[o.needA].label+' — tego debuffu zabraknie w '+o.g}`);
       ins.push(`• ${o.B.name}: ${o.hasB?'załóż PSP '+(L[o.needB]?.label||'—'):'nie ma PSP '+L[o.needB].label+' — tego debuffu zabraknie w '+o.gA}`);}
     if(ins.length&&!confirm('Żeby ta zamiana działała:\n'+ins.join('\n')+'\n\nZamienić?'))return;
-    const sa=comp.slots[liveSwap.i],sb=comp.slots[o.ib];[sa.pid,sb.pid]=[sb.pid,sa.pid];
+    const sa=comp.slots[liveSwap.i],sb=comp.slots[o.ib];[sa.pid,sb.pid]=[sb.pid,sa.pid];if(S.live.img)delete S.live.img[se.id];   // po zamianie grafika ze składu
     const pP=(k,has)=>k?(has?' (PSP '+L[k].label+')':' (brak PSP '+L[k].label+'!)'):'',pE=(k,has)=>k?(has?' (PSP: '+L[k].label+')':' (missing PSP '+L[k].label+'!)'):'';
     const pl=`Zamiana: ${o.A.name} → ${o.g}${pP(o.needA,o.hasA)}, ${o.B.name} → ${o.gA}${pP(o.needB,o.hasB)}`;
     const enT=`🔄 Swap: **${o.A.name}** ${en(o.gA)} → ${en(o.g)}${pE(o.needA,o.hasA)} ↔ **${o.B.name}** ${en(o.g)} → ${en(o.gA)}${pE(o.needB,o.hasB)}`;
     liveMsg[se.id]={pl,en:enT};liveSwap=null;}
   else if(b.hasAttribute('data-copyswap')){navigator.clipboard.writeText(liveMsg[se.id]?.en||'').then(()=>alert('Skopiowano!'));return;}
-  else if(b.hasAttribute('data-imgdl')||b.hasAttribute('data-imgcp')){const t=`${se.raid} — ${new Date().toISOString().slice(0,10)}`,sec=sectionsFromComp(S.live.comp[se.id]);
+  else if(b.hasAttribute('data-imgdl')||b.hasAttribute('data-imgcp')){const t=`${se.raid} — ${new Date().toISOString().slice(0,10)}`,sec=S.live.img?.[se.id]||sectionsFromComp(S.live.comp[se.id]);
     b.hasAttribute('data-imgdl')?downloadRoster(t,sec):copyRoster(t,sec);return;}
   else if(b.hasAttribute('data-copycomp')){navigator.clipboard.writeText(compText(se,S.live.comp[se.id])).then(()=>alert('Skopiowano!'));return;}
   else if(b.hasAttribute('data-clear'))S.live.picks[se.id]=[];
