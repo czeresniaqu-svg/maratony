@@ -1130,10 +1130,15 @@ function assign(raid,teams){
   // dźwignie wybierane ZESTAWEM (na drużynę): najpierw jak najmniej awaryjnych (np. DG zamiast niewidki), potem preferencje
   // (Scout na L2/L3, L1 z PSP na starcie). Przydział po kolei potrafił oddać Scoutów na L2/L3 i zostawić DG na L1.
   const lOwn=(()=>{const own=new Map();
-    for(const t of [...new Set(leverSl.map(si=>pSlots[si].team))]){
+    const lTeams=[...new Set(leverSl.map(si=>pSlots[si].team))];
+    for(const t of lTeams){
       const sl=leverSl.filter(si=>pSlots[si].team===t);
+      // SP „unikane” na dźwigni (Scout na L1) przestaje być unikane, gdy tych SP starcza na WSZYSTKIE dźwignie drużyny
+      // (np. 3 Scoutów → wszyscy na dźwigniach, a DW/Assassin idzie walczyć na MID)
+      const spCount=id=>players.filter(p=>okMem(p)&&sl.some(si=>fits.get(p.id)[pSlots[si].ri]?.sp?.id===id)).length/lTeams.length;
       const cands=sl.map(si=>{const r=R[pSlots[si].ri];return players.filter(p=>fits.get(p.id)[pSlots[si].ri]&&okMem(p)&&(!r.mustIn||hasPspIn(p,r.mustIn,t)))
-        .map(p=>({p,s:lScore(p,si)+(fits.get(p.id)[pSlots[si].ri].fallback?0:100)})).sort((a,b)=>b.s-a.s).slice(0,7);});
+        .map(p=>{const spId=fits.get(p.id)[pSlots[si].ri].sp?.id,plenty=(r.spsAvoid||[]).includes(spId)&&spCount(spId)>=sl.length;
+          return {p,s:lScore(p,si)+(fits.get(p.id)[pSlots[si].ri].fallback?0:100)+(plenty?60:0)};}).sort((a,b)=>b.s-a.s).slice(0,7);});
       let best=null,bestS=-1e9;const pick=[],used=new Set();
       (function go(i,sum){
         if(i===sl.length){if(sum>bestS){bestS=sum;best=pick.slice();}return;}
