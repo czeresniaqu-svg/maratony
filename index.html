@@ -308,7 +308,9 @@ const armaRoles=()=>[
   {group:'BOSS',name:'Debuff dod.',count:1,tags:[],sps:[],psp:'+extra',task:'',optional:true},
   {group:'BOSS',name:'Break Armor',count:1,tags:[],sps:['berserker'],psp:'',task:'BA'},
   // L1 zawsze na starcie: albo SP z niewidką, albo Dark Gunner (fallback). pspIn:'START' pilnuje sekcji.
-  {group:'DŹWIGNIE',name:'Dźwignia L1',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],psp:'',task:'L1',pspIn:'START',mustIn:'START'},
+  // L1: najpierw Assassin / Demon Warrior / Fog Hunter (niewidka), potem DG (pełnoprawny, ale wolniejszy). Scout na L1 tylko, gdy nie ma kogo innego —
+  // Scouci (przeskakują ściany) mają robić L2 i L3.
+  {group:'DŹWIGNIE',name:'Dźwignia L1',count:1,tags:['niewidka'],sps:['dark-gunner'],spsPref:['assassin','demon-warrior','fog-hunter'],spsAvoid:['scout'],psp:'',task:'L1',pspIn:'START',mustIn:'START'},
   {group:'DŹWIGNIE',name:'Dźwignia L2',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L2+PT',pspIn:'BOSS'},
   {group:'DŹWIGNIE',name:'Dźwignia L3',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L3',pspIn:'BOSS'}];
 // Kirollas / Carno / Fernon (max 8 os.) — wg poradnika (potwierdzone).
@@ -372,8 +374,8 @@ function bestEls(bossEl){
 }
 // Żywioł bossa wg tabeli: arma jest ŚWIATŁA (bijemy mrokiem ×3), Nezarun i Kirollas/Fernon wodne, Carno ogniste.
 const DEFAULT_RAIDS = [
- {id:'giant-arma',tplV:3,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
- {id:'ultimate-arma',tplV:3,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
+ {id:'giant-arma',tplV:4,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
+ {id:'ultimate-arma',tplV:4,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
  {id:'elemental',tplV:3,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) — nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.',roles:elemRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny — DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
  {id:'kirollas',tplV:6,name:'Kirollas',bossEl:'fire',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
@@ -403,7 +405,7 @@ function migrate(s){
     if(!Array.isArray(p.psp)){const old=String(p.psp||'');p.psp=[];
       for(const w of old.split(/[\s,]+/)){const k=typeof matchPsp==='function'?matchPsp(w):null;if(k&&!p.psp.includes(k))p.psp.push(k);}}
   }
-  for(const r of s.raids||[]){if(['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<3){r.roles=armaRoles();r.tplV=3;}
+  for(const r of s.raids||[]){if(['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
     if(r.id==='elemental'&&(r.tplV||0)<3){r.roles=elemRoles();r.tplV=3;}
     if(r.id==='elemental'&&r.name==='Rajd żywiołów (20 os.)')r.name='Crusher Nezarun';
     // żywioły bossów wg tabeli obrażeń (ustawiamy raz; potem użytkownik może zmienić w edytorze)
@@ -1019,7 +1021,8 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   // rola woli konkretny żywioł SP (np. DD na Armę -> mrok): mocno ponad kolejność zapisu i gwiazdki
   if(!noEl&&role.elPref&&cand.sp?.el===role.elPref)s+=25;
-  if((role.spsPref||[]).includes(cand.sp?.id))s+=5;   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
+  if((role.spsPref||[]).includes(cand.sp?.id))s+=5;
+  if((role.spsAvoid||[]).includes(cand.sp?.id))s-=40;   // np. Scout na L1 (ma robić L2/L3) — tylko gdy nie ma nikogo innego   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
   // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) — musi przebić różnicę kolejności zapisu i gwiazdek,
   // inaczej gracz z 4 SP dostaje pierwsze pasujące SP (np. Ranger/woda) zamiast mroku (Fog Hunter)
