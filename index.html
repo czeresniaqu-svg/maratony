@@ -1012,8 +1012,10 @@ function signupBonus(p){if(!SIGNUP||!SIGNUP.size)return 0;const r=SIGNUP.get(p.i
 function histBonus(p){const x=HIST?.[p.id];if(!x)return 0;return x.share*4+(x.avg!=null?(x.avg-3)*0.8:0);}
 function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (przy wyborze, GDZIE stoi gracz, który i tak jest w składzie)
   let s=10-cand.idx*3;                       // preferuj główne SP
-  if(S.useHist)s+=histBonus(p);              // lepsi z historii mają pierwszeństwo
-  s+=signupBonus(p);                         // kto pierwszy, ten lepszy
+  // kolejność zapisów / historia decydują, KTO wchodzi do składu — nie, kto dostaje które zadanie w fazach
+  // (w rajdach ze składem wszyscy z zadaniami i tak już są w drużynie; tu liczą się gwiazdki, SP i PSP)
+  const taskOnly=role.group&&raid.roles.some(r=>!r.group);
+  if(!taskOnly){if(S.useHist)s+=histBonus(p);s+=signupBonus(p);}
   if(cand.fallback)s-=20;
   if(cand.noPsp)s-=25;
   if(p.prefEl&&cand.sp?.el===p.prefEl)s+=1;                      // gracz woli SP tego żywiołu (z zapisu)
@@ -1154,8 +1156,17 @@ function assign(raid,teams){
   const prefOther=(p,si)=>{const sl=pSlots[si];return reqPsp.some(sj=>{const o=pSlots[sj];return o.team===sl.team&&R[o.ri].group!==R[sl.ri].group&&
       (R[o.ri].spsPref||[]).includes(fits.get(p.id)[o.ri]?.sp?.id);});};
   const aScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];return score(p,r,raid,fitOf(p,sl.ri))-p.psp.length*0.5+(lPin.has(p.id)?10:0)-(prefOther(p,si)?4:0);};
-  const aOwn=kuhn(reqPsp,(p,si)=>{const sl=pSlots[si];if(!fits.get(p.id)[sl.ri]||!okMem(p))return false;
-      const lp=lPin.get(p.id);return !lp||(lp.sec===R[sl.ri].group&&lp.team===sl.team);},aScore);
+  const aCand=(p,si)=>{const sl=pSlots[si];if(!fits.get(p.id)[sl.ri]||!okMem(p))return false;
+      const lp=lPin.get(p.id);return !lp||(lp.sec===R[sl.ri].group&&lp.team===sl.team);};
+  const aOwn=kuhn(reqPsp,aCand,aScore);
+  // skojarzenie wyżej dba tylko o LICZBĘ obsadzonych PSP (bierze pierwszego wolnego). Poprawki: wolny gracz lepiej pasujący
+  // wchodzi na miejsce (np. słabszy Berserker na PRI z BA), albo dwóch graczy zamienia się miejscami, gdy obu wychodzi to lepiej.
+  {const at2=new Map([...aOwn].map(([si,p])=>[p.id,si]));
+   for(let it=0,ch=true;ch&&it<30;it++){ch=false;
+     for(const si of reqPsp){const h=aOwn.get(si);if(!h)continue;
+       for(const q of players){if(q===h||!aCand(q,si))continue;const sj=at2.get(q.id);
+         if(sj===undefined){if(aScore(q,si)>aScore(h,si)+0.5){aOwn.set(si,q);at2.delete(h.id);at2.set(q.id,si);ch=true;break;}}
+         else if(aCand(h,sj)&&aScore(q,si)+aScore(h,sj)>aScore(h,si)+aScore(q,sj)+0.5){aOwn.set(si,q);aOwn.set(sj,h);at2.set(q.id,si);at2.set(h.id,sj);ch=true;break;}}}}}
   // zabezpieczenie: dźwignie nie mogą zmniejszyć liczby obsadzonych wymaganych PSP
   const aFree=kuhn(reqPsp,(p,si)=>fits.get(p.id)[pSlots[si].ri]&&okMem(p),(p,si)=>score(p,R[pSlots[si].ri],raid,fits.get(p.id)[pSlots[si].ri])-p.psp.length*0.5);
   if(aFree.size>aOwn.size){for(const [si,p] of aFree)if(can(p,si))put(p,si,true);}   // dźwignie dobierze krok 1c
