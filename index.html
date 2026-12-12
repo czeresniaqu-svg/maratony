@@ -1023,7 +1023,8 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   {const st=starsOf(p)-3,tags=role.tags||[];
     if(tags.includes('dd'))s+=st*0.4;          // przy DD gwiazdki tylko lekko (o składzie decyduje kolejność zapisów)
     else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;
-    if(role.task==='BA')s-=st*3;}            // Break Armor zabiera czas na bicie -> słabszy Berserker, mocny ma bić
+    if(role.task==='BA'&&!role.psp)s-=st*3;   // samo Break Armor (boss) zabiera czas na bicie -> słabszy Berserker
+    if(role.task==='BA'&&role.psp)s+=st*2.4;}   // PRI na starcie (bot, 3 osoby): Berserker ma tam mocno bić -> mocniejszy
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   // rola woli konkretny żywioł SP (np. DD na Armę -> mrok): mocno ponad kolejność zapisu i gwiazdki
   if(!noEl&&role.elPref&&cand.sp?.el===role.elPref)s+=25;
