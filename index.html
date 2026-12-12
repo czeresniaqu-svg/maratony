@@ -351,7 +351,7 @@ const A1='Start mobs (1st) / Start mini / Platform mini / Phase 2',A2='Start mob
 const ELEM_SPDEB=[['Crusader',['crusader'],A1],['Crusader',['crusader'],A2],['Wild Keeper',['wild-keeper'],A1],['Wild Keeper',['wild-keeper'],A2],
   ['Holy Mage',['holy-mage'],B1],['Holy Mage',['holy-mage'],B2],['Berserker / DK',['berserker','dragon-knight'],C1],['Berserker / DK',['berserker','dragon-knight'],C2],
   ['Dark Gunner',['dark-gunner'],C1],['Dark Gunner',['dark-gunner'],C2],['Demon Warrior',['demon-warrior'],B2],['Warrior',['warrior'],'Voke 90 mobs · '+B1,'Voke 90 + 45 mobs · '+B1],['Warrior',['warrior'],'Voke 45 mobs · '+B2,'Voke 90 + 45 mobs · '+B2],
-  ['Destroyer',['destroyer'],A1],['Destroyer',['destroyer'],A2],['Draconic Fist',['draconic-fist'],'Start mobs / Phase 2'],
+  ['Destroyer',['destroyer'],B1],['Destroyer',['destroyer'],B2],['Draconic Fist',['draconic-fist'],'Start mobs / Phase 2'],
   ['Mystic Arts',['mystic-arts'],'Start mini / Platform mini / Phase 2 (2× MA: jeden Start mini, drugi Platform mini)'],['Mystic Arts',['mystic-arts'],'Platform mini (drugi MA)']];
 const ELEM_DEB_SPS=[...new Set(ELEM_SPDEB.flatMap(x=>x[1]))].filter(x=>x!=='mystic-arts');
 const elemRoles=()=>[
@@ -376,7 +376,7 @@ function bestEls(bossEl){
 const DEFAULT_RAIDS = [
  {id:'giant-arma',tplV:4,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
  {id:'ultimate-arma',tplV:4,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
- {id:'elemental',tplV:4,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) — nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.',roles:elemRoles()},
+ {id:'elemental',tplV:5,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) — nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.',roles:elemRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny — DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
  {id:'kirollas',tplV:6,name:'Kirollas',bossEl:'fire',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
  {id:'fernon',tplV:6,name:'Fernon',bossEl:'fire',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
@@ -391,6 +391,8 @@ function load(){
   return {sps:clone(DEFAULT_SPS),raids:clone(DEFAULT_RAIDS),players:[],psp:clone(DEFAULT_PSP),history:[]};
 }
 function migrate(s){
+  // poprawki bazy SP w zapisanych danych (jednorazowo)
+  if((s.spV||0)<2){const fh=(s.sps||[]).find(x=>x.id==='fog-hunter');if(fh)fh.el='shadow';s.spV=2;}   // Fog Hunter = cień
   s.history??=[];
   s.raids??=[];for(const d of DEFAULT_RAIDS)if(!s.raids.some(r=>r.id===d.id))s.raids.push(clone(d));  // nowe domyślne rajdy
   for(const d of DEFAULT_SPS){const x=(s.sps||[]).find(q=>q.id===d.id);if(!x)s.sps.push(clone(d));else{if(d.tags.includes('niewidka')&&!x.tags.includes('niewidka'))x.tags.push('niewidka');x.aliases=[...new Set([...(x.aliases||[]),...d.aliases])];if(x.id==='battle-monk')x.aliases=x.aliases.filter(a=>a!=='bm'&&a!=='bm2');}}
@@ -406,7 +408,7 @@ function migrate(s){
       for(const w of old.split(/[\s,]+/)){const k=typeof matchPsp==='function'?matchPsp(w):null;if(k&&!p.psp.includes(k))p.psp.push(k);}}
   }
   for(const r of s.raids||[]){if(['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
-    if(r.id==='elemental'&&(r.tplV||0)<4){r.roles=elemRoles();r.tplV=4;}
+    if(r.id==='elemental'&&(r.tplV||0)<5){r.roles=elemRoles();r.tplV=5;}   // Destroyerzy: jeden Start mobs, drugi Start mini (cooldown)
     if(r.id==='elemental'&&r.name==='Rajd żywiołów (20 os.)')r.name='Crusher Nezarun';
     // żywioły bossów wg tabeli obrażeń (ustawiamy raz; potem użytkownik może zmienić w edytorze)
     if(!r.elV||r.elV<1){
