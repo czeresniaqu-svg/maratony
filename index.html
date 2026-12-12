@@ -1166,7 +1166,7 @@ function assign(raid,teams){
    for(let it=0,ch=true;ch&&it<30;it++){ch=false;
      for(const si of reqPsp){const h=aOwn.get(si);if(!h)continue;
        for(const q of players){if(q===h||!aCand(q,si))continue;const sj=at2.get(q.id);
-         if(sj===undefined){if(aScore(q,si)>aScore(h,si)+0.5){aOwn.set(si,q);at2.delete(h.id);at2.set(q.id,si);ch=true;break;}}
+         if(sj===undefined){if(!lPin.has(h.id)&&aScore(q,si)>aScore(h,si)+0.5){aOwn.set(si,q);at2.delete(h.id);at2.set(q.id,si);ch=true;break;}}
          else if(aCand(h,sj)&&aScore(q,si)+aScore(h,sj)>aScore(h,si)+aScore(q,sj)+0.5){aOwn.set(si,q);aOwn.set(sj,h);at2.set(q.id,si);at2.set(h.id,sj);ch=true;break;}}}}}
   // zabezpieczenie: dźwignie nie mogą zmniejszyć liczby obsadzonych wymaganych PSP
   const aFree=kuhn(reqPsp,(p,si)=>fits.get(p.id)[pSlots[si].ri]&&okMem(p),(p,si)=>score(p,R[pSlots[si].ri],raid,fits.get(p.id)[pSlots[si].ri])-p.psp.length*0.5);
