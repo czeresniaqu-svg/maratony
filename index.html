@@ -383,13 +383,14 @@ const CURSES={
   W:{name:'West',cls:'Mistrz Walki',sps:['mystic-arts','master-wolf','demon-warrior']}};
 const CURSE_OF=Object.fromEntries(Object.entries(CURSES).flatMap(([k,v])=>v.sps.map(id=>[id,k])));
 const CURSE_SPS=Object.values(CURSES).flatMap(v=>v.sps);
-const CT1='0s, every 30s',CT2='+15s, every 30s';
+const CT1='on CD',CT2='when #1 ends';   // 1. rzuca, gdy ma skill; 2. — gdy klątwa 1. spadnie (trwa 15 s, CD 30 s)
 const curseRow=(C,group,task,extra)=>({group,name:'Curse '+CURSES[C].name,count:1,tags:[],sps:CURSES[C].sps.slice(),psp:'',task,curse:C,...(extra||{})});
 // jeden boss: wszystkie 4 klątwy; 1. osoba obowiązkowo, 2. (+15 s, ciągłość) jeśli jest kim obsadzić
 const curseBlock=(group,elPref)=>['N','E','S','W'].flatMap(C=>[curseRow(C,group,CT1,{elPref}),curseRow(C,group,CT2,{elPref,optional:true})]);
-const armaRolesC=()=>{const r=armaRoles().filter(x=>!(x.group==='BOSS'&&x.name==='Break Armor'))
-    .map(x=>x.group==='START'&&x.name==='PRI'?{...x,sps:[],task:''}:(!x.group&&(x.tags||[]).includes('dd'))?{...x,spsPref:CURSE_SPS}:x);
-  const i=r.findIndex(x=>x.group==='DŹWIGNIE');r.splice(i<0?r.length:i,0,...curseBlock('CURSES','shadow'));return r;};
+// Arma (rajd ~30 s): jak dotąd — PSP na bossie + BA Berserkera (Break Armour nakłada teraz Curse of the East), Berserker na START.
+// Pozostałe klątwy tylko opcjonalnie i tylko z SP mroku (nikt nie zmienia żywiołu dla klątwy): DG/Voodoo, Fog Hunter, Master Wolf.
+const armaRolesC=()=>{const r=armaRoles();const i=r.findIndex(x=>x.group==='DŹWIGNIE');
+  r.splice(i<0?r.length:i,0,...['N','S','W'].map(C=>curseRow(C,'CURSES',CT1,{el:'shadow',optional:true})));return r;};
 const nezaRolesC=()=>[
   curseRow('N','',W1,{elPref:'light'}),curseRow('N','',W2,{elPref:'light'}),
   curseRow('E','',W1,{elPref:'light'}),{group:'',name:'Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:W2+'] [Curse East] [L3+portal',curse:'E'},
@@ -408,10 +409,10 @@ const smallRaidC=el=>[
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task}))),
   ...ELEM_SPDEB.filter(x=>x[0]==='Warrior').map(([name,sps,task,taskSolo])=>({group:'VOKE',name,count:1,tags:[],sps,psp:'',task:task.split(' · ')[0],taskSolo:taskSolo.split(' · ')[0],optional:true}))];
-const CURSE_V=1;
+const CURSE_V=2;
 const CURSE_PATCH={
-  'giant-arma':{roles:armaRolesC,note:'Klątwy: wszystkie 4 na bossie (North/East/South/West), po 2 osoby na zmianę (+15 s) gdy się da. Bez BA.'},
-  'ultimate-arma':{roles:armaRolesC,note:'Drużyna 2–12 graczy. Klątwy: wszystkie 4 na bossie, po 2 osoby gdy się da.'},
+  'giant-arma':{roles:armaRolesC,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
+  'ultimate-arma':{roles:armaRolesC,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Klątwy rozdzielone po teamach: każdy rzuca klątwę swojego SP na swojej wyspie. Voke Warriora osobno.'},
   'nezarun':{roles:nezaRolesC,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3), Destroyer [L1+L2] i Berserker [L3+portal] zostają.'},
   'kirollas':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
@@ -1363,7 +1364,8 @@ function assign(raid,teams){
     for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));
   // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie — +15 s
   if(raid.curseTeams)res.forEach(tm=>{const by={};tm.mem.forEach(m=>{if(!m.role.team)return;m.list.forEach(x=>{if(!x)return;const C=CURSE_OF[x.c.sp?.id];if(!C)return;
-    const k=m.role.team+C;by[k]=(by[k]||0)+1;const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse '+CURSES[C].name+(by[k]>1?' (+15s)':'');});});});
+    const k=m.role.team+C;by[k]=(by[k]||0)+1;if(by[k]>2)return;   // trzeci z tą samą klątwą nic nie wnosi (15 s działa, 30 s CD)
+    const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse '+CURSES[C].name+(by[k]>1?' #2':'');});});});
   const inTeam=memRi.length?(p=>at.has(p.id)):(p=>lock.has(p.id));
   const teamIdx=p=>memRi.length?mSlots[at.get(p.id)].team:lock.get(p.id);
   res.forEach((tm,t)=>{tm.nice=nice.map(k=>({k,list:players.filter(p=>inTeam(p)&&teamIdx(p)===t&&p.psp.includes(k))}));});
