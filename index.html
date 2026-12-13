@@ -118,6 +118,7 @@ tr.off td{opacity:.4}
   <div class="card">
     <div class="row">
       <label>Rajd: <select id="araid"></select></label>
+      <label class="small" title="Update „The Four Curses” (13.12.2026) zmienił debuffy SP na 4 klątwy. Stare ustawienia są zapamiętane.">Debuffy: <select id="admode"><option value="curses">Klątwy (od 13.12.2026)</option><option value="old">Stare debuffy SP</option></select></label>
       <label>Liczba drużyn: <input id="ateams" type="number" min="1" value="1" style="width:60px"></label>
       <label class="small"><input type="checkbox" id="aauto" checked> auto (ile się da z obecnych)</label>
       <button class="b" id="arun">Ułóż skład</button>
@@ -268,7 +269,7 @@ const DEFAULT_SPS = [
  ['Red Mage','Mag','fire','dd'],['Holy Mage','Mag','light','debuff,support'],['Blue Mage','Mag','water','dd'],
  ['Dark Gunner','Mag','shadow','debuff,dd'],['Volcano','Mag','fire','dd'],['Tide Lord','Mag','water','dd'],
  ['Seer','Mag','shadow','debuff,dd'],['Archmage','Mag','light','dd,support'],['Voodoo Priest','Mag','shadow','debuff,dd'],
- ['Gravity','Mag','light','dd'],['Merlin','Mag','light','dd'],
+ ['Gravity','Mag','light','dd'],['Merlin','Mag','light','dd'],['Fire Storm','Mag','fire','dd'],
  // Mistrz Walki
  ['Draconic Fist','Mistrz Walki','fire','dd'],['Mystic Arts','Mistrz Walki','water','support,dd'],
  ['Master Wolf','Mistrz Walki','shadow','dd'],['Thor','Mistrz Walki','water','dd'],['Demon Warrior','Mistrz Walki','light','dd,niewidka'],['Flame Druid','Mistrz Walki','fire','dd'],
@@ -280,7 +281,7 @@ function defaultAliases(n){
   if(w.length>1&&n!=='Battle Monk')a.push(w.map(x=>x[0]).join(''));       // "dark gunner" -> dg
   const extra={
    'Red Mage':['red','rm'],'Blue Mage':['blue'],'Holy Mage':['holy','hm'],'Dark Gunner':['dg','gunner'],
-   'Archmage':['am','arch'],'Tide Lord':['tl','tide'],'Volcano':['vc','volc','wulkan'],'Seer':['seer'],'Voodoo Priest':['voodoo','vp'],'Gravity':['grav'],
+   'Archmage':['am','arch'],'Tide Lord':['tl','tide'],'Volcano':['vc','volc','wulkan'],'Seer':['seer'],'Voodoo Priest':['voodoo','vp'],'Fire Storm':['fs','firestorm','storm'],'Gravity':['grav'],
    'Warrior':['war'],'Crusader':['crus','krzyżowiec'],'Berserker':['serk','zerk','bers','berek','berser'],'Ninja':['nin'],'Gladiator':['glad'],
    'Battle Monk':['monk'],'Death Reaper':['reaper','dr'],'Renegade':['rene','ren'],'Waterfall Berserker':['wfb','waterfall','wf'],'Dragon Knight':['dk'],
    'Ranger':['rang'],'Assassin':['sin','assasin','asasin','asas'],'Destroyer':['des','destro'],'Wild Keeper':['wk'],'Fire Cannoneer':['fc','canon','cannon'],
@@ -372,6 +373,51 @@ function bestEls(bossEl){
   if(!bossEl||bossEl==='none')return [];
   return ['shadow','light','water','fire'].map(el=>({el,mult:EL_DMG[el]?.[bossEl]||1})).sort((a,b)=>b.mult-a.mult);
 }
+/* ===== KLĄTWY (update „The Four Curses”, 13.12.2026) =====
+   Każda klasa ma wspólną klątwę (5Lv, 15 s, def -3, odp. -6, +10% kryt), cztery różne się stackują. CD 30 s dla wszystkich,
+   więc jedna osoba trzyma klątwę przez połowę czasu — druga (+15 s) daje ciągłość. Renegade stracił debuff. */
+const CURSES={
+  N:{name:'North',cls:'Mag',sps:['holy-mage','dark-gunner','tide-lord','voodoo-priest','fire-storm']},
+  E:{name:'East',cls:'Wojownik',sps:['warrior','crusader','berserker','battle-monk','dragon-knight']},
+  S:{name:'South',cls:'Łucznik',sps:['wild-keeper','destroyer','fog-hunter']},
+  W:{name:'West',cls:'Mistrz Walki',sps:['mystic-arts','master-wolf','demon-warrior']}};
+const CURSE_OF=Object.fromEntries(Object.entries(CURSES).flatMap(([k,v])=>v.sps.map(id=>[id,k])));
+const CURSE_SPS=Object.values(CURSES).flatMap(v=>v.sps);
+const CT1='0s, every 30s',CT2='+15s, every 30s';
+const curseRow=(C,group,task,extra)=>({group,name:'Curse '+CURSES[C].name,count:1,tags:[],sps:CURSES[C].sps.slice(),psp:'',task,curse:C,...(extra||{})});
+// jeden boss: wszystkie 4 klątwy; 1. osoba obowiązkowo, 2. (+15 s, ciągłość) jeśli jest kim obsadzić
+const curseBlock=(group,elPref)=>['N','E','S','W'].flatMap(C=>[curseRow(C,group,CT1,{elPref}),curseRow(C,group,CT2,{elPref,optional:true})]);
+const armaRolesC=()=>{const r=armaRoles().filter(x=>!(x.group==='BOSS'&&x.name==='Break Armor'))
+    .map(x=>x.group==='START'&&x.name==='PRI'?{...x,sps:[],task:''}:(!x.group&&(x.tags||[]).includes('dd'))?{...x,spsPref:CURSE_SPS}:x);
+  const i=r.findIndex(x=>x.group==='DŹWIGNIE');r.splice(i<0?r.length:i,0,...curseBlock('CURSES','shadow'));return r;};
+const nezaRolesC=()=>[
+  curseRow('N','',W1,{elPref:'light'}),curseRow('N','',W2,{elPref:'light'}),
+  curseRow('E','',W1,{elPref:'light'}),{group:'',name:'Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:W2+'] [Curse East] [L3+portal',curse:'E'},
+  curseRow('S','',W1,{elPref:'light'}),{group:'',name:'Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:W2+'] [Curse South] [L1+L2',curse:'S'},
+  curseRow('W','',W1,{elPref:'light'}),curseRow('W','',W2,{elPref:'light'}),
+  {group:'',name:'Damage Dealer',count:7,tags:['dd'],sps:[],psp:''},
+  ...nezaRoles().filter(x=>x.group==='PSP')];
+const smallRaidC=el=>[
+  {group:'',name:'Warrior',count:1,tags:[],sps:['warrior'],psp:'',task:'Sprint / speed'},
+  {group:'',name:'Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:'Speed buff, Lever'},
+  {group:'',name:'Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:'L&D'},
+  {group:'',name:'Damage Dealer',count:5,tags:['dd'],sps:[],spsPref:[...CURSES.N.sps,...CURSES.W.sps],psp:''},
+  ...curseBlock('CURSES',el),
+  ...smallRaid().filter(x=>x.group==='DEBUFFS')];
+// Crusher: klątwy rozdzielone po teamach (jak PSP) — każdy na swojej wyspie rzuca klątwę swojego SP; voke Warriora zostaje
+const elemRolesC=()=>[
+  ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task}))),
+  ...ELEM_SPDEB.filter(x=>x[0]==='Warrior').map(([name,sps,task,taskSolo])=>({group:'VOKE',name,count:1,tags:[],sps,psp:'',task:task.split(' · ')[0],taskSolo:taskSolo.split(' · ')[0],optional:true}))];
+const CURSE_V=1;
+const CURSE_PATCH={
+  'giant-arma':{roles:armaRolesC,note:'Klątwy: wszystkie 4 na bossie (North/East/South/West), po 2 osoby na zmianę (+15 s) gdy się da. Bez BA.'},
+  'ultimate-arma':{roles:armaRolesC,note:'Drużyna 2–12 graczy. Klątwy: wszystkie 4 na bossie, po 2 osoby gdy się da.'},
+  'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Klątwy rozdzielone po teamach: każdy rzuca klątwę swojego SP na swojej wyspie. Voke Warriora osobno.'},
+  'nezarun':{roles:nezaRolesC,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3), Destroyer [L1+L2] i Berserker [L3+portal] zostają.'},
+  'kirollas':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
+  'fernon':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
+  'carno':{roles:()=>smallRaidC('light'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'}};
+function curseRaid(d){const p=CURSE_PATCH[d.id];if(!p)return clone(d);return {...clone(d),...p,roles:p.roles(),cV:CURSE_V};}
 // Żywioł bossa wg tabeli: arma jest ŚWIATŁA (bijemy mrokiem ×3), Nezarun i Kirollas/Fernon wodne, Carno ogniste.
 const DEFAULT_RAIDS = [
  {id:'giant-arma',tplV:4,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
@@ -388,7 +434,7 @@ const KEY='nt-maraton-v1';
 let S = load();PSP=S.psp;
 function load(){
   try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.sps)return migrate(s);}catch(e){}
-  return {sps:clone(DEFAULT_SPS),raids:clone(DEFAULT_RAIDS),players:[],psp:clone(DEFAULT_PSP),history:[]};
+  return {sps:clone(DEFAULT_SPS),raids:DEFAULT_RAIDS.map(curseRaid),players:[],psp:clone(DEFAULT_PSP),history:[],debuffMode:'curses'};
 }
 function migrate(s){
   // poprawki bazy SP w zapisanych danych (jednorazowo)
@@ -408,8 +454,13 @@ function migrate(s){
     if(!Array.isArray(p.psp)){const old=String(p.psp||'');p.psp=[];
       for(const w of old.split(/[\s,]+/)){const k=typeof matchPsp==='function'?matchPsp(w):null;if(k&&!p.psp.includes(k))p.psp.push(k);}}
   }
-  for(const r of s.raids||[]){if(['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
-    if(r.id==='elemental'&&(r.tplV||0)<6){r.roles=elemRoles();r.tplV=6;}   // Destroyerzy: jeden Start mobs, drugi Start mini (cooldown)
+  // tryb debuffów: przy pierwszym wczytaniu po update'cie zapamiętaj stare szablony i przejdź na klątwy
+  if(!s.debuffMode){s.tplStore={old:Object.fromEntries((s.raids||[]).filter(r=>CURSE_PATCH[r.id]).map(r=>[r.id,clone(r)]))};s.debuffMode='curses';
+    s.raids=s.raids.map(r=>{const d=DEFAULT_RAIDS.find(x=>x.id===r.id);return d&&CURSE_PATCH[r.id]?{...curseRaid(d),name:r.name,bossEl:r.bossEl,prefEl:r.prefEl,elV:r.elV}:r;});}
+  if(s.debuffMode==='curses')s.raids=s.raids.map(r=>{const d=DEFAULT_RAIDS.find(x=>x.id===r.id);return d&&CURSE_PATCH[r.id]&&(r.cV||0)<CURSE_V?{...curseRaid(d),name:r.name}:r;});
+  const OLD=(s.debuffMode||'old')==='old';
+  for(const r of s.raids||[]){if(OLD&&['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
+    if(OLD&&r.id==='elemental'&&(r.tplV||0)<6){r.roles=elemRoles();r.tplV=6;}   // Destroyerzy: jeden Start mobs, drugi Start mini (cooldown)
     if(r.id==='elemental'&&r.name==='Rajd żywiołów (20 os.)')r.name='Crusher Nezarun';
     // żywioły bossów wg tabeli obrażeń (ustawiamy raz; potem użytkownik może zmienić w edytorze)
     if(!r.elV||r.elV<1){
@@ -1022,7 +1073,7 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   // deklarowany damage (gwiazdki z Discorda): mocni na DD, słabsi na supporty / debuffy z SP
   {const st=starsOf(p)-3,tags=role.tags||[];
     if(tags.includes('dd'))s+=st*0.4;          // przy DD gwiazdki tylko lekko (o składzie decyduje kolejność zapisów)
-    else if((role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;
+    else if(!role.curse&&((role.sps||[]).length||tags.some(t=>t!=='dd')))s-=st*1.2;   // klątwa to 1 rzut co 30 s — gwiazdki bez znaczenia
     if(role.task==='BA'&&!role.psp)s-=st*3;   // samo Break Armor (boss) zabiera czas na bicie -> słabszy Berserker
     if(role.task==='BA'&&role.psp)s+=st*2.4;}   // PRI na starcie (bot, 3 osoby): Berserker ma tam mocno bić -> mocniejszy
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
@@ -1034,7 +1085,7 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) — musi przebić różnicę kolejności zapisu i gwiazdek,
   // inaczej gracz z 4 SP dostaje pierwsze pasujące SP (np. Ranger/woda) zamiast mroku (Fog Hunter)
   // mnożnik z tabeli obrażeń: mrok na światło x3, woda na ogień x2, reszta x1.5 — im większy, tym mocniej premia
-  const isDD=(role.tags||[]).includes('dd')&&!noEl;   // żywioł liczy się tylko tam, gdzie się zadaje obrażenia (DD), nie przy PSP / dźwigniach / BA
+  const isDD=((role.tags||[]).includes('dd')||!!role.curse)&&!noEl;   // klątwę rzuca się SP, którym się bije -> liczy się żywioł   // żywioł liczy się tylko tam, gdzie się zadaje obrażenia (DD), nie przy PSP / dźwigniach / BA
   if(isDD){const mult=(EL_DMG[el]&&EL_DMG[el][raid.bossEl])||(el===raid.prefEl?1.5:1);
    s+=Math.round((mult-1)*30);}    // żywioł skuteczny na bossa (dla DD ważniejszy niż kolejność zapisów)
   if(cand.byTag)s+=2;
@@ -1052,13 +1103,16 @@ function assign(raid,teams){
   const memRi=R.map((r,i)=>i).filter(i=>!isPh(i)), phRi=R.map((r,i)=>i).filter(isPh);
   const size=memRi.reduce((a,i)=>a+(+R[i].count||0),0);
   // dopasowanie SP do pozycji; dla DD w rajdzie z preferowanym żywiołem wybierz SP tego żywiołu, jeśli gracz takie ma (np. Archmage zamiast Seera na Nezarunie)
-  const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c||!raid.bossEl||!(r.tags||[]).includes('dd'))return c;
-    const mlt=sp=>((EL_DMG[sp?.el]||{})[raid.bossEl]||1);
-    // wybierz SP z NAJWIĘKSZĄ premią na tego bossa (np. Berserker/mrok ×3 zamiast Warriora/ogień ×1,5 na Armę)
-    let best=c,bm=mlt(c.sp);
-    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!sp||(r.el&&sp.el!==r.el))continue;
-      if(!((r.sps||[]).includes(sp.id)||(r.tags||[]).some(t=>sp.tags.includes(t))))continue;
-      if(mlt(sp)>bm){bm=mlt(sp);best={...c,sp,idx:i,fallback:false};}}
+  // najlepsze SP gracza do pozycji: najpierw największa premia żywiołu na tego bossa (DD i klątwy), potem SP preferowane przez pozycję
+  // (np. w teamie żywiołu SP z klątwą: Tide Lord zamiast Blue Mage'a; na Armie Berserker z klątwą zamiast Seera przy tym samym ×3)
+  const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c)return c;
+    const useEl=!!raid.bossEl&&raid.bossEl!=='none'&&((r.tags||[]).includes('dd')||!!r.curse),pref=r.spsPref||[];
+    if(!useEl&&!pref.length)return c;
+    const mlt=sp=>useEl?((EL_DMG[sp?.el]||{})[raid.bossEl]||1):1;
+    const ok=sp=>!!sp&&(!r.el||sp.el===r.el)&&((r.sps||[]).includes(sp.id)||(r.tags||[]).some(t=>sp.tags.includes(t))||(!(r.sps||[]).length&&!(r.tags||[]).length));
+    let best=c,bm=mlt(c.sp),bp=pref.includes(c.sp?.id)?1:0;
+    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!ok(sp))continue;const m=mlt(sp),pp=pref.includes(sp.id)?1:0;
+      if(m>bm||(m===bm&&pp>bp)){best={...c,sp,idx:i,fallback:false};bm=m;bp=pp;}}
     return best;};
   const fits=new Map(players.map(p=>[p.id,R.map(r=>bestFit(p,r))]));
   const memFlex=new Map(players.map(p=>[p.id,memRi.filter(i=>fits.get(p.id)[i]).length]));
@@ -1307,6 +1361,9 @@ function assign(raid,teams){
   // taskSolo: gdy z kilku takich samych pozycji (np. 2× Warrior na voke) obsadzona jest tylko jedna — ta jedna dostaje opis „solo”
   res.forEach(tm=>tm.phases.forEach(ph=>{const by={};ph.items.forEach(it=>{if(it.role.taskSolo)(by[it.role.name]??=[]).push(...it.list.map(x=>({x,it})));});
     for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));
+  // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie — +15 s
+  if(raid.curseTeams)res.forEach(tm=>{const by={};tm.mem.forEach(m=>{if(!m.role.team)return;m.list.forEach(x=>{if(!x)return;const C=CURSE_OF[x.c.sp?.id];if(!C)return;
+    const k=m.role.team+C;by[k]=(by[k]||0)+1;const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse '+CURSES[C].name+(by[k]>1?' (+15s)':'');});});});
   const inTeam=memRi.length?(p=>at.has(p.id)):(p=>lock.has(p.id));
   const teamIdx=p=>memRi.length?mSlots[at.get(p.id)].team:lock.get(p.id);
   res.forEach((tm,t)=>{tm.nice=nice.map(k=>({k,list:players.filter(p=>inTeam(p)&&teamIdx(p)===t&&p.psp.includes(k))}));});
@@ -1324,7 +1381,13 @@ function renderAssignSel(){
   $('#araid').innerHTML=o;$('#praid').innerHTML=o;
   const r=activeRaid();$('#praidNote').textContent=r?.note||'';
 }
+function switchDebuffMode(m){const cur=S.debuffMode||'old';if(m===cur)return;
+  S.tplStore??={};S.tplStore[cur]=Object.fromEntries(S.raids.filter(r=>CURSE_PATCH[r.id]).map(r=>[r.id,clone(r)]));   // zapamiętaj obecne szablony
+  S.raids=S.raids.map(r=>{if(!CURSE_PATCH[r.id])return r;const st=S.tplStore[m]?.[r.id];if(st)return clone(st);
+    const d=DEFAULT_RAIDS.find(x=>x.id===r.id);return m==='curses'?curseRaid(d):clone(d);});
+  S.debuffMode=m;save();$('#aout').innerHTML='';lastRes=null;renderAll();renderAssignSel();}
 const setRaid=v=>{S.curRaid=v;save();renderAssignSel();renderPlayers();$('#aout').innerHTML='';};
+$('#admode').value=S.debuffMode||'old';$('#admode').onchange=e=>switchDebuffMode(e.target.value);
 $('#araid').onchange=e=>setRaid(e.target.value);$('#praid').onchange=e=>setRaid(e.target.value);
 let lastText='';
 $('#arun').onclick=()=>{
@@ -1488,7 +1551,7 @@ function sectionsFromRes(raid,res,bench,brings){
   res.forEach((tm,ti)=>{const pre='';const out=[];bands.push({title:multi?`TEAM ${ti+1}`:'',sections:out});
     const sub=tm.mem.some(m=>m.role.team);const groups=sub?[...new Set(tm.mem.map(m=>m.role.team||'TEAM'))]:['TEAM'];
     for(const g of groups){const rows=[];
-      tm.mem.filter(m=>!sub||(m.role.team||'TEAM')===g).forEach(({role,list})=>list.forEach(x=>{const bk=x&&!role.psp?brings(x.p):'';rows.push(rowFrom(role,x?.p,x?.c,{note:bk&&PSP[bk]?'PSP '+PSP[bk].label.replace(' (pies)',''):''}));}));
+      tm.mem.filter(m=>!sub||(m.role.team||'TEAM')===g).forEach(({role,list})=>list.forEach(x=>{const bk=x&&!role.psp?brings(x.p):'';rows.push(rowFrom(role,x?.p,x?.c,{task:x?.task,note:bk&&PSP[bk]?'PSP '+PSP[bk].label.replace(' (pies)',''):''}));}));
       const st=rows.reduce((a,r)=>a+(r.stars||0),0);out.push({title:pre+en(g)+(sub?`  ★${st}`:''),rows});}
     tm.phases.forEach(ph=>{const rows=[];ph.items.forEach(({role,list})=>list.forEach(x=>{if(!x&&role.optional)return;rows.push(rowFrom(role,x?.p,x?.c,{task:x?.task}));}));
       if(rows.length)out.push({title:pre+en(ph.g),rows});});
@@ -1503,7 +1566,7 @@ function sectionsFromComp(comp){
     return {title:sub?en(g):'',rows};})}];
 }
 function drawRoster(title,bands){
-  const S2=2,colW=470,gap=16,pad=24,rowH=44,headH=38,titleH=104,footH=40,bandH=34;
+  const S2=2,colW=520,gap=16,pad=24,rowH=44,headH=38,titleH=104,footH=40,bandH=34;
   const secH=s=>headH+s.rows.length*rowH+12;
   const n=Math.min(4,Math.max(1,...bands.map(b=>b.sections.length)));
   // każda drużyna = osobny pas; w pasie sekcje rozkładane do najniższej kolumny
@@ -1626,7 +1689,7 @@ function compStars(comp,g){return comp.slots.filter(s=>s.pid&&grpOf(comp,s)===g)
 // opcjonalne: Renegade, Dragon Knight). Reszta = DD / niewidka (dźwignia).
 const DBF_CORE=['destroyer','crusader','berserker','wild-keeper','holy-mage','dark-gunner'];
 const DBF_OPT=['renegade','dragon-knight'];
-function isDebuff(p){return !!p&&(p.sps||[]).some(id=>DBF_CORE.includes(id));}
+function isDebuff(p){if(S.debuffMode==='curses')return false;return !!p&&(p.sps||[]).some(id=>DBF_CORE.includes(id));}
 function isDebuffOpt(p){return !!p&&(p.sps||[]).some(id=>DBF_OPT.includes(id));}
 function swapOptions(comp,ia,g){
   const sa=comp.slots[ia],A=S.players.find(p=>p.id===sa.pid),rA=comp.roles[sa.ri],gA=grpOf(comp,sa);
@@ -2184,7 +2247,7 @@ const EN_DICT={
  '🎥 Odczytano wynik — czekam na kolejny rajd…':'🎥 Result read — waiting for the next raid…','Gotowe':'Done','Zaznacz prostokąt z okienkiem Damage Meter.':'Select a rectangle around the Damage Meter window.',
  'Zaznacz myszką okienko':'Drag a rectangle around the','(przeciągnij prostokąt), potem „Gotowe”.':'window, then click “Done”.','Ta przeglądarka nie obsługuje udostępniania ekranu.':'This browser does not support screen sharing.','kto pierwszy, ten lepszy':'first come, first served','Kolejność zapisu':'Sign-up order',
  'Przy nadmiarze chętnych wchodzą wcześniej zapisani — o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)':'When there are too many players, earlier sign-ups get in — as long as they fit (SP/element/PSP fit comes first)',
- 'Śr. % dmg':'Avg % dmg','🖼 Pobierz grafikę':'🖼 Download image','📋 Kopiuj grafikę':'📋 Copy image',
+ 'Śr. % dmg':'Avg % dmg','🖼 Pobierz grafikę':'🖼 Download image','Debuffy:':'Debuffs:','Klątwy (od 13.12.2026)':'Curses (since 13.12.2026)','Stare debuffy SP':'Old SP debuffs','📋 Kopiuj grafikę':'📋 Copy image',
  'Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).':'Image copied — paste it on Discord (Ctrl+V).','Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.':'The browser did not allow copying the image — use “Download image”.','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
  'Anuluj':'Cancel','ten sam PSP — zamiana od razu':'same PSP — swap right away','Zamień':'Swap','Kopiuj zmianę na Discorda':'Copy the change for Discord','Kopiuj aktualny skład na Discorda':'Copy current team for Discord',
  '📷 Wklej screen top 3 (Ctrl+V)':'📷 Paste top 3 screenshot (Ctrl+V)','…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.':'…or click 3 players in the order shown in the damage window: first click = 🥇, second = 🥈, third = 🥉. Click again to unselect.',
