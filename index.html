@@ -1372,42 +1372,21 @@ function assign(raid,teams){
       const rk=R[pSlots[sk].ri];if(!fits.get(F.id)[pSlots[sk].ri]||rk.pspIn)continue;
       if(rk.psp)continue;   // jedna osoba = jedno zadanie z PSP w rajdzie (Berserker ze startu niesie już PSP)
       ph[sk]=F;ph[si]=q;return;}});
-  // ---- 3d) Crusher: klątwa w teamie min. 2 osoby (#1/#2 — ciągłość), nigdy jedna; West (Mistrz Walki) bez minimum.
-  //          Najpierw ktoś z teamu przechodzi na SP z tą klątwą, potem zamiana graczy między teamami.
+  // ---- 3d) Crusher: każda klątwa min. 2 osoby w całym rajdzie (nie muszą być na tej samej wyspie); West (Mistrz Walki) bez minimum.
+  //          Gdy ktoś jest sam z klątwą, inny gracz tej klasy przechodzi na SP z tą klątwą (w żywiole swojego teamu) — skład i teamy bez zmian.
   if(raid.curseTeams&&memRi.length){
-    const tOf=i=>R[mSlots[i].ri].team,tIdx=t=>mSlots.map((_,i)=>i).filter(i=>tOf(i)===t&&owner[i]);
+    const filled=()=>mSlots.map((_,i)=>i).filter(i=>owner[i]);
     const cOf=i=>{const c=fits.get(owner[i].id)[mSlots[i].ri];return (c&&CURSE_OF[c.sp?.id])||'';};
-    const solos=t=>{const n={};tIdx(t).forEach(i=>{const C=cOf(i);if(C&&C!=='W')n[C]=(n[C]||0)+1;});return Object.keys(n).filter(C=>n[C]===1);};
-    const allT=[...new Set(mSlots.map((_,i)=>tOf(i)))],bad=()=>allT.reduce((a,t)=>a+solos(t).length,0);
-    const pairs=()=>allT.reduce((a,t)=>{const n={};tIdx(t).forEach(i=>{const C=cOf(i);if(C&&C!=='W')n[C]=(n[C]||0)+1;});return a+Object.values(n).filter(v=>v>=2).length;},0);
-    const opts=(p,ri)=>{const c=fits.get(p.id)[ri];if(!c)return [];const r=R[ri],o=[c];
-      p.sps.forEach((id,k)=>{const sp=spById(id);if(sp&&sp.el===r.el&&sp.id!==c.sp?.id)o.push({...c,sp,idx:k,fallback:false});});return o;};
-    const pspOk=(p,ri)=>!R[ri].psp||p.psp.includes(R[ri].psp);
-    const st=p=>+starsOf(p)||0;
-    for(let it=0;it<60;it++){const b0=bad(),p0=pairs();if(!b0)break;let best=null;
-      const tryM=(moves,cost)=>{const keepO=moves.map(([i])=>[i,owner[i]]),keepF=moves.map(([i,p])=>[p,mSlots[i].ri,fits.get(p.id)[mSlots[i].ri]]);
-        moves.forEach(([i,p,c])=>{owner[i]=p;fits.get(p.id)[mSlots[i].ri]=c;});const b=bad(),pp=pairs();
-        // liczy się tylko nowa para (nikt nie rezygnuje z klątwy, żeby „zniknąć” samotną)
-        if(pp>p0&&(!best||pp>best.pp||(pp===best.pp&&(b<best.b||(b===best.b&&cost<best.cost)))))best={b,pp,cost,moves:moves.map(m=>m.slice())};
-        keepF.reverse().forEach(([p,ri,c])=>{fits.get(p.id)[ri]=c;});keepO.forEach(([i,p])=>{owner[i]=p;});};
-      for(const t of allT){if(!solos(t).length)continue;const ti=tIdx(t);
-        // a) ktoś z teamu zmienia SP (ten sam żywioł)
-        for(const j of ti){const Y=owner[j],orig=fits.get(Y.id)[mSlots[j].ri];for(const c of opts(Y,mSlots[j].ri).slice(1))tryM([[j,Y,c]],1);fits.get(Y.id)[mSlots[j].ri]=orig;}
-        // b) zamiana graczy z innym teamem; nowa osoba może wejść na inną pozycję w teamie (wg PSP), a jej dotychczasowy gracz przechodzi na zwolnione miejsce
-        const keepC=(p,i)=>{const o=opts(p,mSlots[i].ri);if(!o.length)return null;const C=CURSE_OF[(fits.get(p.id)[mSlots[at.get(p.id)].ri]||{}).sp?.id]||'';
-          return o.find(c=>(CURSE_OF[c.sp?.id]||'')===C)||o[0];};
-        const places=(N,i,ti2)=>ti2.filter(j2=>fits.get(N.id)[mSlots[j2].ri]&&!fits.get(N.id)[mSlots[j2].ri].fallback&&pspOk(N,mSlots[j2].ri)&&
-          (j2===i||(pspOk(owner[j2],mSlots[i].ri)&&fits.get(owner[j2].id)[mSlots[i].ri]&&!fits.get(owner[j2].id)[mSlots[i].ri].fallback)));
-        for(const j of ti){const Y=owner[j];if(carry.has(Y.id))continue;
-          for(const k of mSlots.map((_,i)=>i)){if(tOf(k)===t||!owner[k])continue;const Z=owner[k];if(carry.has(Z.id))continue;
-            if(Math.abs(st(Y)-st(Z))>1)continue;   // wyspy mają mieć podobny dmg — zamiana tylko graczy o zbliżonej sile
-            const tk=tIdx(tOf(k));
-            for(const j2 of places(Z,j,ti))for(const k2 of places(Y,k,tk)){
-              const mv=[];if(j2!==j){const c=keepC(owner[j2],j);if(!c)continue;mv.push([j,owner[j2],c]);}
-              if(k2!==k){const c=keepC(owner[k2],k);if(!c)continue;mv.push([k,owner[k2],c]);}
-              const base=2+Math.abs(st(Y)-st(Z))+(j2!==j)+(k2!==k);
-              for(const cz of opts(Z,mSlots[j2].ri))for(const cy of opts(Y,mSlots[k2].ri))tryM([...mv,[j2,Z,cz],[k2,Y,cy]],base);}}}}
-      if(!best)break;best.moves.forEach(([i,p,c])=>{owner[i]=p;at.set(p.id,i);fits.get(p.id)[mSlots[i].ri]=c;});}
+    const cnt=()=>{const n={};filled().forEach(i=>{const C=cOf(i);if(C&&C!=='W')n[C]=(n[C]||0)+1;});return n;};
+    const pairs=()=>Object.values(cnt()).filter(v=>v>=2).length;
+    for(let it=0;it<20;it++){const n=cnt();const solo=Object.keys(n).filter(C=>n[C]===1);if(!solo.length)break;const p0=pairs();let best=null;
+      for(const j of filled()){const Y=owner[j],ri=mSlots[j].ri,orig=fits.get(Y.id)[ri];if(!orig)continue;
+        Y.sps.forEach((id,k)=>{const sp=spById(id);if(!sp||sp.el!==R[ri].el||!solo.includes(CURSE_OF[id]))return;
+          fits.get(Y.id)[ri]={...orig,sp,idx:k,fallback:false};const pp=pairs();
+          const cost=(CURSE_OF[orig.sp?.id]&&CURSE_OF[orig.sp?.id]!=='W'?1:0);   // wolimy kogoś, kto i tak nie rzuca klątwy
+          if(pp>p0&&(!best||pp>best.pp||(pp===best.pp&&cost<best.cost)))best={pp,cost,Y,ri,c:fits.get(Y.id)[ri]};});
+        fits.get(Y.id)[ri]=orig;}
+      if(!best)break;fits.get(best.Y.id)[best.ri]=best.c;}
   }
   // ---- wynik
   const groups=[...new Set(phRi.map(i=>R[i].group))];
@@ -1422,10 +1401,11 @@ function assign(raid,teams){
   res.forEach(tm=>tm.phases.forEach(ph=>{const by={};ph.items.forEach(it=>{if(it.role.taskSolo!==undefined&&it.role.taskSolo!==null)(by[it.role.name+(it.role.curse||'')]??=[]).push(...it.list.map(x=>({x,it})));});
     for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));   // np. 1 Warrior na voke, albo jedna osoba na klątwę (bez #1)
   // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie — +15 s
+  // Crusher: klątwy liczone w całym rajdzie (wyspy nie muszą się zgadzać) — kolejne osoby z tą samą klątwą na zmianę #1 / #2, sama osoba — bez numeru
   if(raid.curseTeams)res.forEach(tm=>{const by={};tm.mem.forEach(m=>{if(!m.role.team)return;m.list.forEach(x=>{if(!x)return;const C=CURSE_OF[x.c.sp?.id];if(!C)return;
-    (by[m.role.team+C]??=[]).push({x,m,C});});});
-    for(const arr of Object.values(by))arr.slice(0,2).forEach(({x,m,C},i)=>{const base=x.task||m.role.task||'';   // trzeci z tą samą klątwą nic nie wnosi (15 s działa, 30 s CD)
-      x.task=(base?base+' · ':'')+'Curse'+(arr.length>1?' #'+(i+1):'');});});
+    (by[C]??=[]).push({x,m,C});});});
+    for(const arr of Object.values(by))arr.forEach(({x,m},i)=>{const base=x.task||m.role.task||'';
+      x.task=(base?base+' · ':'')+'Curse'+(arr.length>1?' #'+(i%2+1):'');});});
   const inTeam=memRi.length?(p=>at.has(p.id)):(p=>lock.has(p.id));
   const teamIdx=p=>memRi.length?mSlots[at.get(p.id)].team:lock.get(p.id);
   res.forEach((tm,t)=>{tm.nice=nice.map(k=>({k,list:players.filter(p=>inTeam(p)&&teamIdx(p)===t&&p.psp.includes(k))}));});
