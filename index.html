@@ -400,7 +400,7 @@ const NZ={elPref:'light',tagsFallback:['dd'],spsNot:['warrior']};   // brak SP z
 const nezaRolesC=()=>[
   curseRow('N','',W1,NZ),curseRow('N','',W2,NZ),
   {...curseRow('E','',W1,{elPref:'light',tagsFallback:['dd'],vokeWar:true}),sps:['warrior'],spsFallback:CURSES.E.sps.filter(x=>x!=='warrior')},{group:'',name:'Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:W2+'] [Curse] [L3+portal',curse:'E'},
-  curseRow('S','',W1,NZ),{group:'',name:'Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:W2+'] [Curse] [L1+L2',curse:'S'},
+  curseRow('S','',W1,NZ),curseRow('S','',W2,NZ),
   curseRow('W','',W1,NZ),curseRow('W','',W2,NZ),
   {group:'',name:'Damage Dealer',count:7,tags:['dd'],sps:[],psp:'',spsNot:['warrior']},
   ...nezaRoles().filter(x=>x.group==='PSP')];
@@ -415,12 +415,12 @@ const smallRaidC=el=>[
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task}))),
   ...ELEM_SPDEB.filter(x=>x[0]==='Warrior').map(([name,sps,task,taskSolo])=>({group:'VOKE',name,count:1,tags:[],sps,psp:'',task:task.split(' · ')[0],taskSolo:taskSolo.split(' · ')[0],optional:true}))];
-const CURSE_V=5;
+const CURSE_V=6;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'ultimate-arma':{roles:armaRolesC,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie (West bez minimum); na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke: Warrior, a bez Warriora — Jinn.'},
-  'nezarun':{roles:nezaRolesC,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3), Destroyer [L1+L2] i Berserker [L3+portal] zostają.'},
+  'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Dźwignie L1+L2: najsłabszy z rzucających klątwę; Berserker [L3+portal]; jeden Warrior (voke).'},
   'kirollas':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
   'fernon':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
   'carno':{roles:()=>smallRaidC('light'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'}};
@@ -1426,6 +1426,10 @@ function assign(raid,teams){
       arr.forEach(({x,m},i)=>{if(!sch[i])return;const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse: '+sch[i];});}});
   // Nezarun: Warrior na klątwie East robi też voke
   res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.vokeWar)m.list.forEach(x=>{if(x&&x.c.sp?.id==='warrior')x.task=(x.task||m.role.task||'')+'] [Voke';});}));
+  // Nezarun: dźwignie L1+L2 — najsłabszy (najmniej dmg) z rzucających klątwę, bez Berserkera z L3 i Warriora z voke
+  if(raid.levers12)res.forEach(tm=>{const c=tm.mem.flatMap(m=>m.role.curse&&m.role.name==='Curse'&&!m.role.vokeWar?m.list.filter(x=>x&&CURSE_OF[x.c.sp?.id]).map(x=>({x,m})):[]);
+    c.sort((a,b)=>(+starsOf(a.x.p))-(+starsOf(b.x.p))||(b.x.p.signedAt??0)-(a.x.p.signedAt??0));
+    if(c[0])c[0].x.task=(c[0].x.task||c[0].m.role.task||'')+'] [L1+L2';});
   // Crusher bez Warriora: voke robi Jinn z teamu (jak na wyspie bez Warriora)
   if(raid.curseTeams)res.forEach(tm=>tm.phases.forEach(ph=>ph.items.forEach(it=>{if(ph.g!=='VOKE'||ph.items.some(o=>o.list.some(Boolean)&&o!==it&&!o.list.some(y=>y&&/\(Jinn\)$/.test(y.task||''))))return;
     it.list.forEach((x,k)=>{if(x)return;const used=new Set(ph.items.flatMap(o=>o.list.filter(Boolean).map(y=>y.p.id)));
