@@ -396,12 +396,13 @@ const curseBlock=(group,elPref)=>['N','E','S','W'].flatMap(C=>[curseRow(C,group,
 // Pozostałe klątwy tylko opcjonalnie i tylko z SP mroku (nikt nie zmienia żywiołu dla klątwy): DG/Voodoo, Fog Hunter, Master Wolf.
 const armaRolesC=()=>{const r=armaRoles();const i=r.findIndex(x=>x.group==='DŹWIGNIE');
   r.splice(i<0?r.length:i,0,...['N','S','W'].map(C=>curseRow(C,'CURSES',CT1,{el:'shadow',optional:true})));return r;};
+const NZ={elPref:'light',tagsFallback:['dd'],spsNot:['warrior']};   // brak SP z klątwą → zwykły DD (awaryjnie); Warrior tylko jeden — na voke
 const nezaRolesC=()=>[
-  curseRow('N','',W1,{elPref:'light'}),curseRow('N','',W2,{elPref:'light'}),
-  curseRow('E','',W1,{elPref:'light'}),{group:'',name:'Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:W2+'] [Curse] [L3+portal',curse:'E'},
-  curseRow('S','',W1,{elPref:'light'}),{group:'',name:'Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:W2+'] [Curse] [L1+L2',curse:'S'},
-  curseRow('W','',W1,{elPref:'light'}),curseRow('W','',W2,{elPref:'light'}),
-  {group:'',name:'Damage Dealer',count:7,tags:['dd'],sps:[],psp:''},
+  curseRow('N','',W1,NZ),curseRow('N','',W2,NZ),
+  {...curseRow('E','',W1,{elPref:'light',tagsFallback:['dd'],vokeWar:true}),sps:['warrior'],spsFallback:CURSES.E.sps.filter(x=>x!=='warrior')},{group:'',name:'Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:W2+'] [Curse] [L3+portal',curse:'E'},
+  curseRow('S','',W1,NZ),{group:'',name:'Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:W2+'] [Curse] [L1+L2',curse:'S'},
+  curseRow('W','',W1,NZ),curseRow('W','',W2,NZ),
+  {group:'',name:'Damage Dealer',count:7,tags:['dd'],sps:[],psp:'',spsNot:['warrior']},
   ...nezaRoles().filter(x=>x.group==='PSP')];
 const smallRaidC=el=>[
   {group:'',name:'Warrior',count:1,tags:[],sps:['warrior'],psp:'',task:'Sprint / speed'},
@@ -414,7 +415,7 @@ const smallRaidC=el=>[
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task}))),
   ...ELEM_SPDEB.filter(x=>x[0]==='Warrior').map(([name,sps,task,taskSolo])=>({group:'VOKE',name,count:1,tags:[],sps,psp:'',task:task.split(' · ')[0],taskSolo:taskSolo.split(' · ')[0],optional:true}))];
-const CURSE_V=4;
+const CURSE_V=5;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'ultimate-arma':{roles:armaRolesC,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
@@ -1029,7 +1030,7 @@ function eligibleSp(p,role){
 }
 function eligibleSpCore(p,role){
   const tags=role.tags||[],sps=role.sps||[];
-  const elOk=sp=>!!sp&&(!role.el||sp.el===role.el);   // np. Fire Team: tylko SP ognia
+  const elOk=sp=>!!sp&&(!role.el||sp.el===role.el)&&!(role.spsNot||[]).includes(sp.id);   // np. Fire Team: tylko SP ognia; spsNot — tym SP nie na tę pozycję
   const firstOk=()=>{for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(elOk(sp))return {sp,idx:i};}return null;};
   const playerTagOk=tags.some(t=>p.tags.includes(t));
   for(let i=0;i<p.sps.length;i++){
@@ -1113,12 +1114,14 @@ function assign(raid,teams){
   // (np. w teamie żywiołu SP z klątwą: Tide Lord zamiast Blue Mage'a; na Armie Berserker z klątwą zamiast Seera przy tym samym ×3)
   const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c)return c;
     const useEl=!!raid.bossEl&&raid.bossEl!=='none'&&((r.tags||[]).includes('dd')||!!r.curse),pref=r.spsPref||[];
-    if(!useEl&&!pref.length)return c;
+    if(!useEl&&!pref.length&&!raid.prefEl&&!r.elPref)return c;
     const mlt=sp=>useEl?((EL_DMG[sp?.el]||{})[raid.bossEl]||1):1;
     const ok=sp=>!!sp&&(!r.el||sp.el===r.el)&&((r.sps||[]).includes(sp.id)||(r.tags||[]).some(t=>sp.tags.includes(t))||(!(r.sps||[]).length&&!(r.tags||[]).length));
-    let best=c,bm=mlt(c.sp),bp=pref.includes(c.sp?.id)?1:0;
-    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!ok(sp))continue;const m=mlt(sp),pp=pref.includes(sp.id)?1:0;
-      if(m>bm||(m===bm&&pp>bp)){best={...c,sp,idx:i,fallback:false};bm=m;bp=pp;}}
+    const pe=sp=>sp?.el&&sp.el===(r.elPref||raid.prefEl)?1:0;   // przy równym mnożniku: żywioł zalecany (np. Nezarun → światło zamiast Volcano)
+    let best=c,bm=mlt(c.sp),be=pe(c.sp),bp=pref.includes(c.sp?.id)?1:0;
+    const okF=sp=>c.fallback?!!sp&&(!r.el||sp.el===r.el)&&(r.tagsFallback||[]).some(t=>sp.tags.includes(t)):ok(sp);   // awaryjnie (np. DD zamiast klątwy) — też najlepsze SP
+    for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!okF(sp)||(r.spsNot||[]).includes(sp.id))continue;const m=mlt(sp),e=pe(sp),pp=pref.includes(sp.id)?1:0;
+      if(m>bm||(m===bm&&(e>be||(e===be&&pp>bp)))){best={...c,sp,idx:i,fallback:!!c.fallback};bm=m;be=e;bp=pp;}}
     return best;};
   const fits=new Map(players.map(p=>[p.id,R.map(r=>bestFit(p,r))]));
   const memFlex=new Map(players.map(p=>[p.id,memRi.filter(i=>fits.get(p.id)[i]).length]));
@@ -1373,6 +1376,19 @@ function assign(raid,teams){
       const rk=R[pSlots[sk].ri];if(!fits.get(F.id)[pSlots[sk].ri]||rk.pspIn)continue;
       if(rk.psp)continue;   // jedna osoba = jedno zadanie z PSP w rajdzie (Berserker ze startu niesie już PSP)
       ph[sk]=F;ph[si]=q;return;}});
+  // ---- 3c') klątwy (np. Nezarun): pozycja klątwy zajęta awaryjnie (DD), a gracz z tą klątwą stoi na zwykłym DD — zamiana miejsc
+  if(memRi.length)for(let i=0;i<mSlots.length;i++){const ri=mSlots[i].ri,r=R[ri],X=owner[i];if(!r.curse||(X&&!fits.get(X.id)[ri].fallback))continue;
+    for(let j=0;j<mSlots.length;j++){const rj=R[mSlots[j].ri],Y=owner[j];if(!Y||rj.curse||!(rj.tags||[]).includes('dd')||mSlots[j].team!==mSlots[i].team)continue;
+      const fy=fits.get(Y.id)[ri];if(!fy||fy.fallback||lPin?.has?.(Y.id))continue;if(X&&!fits.get(X.id)[mSlots[j].ri])continue;
+      owner[i]=Y;at.set(Y.id,i);owner[j]=X;if(X)at.set(X.id,j);break;}}
+  // ---- 3c'') Nezarun (klątwy w składzie): ktoś z rezerwy, kto wcześniej się zapisał i pasuje tylko na konkretną pozycję (np. sam Warrior),
+  //           wchodzi na nią; dotychczasowy gracz przechodzi na inne miejsce, z którego wypada osoba zapisana później
+  if(memRi.some(ri=>R[ri].curse)){const sig=p=>p.signedAt??1e9;
+    for(const B of players.filter(p=>!at.has(p.id)).sort((a,b)=>sig(a)-sig(b))){let done=false;
+      for(let i=0;i<mSlots.length&&!done;i++){const fb=fits.get(B.id)[mSlots[i].ri];const X=owner[i];if(!fb||fb.fallback||!X)continue;
+        for(let j=0;j<mSlots.length&&!done;j++){if(j===i||mSlots[j].team!==mSlots[i].team)continue;const Z=owner[j],fx=fits.get(X.id)[mSlots[j].ri];
+          if(!fx||!Z||ph.includes(Z)||carry.has(Z.id)||sig(Z)<=sig(B)||(fx.fallback&&!fits.get(Z.id)[mSlots[j].ri].fallback))continue;
+          owner[i]=B;at.set(B.id,i);owner[j]=X;at.set(X.id,j);at.delete(Z.id);done=true;}}}}
   // ---- 3d) Crusher: każda klątwa min. 2 osoby w całym rajdzie (nie muszą być na tej samej wyspie); West (Mistrz Walki) bez minimum.
   //          Gdy ktoś jest sam z klątwą, inny gracz tej klasy przechodzi na SP z tą klątwą (w żywiole swojego teamu) — skład i teamy bez zmian.
   if(raid.curseTeams&&memRi.length){
@@ -1408,6 +1424,8 @@ function assign(raid,teams){
     (by[m.role.team+C]??=[]).push({x,m});});});
     for(const arr of Object.values(by)){const sch=CRUSH_CURSE[Math.min(arr.length,3)];
       arr.forEach(({x,m},i)=>{if(!sch[i])return;const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse: '+sch[i];});}});
+  // Nezarun: Warrior na klątwie East robi też voke
+  res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.vokeWar)m.list.forEach(x=>{if(x&&x.c.sp?.id==='warrior')x.task=(x.task||m.role.task||'')+'] [Voke';});}));
   // Crusher bez Warriora: voke robi Jinn z teamu (jak na wyspie bez Warriora)
   if(raid.curseTeams)res.forEach(tm=>tm.phases.forEach(ph=>ph.items.forEach(it=>{if(ph.g!=='VOKE'||ph.items.some(o=>o.list.some(Boolean)&&o!==it&&!o.list.some(y=>y&&/\(Jinn\)$/.test(y.task||''))))return;
     it.list.forEach((x,k)=>{if(x)return;const used=new Set(ph.items.flatMap(o=>o.list.filter(Boolean).map(y=>y.p.id)));
@@ -1456,7 +1474,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   let missing=0,missingPh=0,noPspN=0;
   const line=(role,x,showPsp,ed)=>{
     const tk=x?.task??role.task;const task=tk?` <b style="color:var(--acc)">[${esc(tk)}]</b>`:'';
-    const lab=`<span class="tag">${esc(role.name)}</span>${role.psp?pspBadge(x&&role.psp==='+extra'?realPsp(x.p,role):role.psp):''}`;
+    const lab=`<span class="tag">${esc(x?.c&&role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':role.name)}</span>${role.psp?pspBadge(x&&role.psp==='+extra'?realPsp(x.p,role):role.psp):''}`;
     if(!x&&role.optional)return {h:`<tr><td>${lab}</td><td class="mut small" colspan="2">— (opcjonalne, brak wolnej osoby) —${ed||''}</td></tr>`,t:''};
     if(!x)return {h:`<tr><td>${lab}</td><td class="empty" colspan="2">— brak —${task}${ed||''}</td></tr>`,t:`[${en(role.name)}] — *(empty)*${role.task?' **['+role.task+']**':''}\n`};
     const el=x.c.sp?.el||playerEl(x.p);
@@ -1591,7 +1609,7 @@ function spNote(p){
 }
 function rowFrom(role,p,c,opt){
   const k=role.psp==='+extra'&&p?realPsp(p,role):role.psp;
-  const chip=k&&PSP[k]?PSP[k].label.replace(' (pies)',''):en(role.name);
+  const chip=k&&PSP[k]?PSP[k].label.replace(' (pies)',''):en(c&&role.curse&&!CURSE_OF[c.sp?.id]?'Damage Dealer':role.name);
   return {chip,chipColor:k&&PSP[k]?PSP[k].color:'#4a5168',name:p?p.name:'',sp:c?.sp?.name||'',el:c?.sp?.el||'none',stars:p?starsOf(p):0,
     ...(t=>{const i=t.indexOf(' · Curse: ');return i<0?{task:t,curse:''}:{task:t.slice(0,i),curse:t.slice(i+3)};})((opt?.task??role.task)||''),note:opt?.note||'',empty:!p,optional:!!role.optional};
 }
