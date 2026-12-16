@@ -1414,26 +1414,7 @@ function assign(raid,teams){
     // pozycja bez wymagań co do SP (np. PRI na Nezarunie): pokaż SP, którym gracz gra w składzie
     const mc=p&&at.has(p.id)&&!(r.sps||[]).length&&!(r.tags||[]).length?fits.get(p.id)[mSlots[at.get(p.id)].ri]:null;
     res[sl.team].phases[g].items.find(x=>x.ri===sl.ri).list.push(p?{p,c:mc?{...fits.get(p.id)[sl.ri],sp:mc.sp,idx:mc.idx}:fits.get(p.id)[sl.ri]}:null);});
-  // taskSolo: gdy z kilku takich samych pozycji (np. 2× Warrior na voke) obsadzona jest tylko jedna — ta jedna dostaje opis „solo”
-  res.forEach(tm=>tm.phases.forEach(ph=>{const by={};ph.items.forEach(it=>{if(it.role.taskSolo!==undefined&&it.role.taskSolo!==null)(by[it.role.name+(it.role.curse||'')]??=[]).push(...it.list.map(x=>({x,it})));});
-    for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));   // np. 1 Warrior na voke, albo jedna osoba na klątwę (bez #1)
-  // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie — +15 s
-  // Crusher: rozpiska klątw na wyspie (CD 30 s, działa 15 s) — osoby z tą samą klątwą w teamie dzielą się etapami i fazami bossa.
-  //          Minimum 2 na klątwę pilnowane w całym rajdzie (krok 3d); sama osoba na wyspie rzuca co CD.
-  if(raid.curseTeams)res.forEach(tm=>{const by={};tm.mem.forEach(m=>{if(!m.role.team)return;m.list.forEach(x=>{if(!x)return;const C=CURSE_OF[x.c.sp?.id];if(!C)return;
-    (by[m.role.team+C]??=[]).push({x,m});});});
-    for(const arr of Object.values(by)){const sch=CRUSH_CURSE[Math.min(arr.length,3)];
-      arr.forEach(({x,m},i)=>{if(!sch[i])return;const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse: '+sch[i];});}});
-  // Nezarun: Warrior na klątwie East robi też voke
-  res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.vokeWar)m.list.forEach(x=>{if(x&&x.c.sp?.id==='warrior')x.task=(x.task||m.role.task||'')+'] [Voke';});}));
-  // Nezarun: dźwignie L1+L2 — najsłabszy (najmniej dmg) z rzucających klątwę, bez Berserkera z L3 i Warriora z voke
-  if(raid.levers12)res.forEach(tm=>{const c=tm.mem.flatMap(m=>m.role.curse&&m.role.name==='Curse'&&!m.role.vokeWar?m.list.filter(x=>x&&CURSE_OF[x.c.sp?.id]).map(x=>({x,m})):[]);
-    c.sort((a,b)=>(+starsOf(a.x.p))-(+starsOf(b.x.p))||(b.x.p.signedAt??0)-(a.x.p.signedAt??0));
-    if(c[0])c[0].x.task=(c[0].x.task||c[0].m.role.task||'')+'] [L1+L2';});
-  // Crusher bez Warriora: voke robi Jinn z teamu (jak na wyspie bez Warriora)
-  if(raid.curseTeams)res.forEach(tm=>tm.phases.forEach(ph=>ph.items.forEach(it=>{if(ph.g!=='VOKE'||ph.items.some(o=>o.list.some(Boolean)&&o!==it&&!o.list.some(y=>y&&/\(Jinn\)$/.test(y.task||''))))return;
-    it.list.forEach((x,k)=>{if(x)return;const used=new Set(ph.items.flatMap(o=>o.list.filter(Boolean).map(y=>y.p.id)));
-      for(const m of tm.mem)if(m.role.psp==='jinn')for(const y of m.list)if(y&&!used.has(y.p.id)){it.list[k]={p:y.p,c:y.c,task:it.role.task+' (Jinn)'};return;}});})));
+  annotateRes(raid,res);
   const inTeam=memRi.length?(p=>at.has(p.id)):(p=>lock.has(p.id));
   const teamIdx=p=>memRi.length?mSlots[at.get(p.id)].team:lock.get(p.id);
   res.forEach((tm,t)=>{tm.nice=nice.map(k=>({k,list:players.filter(p=>inTeam(p)&&teamIdx(p)===t&&p.psp.includes(k))}));});
@@ -1470,6 +1451,31 @@ $('#arun').onclick=()=>{
   lastRes={raid,res,bench,brings,teams,noSp,n,size};renderRes();
 };
 let lastRes=null;
+// Opisy zadań liczone z gotowego składu (po ułożeniu i po każdej ręcznej zmianie): solo, klątwy Crushera, voke, dźwignie Nezaruna
+function annotateRes(raid,res){
+  res.forEach(tm=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x)delete x.task;}));
+    tm.phases.forEach(ph=>ph.items.forEach(it=>it.list.forEach((x,k)=>{if(!x)return;if(x.auto)it.list[k]=null;else delete x.task;})));});
+  // taskSolo: gdy z kilku takich samych pozycji (np. 2× Warrior na voke) obsadzona jest tylko jedna — ta jedna dostaje opis „solo”
+  res.forEach(tm=>tm.phases.forEach(ph=>{const by={};ph.items.forEach(it=>{if(it.role.taskSolo!==undefined&&it.role.taskSolo!==null)(by[it.role.name+(it.role.curse||'')]??=[]).push(...it.list.map(x=>({x,it})));});
+    for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));   // np. 1 Warrior na voke, albo jedna osoba na klątwę (bez #1)
+  // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie — +15 s
+  // Crusher: rozpiska klątw na wyspie (CD 30 s, działa 15 s) — osoby z tą samą klątwą w teamie dzielą się etapami i fazami bossa.
+  //          Minimum 2 na klątwę pilnowane w całym rajdzie (krok 3d); sama osoba na wyspie rzuca co CD.
+  if(raid.curseTeams)res.forEach(tm=>{const by={};tm.mem.forEach(m=>{if(!m.role.team)return;m.list.forEach(x=>{if(!x)return;const C=CURSE_OF[x.c.sp?.id];if(!C)return;
+    (by[m.role.team+C]??=[]).push({x,m});});});
+    for(const arr of Object.values(by)){const sch=CRUSH_CURSE[Math.min(arr.length,3)];
+      arr.forEach(({x,m},i)=>{if(!sch[i])return;const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse: '+sch[i];});}});
+  // Nezarun: Warrior na klątwie East robi też voke
+  res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.vokeWar)m.list.forEach(x=>{if(x&&x.c.sp?.id==='warrior')x.task=(x.task||m.role.task||'')+'] [Voke';});}));
+  // Nezarun: dźwignie L1+L2 — najsłabszy (najmniej dmg) z rzucających klątwę, bez Berserkera z L3 i Warriora z voke
+  if(raid.levers12)res.forEach(tm=>{const c=tm.mem.flatMap(m=>m.role.curse&&m.role.name==='Curse'&&!m.role.vokeWar?m.list.filter(x=>x&&CURSE_OF[x.c.sp?.id]).map(x=>({x,m})):[]);
+    c.sort((a,b)=>(+starsOf(a.x.p))-(+starsOf(b.x.p))||(b.x.p.signedAt??0)-(a.x.p.signedAt??0));
+    if(c[0])c[0].x.task=(c[0].x.task||c[0].m.role.task||'')+'] [L1+L2';});
+  // Crusher bez Warriora: voke robi Jinn z teamu (jak na wyspie bez Warriora)
+  if(raid.curseTeams)res.forEach(tm=>tm.phases.forEach(ph=>ph.items.forEach(it=>{if(ph.g!=='VOKE'||ph.items.some(o=>o.list.some(Boolean)&&o!==it&&!o.list.some(y=>y&&/\(Jinn\)$/.test(y.task||''))))return;
+    it.list.forEach((x,k)=>{if(x)return;const used=new Set(ph.items.flatMap(o=>o.list.filter(Boolean).map(y=>y.p.id)));
+      for(const m of tm.mem)if(m.role.psp==='jinn')for(const y of m.list)if(y&&!used.has(y.p.id)){it.list[k]={p:y.p,c:y.c,task:it.role.task+' (Jinn)',auto:true};return;}});})));
+}
 function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   // PSP, które gracz faktycznie niesie (po ręcznych zmianach liczy się to, co jest w fazach)
   const brings=p=>{for(const tm of res)for(const g of tm.phases)for(const it of g.items)for(const y of it.list)if(y&&y.p.id===p.id&&it.role.psp){const k=realPsp(p,it.role);if(k)return k;}
@@ -1486,7 +1492,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     const np=x.c.noPsp?' <span class="small" style="color:var(--bad)">(bez PSP)</span>':'';
     const stH=' '+starsHtml(x.p);
     return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}${ed||''}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp?pspBadge(bk):''}</td></tr>`,
-            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:role.name)}] ${x.p.name} — ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}${tk?' **['+tk+']**':''}\n`};
+            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':role.name)}] ${x.p.name} — ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}${tk?' **['+tk+']**':''}\n`};
   };
   const head=(g)=>`<tr><td colspan="3" style="padding-top:12px;font-weight:800;color:var(--acc)">${esc(g)}</td></tr>`;
   res.forEach((team,ti)=>{
@@ -1494,10 +1500,18 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     txt+=`**${raid.name}${teams>1?' — Team '+(ti+1):''}**\n`;
     if(team.mem.length){const sub=team.mem.some(m=>m.role.team);let lastSub=null;
       if(!sub){html+=head('SKŁAD');txt+='\n**TEAM**\n';}
-      team.mem.forEach(({role,list})=>{
+      const mates=team.mem.flatMap((m,mi)=>m.list.map((y,li)=>({m,mi,li,y})));
+      team.mem.forEach(({role,list},mi)=>{
         if(sub&&role.team!==lastSub){lastSub=role.team;const ps=team.mem.filter(m=>m.role.team===role.team).flatMap(m=>m.list.filter(Boolean).map(x=>x.p));
           const ssum=ps.reduce((a,p)=>a+starsOf(p),0);html+=head((role.team||'SKŁAD')+` — ★${ssum}`);txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
-        list.forEach(x=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;const l=line(role,x,true);html+=l.h;txt+=l.t;});});}
+        list.forEach((x,li)=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;
+          // ręczna zmiana: SP gracza i zamiana miejsc (z kimś ze składu albo z rezerwy)
+          const key=`${ti}|${mi}|${li}`;
+          const spSel=x&&x.p.sps.length>1?` <select class="small edsel" data-esp="${key}" title="Zmień SP"><option value="">🔁 SP…</option>${x.p.sps.map(id=>spById(id)).filter(Boolean).filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select>`:'';
+          const mvOpts=mates.filter(o=>!(o.mi===mi&&o.li===li)&&o.y).map(o=>`<option value="m:${o.mi}|${o.li}">⇄ ${esc(o.y.p.name)} (${esc((o.m.role.team?o.m.role.team.split(' ')[0]+' ':'')+o.m.role.name)})</option>`).join('')+
+            bench.map(p=>`<option value="b:${p.id}">↩ ${esc(p.name)} (rezerwa)</option>`).join('')+(x?'<option value="out">→ do rezerwy</option>':'');
+          const mvSel=mvOpts?` <select class="small edsel" data-emv="${key}" title="Zamień miejsce"><option value="">⇄ zamień…</option>${mvOpts}</select>`:'';
+          const l=line(role,x,true,spSel+mvSel);html+=l.h;txt+=l.t;});});}
     // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP — jeśli zadanie go wymaga)
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
     team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
@@ -1527,6 +1541,20 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     (lastRes.edited?' <span class="small" style="color:var(--acc)">✏️ ręcznie zmienione (grafika i tekst uwzględniają zmiany)</span>':'');
 }
 // ręczna zmiana osoby na zadaniu (przed startem maratonu). Jeśli wybrany gracz ma już zadanie w tej fazie — zamieniają się.
+// ręczna zmiana w składzie: SP gracza albo zamiana miejsc (skład ↔ skład, skład ↔ rezerwa)
+$('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-esp],[data-emv]');if(!sel||!lastRes||!sel.value)return;
+  const {res,bench,raid}=lastRes;const [ti,mi,li]=(sel.dataset.esp||sel.dataset.emv).split('|').map(Number),tm=res[ti],A=tm.mem[mi],xA=A.list[li];
+  const fitFor=(p,role,prev)=>{const pe=prev?.sp;if(pe&&eligibleSpCore(p,{...role,sps:[pe.id],tags:[]}))return {...prev,fallback:false};
+    return eligibleSp(p,role)||{sp:pe||spById(p.sps[0])||null,idx:Math.max(0,p.sps.indexOf(pe?.id)),fallback:true};};
+  const phaseSwap=(from,to)=>tm.phases.forEach(g=>g.items.forEach(it=>it.list.forEach((y,k)=>{if(y&&y.p.id===from.id)it.list[k]=to&&eligibleSp(to,it.role)?{p:to,c:eligibleSp(to,it.role)}:null;})));
+  if(sel.dataset.esp){const sp=spById(sel.value);if(!xA||!sp)return;xA.c={...xA.c,sp,idx:xA.p.sps.indexOf(sp.id),fallback:false,byTag:false};
+    tm.phases.forEach(g=>g.items.forEach(it=>it.list.forEach(y=>{if(y&&y.p.id===xA.p.id&&!(it.role.sps||[]).length&&!(it.role.tags||[]).length)y.c={...y.c,sp,idx:xA.c.idx};})));}
+  else if(sel.value==='out'){if(!xA)return;A.list[li]=null;bench.push(xA.p);phaseSwap(xA.p,null);}
+  else if(sel.value.startsWith('b:')){const B=bench.find(p=>p.id===sel.value.slice(2));if(!B)return;bench.splice(bench.indexOf(B),1);
+    A.list[li]={p:B,c:fitFor(B,A.role,null)};if(xA){bench.push(xA.p);phaseSwap(xA.p,B);}}
+  else{const [mj,lj]=sel.value.slice(2).split('|').map(Number),Bm=tm.mem[mj],xB=Bm.list[lj];if(!xB)return;
+    Bm.list[lj]=xA?{p:xA.p,c:fitFor(xA.p,Bm.role,xA.c)}:null;A.list[li]={p:xB.p,c:fitFor(xB.p,A.role,xB.c)};}
+  lastRes.edited=true;annotateRes(raid,res);renderRes();});
 $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-ed]');if(!sel||!lastRes||!sel.value)return;
   const [ti,gi,ii,li]=sel.dataset.ed.split('|').map(Number),ph=lastRes.res[ti].phases[gi],it=ph.items[ii],cur=it.list[li];
   if(sel.value==='-'){it.list[li]=null;}
@@ -1538,7 +1566,7 @@ $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-ed]')
     if(k){const other=lastRes.res[ti].phases.flatMap(g=>g===ph?[]:g.items.flatMap(o=>o.list.filter(y=>y&&y.p.id===p.id&&o.role.psp&&realPsp(p,o.role)!==k).map(()=>g.g)));
       if(other.length&&!confirm(`${p.name} ma już inne PSP w: ${[...new Set(other)].join(', ')} (1 PSP na rajd). Mimo to wstawić?`)){renderRes();return;}}
     it.list[li]={p,c:eligibleSp(p,it.role)};}
-  lastRes.edited=true;renderRes();});
+  lastRes.edited=true;annotateRes(lastRes.raid,lastRes.res);renderRes();});
 $('#afirst').checked=S.firstCome!==false;$('#afirst').onchange=e=>{S.firstCome=e.target.checked;save();};
 $('#ahist').checked=!!S.useHist;$('#ahist').onchange=e=>{S.useHist=e.target.checked;save();};
 let lastTeams=null;
