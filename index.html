@@ -315,18 +315,6 @@ const armaRoles=()=>[
   {group:'DŹWIGNIE',name:'Dźwignia L1',count:1,tags:['niewidka'],sps:['dark-gunner'],spsPref:['assassin','demon-warrior','fog-hunter'],spsAvoid:['scout'],psp:'',task:'L1',pspIn:'START',mustIn:'START'},
   {group:'DŹWIGNIE',name:'Dźwignia L2',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L2+PT',pspIn:'BOSS'},
   {group:'DŹWIGNIE',name:'Dźwignia L3',count:1,tags:['niewidka'],sps:[],spsFallback:['dark-gunner'],spsPref:['scout'],psp:'',task:'L3',pspIn:'BOSS'}];
-// Kirollas / Carno / Fernon (max 8 os.) — wg poradnika (potwierdzone).
-const smallRaid=()=>[
-  {group:'',name:'DBF: Warrior',count:1,tags:[],sps:['warrior'],psp:'',task:'Sprint / speed'},
-  {group:'',name:'DBF: Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:'Speed buff, Lever, gas'},
-  {group:'',name:'DBF: Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:'L&D, Break Armor'},
-  {group:'',name:'Damage Dealer',count:5,tags:['dd'],sps:[],spsFallback:['holy-mage','demon-warrior','mystic-arts','wild-keeper','crusader'],psp:''},
-  {group:'DBF',name:'Requiem',count:1,tags:[],sps:['dark-gunner'],psp:'',task:'Teleport, Requiem, Possession',optional:true},
-  {group:'DBF',name:'Fill DBF',count:1,tags:[],sps:['holy-mage','demon-warrior','mystic-arts','wild-keeper','crusader'],psp:'',task:'Totem / song / debuff / teleport',optional:true},
-  {group:'DEBUFFS',name:'PRI',count:1,tags:[],sps:[],psp:'pri',task:''},
-  {group:'DEBUFFS',name:'SEC',count:1,tags:[],sps:[],psp:'sec',task:''},
-  {group:'DEBUFFS',name:'ELE',count:1,tags:[],sps:[],psp:'ele',task:''},
-  {group:'DEBUFFS',name:'Extra debuff',count:3,tags:[],sps:[],psp:'+extra',task:'',optional:true}];
 // Nezarun (15 os.): okna debuffów room 1 / boss 1-3 (fazy HP bossa). Każdy debuff 2x: room 1 + boss 2 albo boss 1 + boss 3.
 const W1='room 1 / boss 2',W2='boss 1 / boss 3';
 const nezaRoles=()=>[
@@ -406,13 +394,6 @@ const nezaRolesC=()=>[
   curseRow('W','',W1,NZ),curseRow('W','',W2,NZ),
   {group:'',name:'Damage Dealer',count:7,tags:['dd'],sps:[],psp:'',spsNot:['warrior']},
   ...nezaRoles().filter(x=>x.group==='PSP')];
-const smallRaidC=el=>[
-  {group:'',name:'Warrior',count:1,tags:[],sps:['warrior'],psp:'',task:'Sprint / speed'},
-  {group:'',name:'Destroyer',count:1,tags:[],sps:['destroyer'],psp:'',task:'Speed buff, Lever'},
-  {group:'',name:'Berserker',count:1,tags:[],sps:['berserker'],psp:'',task:'L&D'},
-  {group:'',name:'Damage Dealer',count:5,tags:['dd'],sps:[],spsPref:[...CURSES.N.sps,...CURSES.W.sps],psp:''},
-  ...curseBlock('CURSES',el),
-  ...smallRaid().filter(x=>x.group==='DEBUFFS')];
 // Crusher: klątwy rozdzielone po teamach (jak PSP) — każdy na swojej wyspie rzuca klątwę swojego SP; voke Warriora zostaje
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task})))];
@@ -424,9 +405,7 @@ const CURSE_PATCH={
   'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie; na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke na każdej wyspie: Warrior z teamu zamiast Jinna, bez Warriora — Jinn.'},
   'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Runnerzy (dowolne SP, słabi, bez SP światła z klątwą): L1 → L2 i L3 + portal; Warrior robi L1 → Voke MID → L2.'},
-  'kirollas':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
-  'fernon':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
-  'carno':{roles:()=>smallRaidC('light'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'}};
+};
 function curseRaid(d){const p=CURSE_PATCH[d.id];if(!p)return clone(d);return {...clone(d),...p,roles:p.roles(),cV:CURSE_V};}
 // Żywioł bossa wg tabeli: arma jest ŚWIATŁA (bijemy mrokiem ×3), Nezarun i Kirollas/Fernon wodne, Carno ogniste.
 const DEFAULT_RAIDS = [
@@ -434,9 +413,6 @@ const DEFAULT_RAIDS = [
  {id:'ultimate-arma',tplV:4,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
  {id:'elemental',tplV:6,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) — nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.',roles:elemRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny — DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
- {id:'kirollas',tplV:6,name:'Kirollas',bossEl:'fire',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
- {id:'fernon',tplV:6,name:'Fernon',bossEl:'fire',prefEl:'water',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.',roles:smallRaid()},
- {id:'carno',tplV:6,name:'Carno',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.',roles:smallRaid()},
 ];
 
 /* ===================== STAN ===================== */
@@ -449,6 +425,7 @@ function load(){
 function migrate(s){
   // poprawki bazy SP w zapisanych danych (jednorazowo)
   if(s.imgBg||s.imgTheme){delete s.imgBg;delete s.imgTheme;}   // sprzątanie po testowych tłach (zostało tylko drzewo)
+  {const gone=['kirollas','fernon','carno'];s.raids=(s.raids||[]).filter(r=>!gone.includes(r.id));for(const k of Object.keys(s.tplStore||{}))for(const g of gone)delete s.tplStore[k][g];}   // Kirollas/Fernon/Carno usunięte (robi się je w 10 s bez PSP)
   if((s.spV||0)<2){const fh=(s.sps||[]).find(x=>x.id==='fog-hunter');if(fh)fh.el='shadow';s.spV=2;}   // Fog Hunter = cień
   if((s.spV||0)<3){for(const [id,old] of [['master-wolf','shadow'],['dragon-knight','fire']]){const x=(s.sps||[]).find(y=>y.id===id);if(x&&x.el===old)x.el='light';}s.spV=3;}   // Master Wolf i Dragon Knight = światło
   s.history??=[];
@@ -482,7 +459,6 @@ function migrate(s){
                'carno':['shadow','light']};
       const e=E[r.id];if(e){r.bossEl=e[0];r.prefEl=e[1];r.elV=1;}
     }
-    if(['kirollas','fernon','carno'].includes(r.id)&&(r.tplV||0)<6){r.roles=smallRaid();r.tplV=6;}  // odśwież szablon Army
     r.pspNice??=[];delete r.onePsp;if(r.leverGroup!==undefined){for(const ro of r.roles)if(ro.group&&ro.group===r.leverGroup)ro.pspIn??=r.leverPspGroup||'';delete r.leverGroup;delete r.leverPspGroup;}
     for(const ro of r.roles){ro.group??='';ro.psp??='';}
     if(r.pspReq){ // stary format: PSP na drużynę -> osobne pozycje
