@@ -385,7 +385,13 @@ const curseBlock=(group,elPref)=>['N','E','S','W'].flatMap(C=>[curseRow(C,group,
 // Pozostałe klątwy tylko opcjonalnie i tylko z SP mroku (nikt nie zmienia żywiołu dla klątwy): DG/Voodoo, Fog Hunter, Master Wolf.
 // Break Armour już nie istnieje — Berserker rzuca Curse (East): na START (PRI) i na bossie (najsłabszy). Wewnętrznie dalej task 'BA'.
 // Pozostałe klątwy: sekcja CURSES liczona z gotowego składu (annotateRes) — kto i w której fazie (1 rzut na rajd, CD 30 s).
-const armaRolesC=()=>armaRoles().map(x=>x.task==='BA'?{...x,name:x.psp?x.name:'Curse',taskShow:'Curse'}:x);
+// Dodatkowe PSP jak w szablonie z bota: MID — Akhenaton i Ragnar/Nezarun, BOSS — Ragnar/Nezarun i Lucy; na START Lucy tylko przy mocnym składzie (L1).
+const armaRolesC=()=>armaRoles().flatMap(x=>{
+  if(x.task==='BA')return [{...x,name:x.psp?x.name:'Curse',taskShow:'Curse'}];
+  if(x.psp==='+extra'&&x.group==='MID')return [['Akhenaton','akh'],['Ragnar / Nezarun','shadowfall']].map(([n,k])=>({group:'MID',name:n,count:1,tags:[],sps:[],psp:k,task:'',optional:true}));
+  if(x.psp==='+extra'&&x.group==='BOSS')return [['Ragnar / Nezarun','shadowfall'],['Lucy / Cheongbi','hip']].map(([n,k])=>({group:'BOSS',name:n,count:1,tags:[],sps:[],psp:k,task:'',optional:true}));
+  if(x.group==='START'&&x.psp==='ele')return [x,{group:'START',name:'Lucy / Cheongbi',count:1,tags:[],sps:[],psp:'hip',task:'',optional:true,strongOnly:true}];
+  return [x];});
 const NZ={elPref:'light',tagsFallback:['dd'],spsNot:['warrior']};   // brak SP z klątwą → zwykły DD (awaryjnie); Warrior tylko jeden — na voke
 const nezaRolesC=()=>[
   curseRow('N','',W1,NZ),curseRow('N','',W2,NZ),
@@ -399,10 +405,10 @@ const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task})))];
 // Voke na wyspie (przez portal nie przejdzie nikt z innego żywiołu): Warrior z teamu zastępuje Jinna, bez Warriora voke robi Jinn
 const CRUSH_VOKE=['FIRE TEAM','WATER TEAM','SHADOW TEAM','LIGHT TEAM'];   // voke na każdej wyspie
-const CURSE_V=11;
+const CURSE_V=12;
 const CURSE_PATCH={
-  'giant-arma':{roles:armaRolesC,armaCurse:true,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
-  'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
+  'giant-arma':{roles:armaRolesC,armaCurse:true,note:'START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: PRI/SEC/ELE/Jinn + Akhenaton + Ragnar. BOSS: PRI/SEC/ELE + Ragnar + Lucy + Curse (najsłabszy Berserker). Klątwy rozpisane w CURSES.'},
+  'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: + Akhenaton, Ragnar. BOSS: + Ragnar, Lucy, Curse (najsłabszy Berserker).'},
   'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie; na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke na każdej wyspie: Warrior z teamu zamiast Jinna, bez Warriora — Jinn.'},
   'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Runnerzy (dowolne SP, słabi, bez SP światła z klątwą): L1 → L2 i L3 + portal; Warrior robi L1 → Voke MID → L2.'},
 };
@@ -1094,7 +1100,8 @@ function assign(raid,teams){
   // dopasowanie SP do pozycji; dla DD w rajdzie z preferowanym żywiołem wybierz SP tego żywiołu, jeśli gracz takie ma (np. Archmage zamiast Seera na Nezarunie)
   // najlepsze SP gracza do pozycji: najpierw największa premia żywiołu na tego bossa (DD i klątwy), potem SP preferowane przez pozycję
   // (np. w teamie żywiołu SP z klątwą: Tide Lord zamiast Blue Mage'a; na Armie Berserker z klątwą zamiast Seera przy tym samym ×3)
-  const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c)return c;
+  const bestFit=(p,r)=>{if(r.strongOnly)return null;   // Lucy na START obsadzana na końcu (krok 3e)
+    const c=eligibleSp(p,r);if(!c)return c;
     if(r.vokeWar){const i=p.sps.indexOf('warrior');if(i>=0)return {...c,sp:spById('warrior'),idx:i,fallback:false};}   // Nezarun: na tej pozycji Warrior (voke), jeśli gracz go ma
     const useEl=!!raid.bossEl&&raid.bossEl!=='none'&&((r.tags||[]).includes('dd')||!!r.curse),pref=r.spsPref||[];
     if(!useEl&&!pref.length&&!raid.prefEl&&!r.elPref)return c;
@@ -1407,6 +1414,17 @@ function assign(raid,teams){
         fits.get(Y.id)[ri]=orig;}
       if(!best)break;fits.get(best.Y.id)[best.ri]=best.c;}
   }
+  // ---- 3e) Arma: Lucy na START tylko przy mocnym składzie (PRI/SEC/ELE na START średnio ≥ 4★). Bierze ją ktoś bez innego PSP,
+  //          najchętniej runner z L1 (L1 i tak jest na START — „L1 alternative”), nigdy runner z dźwignią w innej fazie.
+  pSlots.forEach((sl,si)=>{const r=R[sl.ri];if(!r.strongOnly||ph[si])return;
+    const trio=pSlots.map((o,k)=>({o,k})).filter(({o,k})=>k!==si&&o.team===sl.team&&R[o.ri].group===r.group&&R[o.ri].psp&&ph[k]);
+    if(!trio.length||trio.reduce((a,{k})=>a+(+starsOf(ph[k])),0)/trio.length<4)return;
+    const slotsOf=q=>pSlots.map((o,k)=>k).filter(k=>ph[k]===q);
+    const c=players.filter(q=>(!memRi.length||(at.has(q.id)&&mSlots[at.get(q.id)].team===sl.team))&&q.psp.includes(r.psp)&&!carry.has(q.id)
+      &&!slotsOf(q).some(k=>R[pSlots[k].ri].psp||(R[pSlots[k].ri].pspIn&&R[pSlots[k].ri].pspIn!==r.group)||R[pSlots[k].ri].group===r.group));
+    const l1=q=>slotsOf(q).some(k=>R[pSlots[k].ri].pspIn===r.group)?0:1;
+    c.sort((a,b)=>l1(a)-l1(b)||(+starsOf(b))-(+starsOf(a)));const Y=c[0];if(!Y)return;
+    fits.get(Y.id)[sl.ri]=eligibleSp(Y,r)||{sp:spById(Y.sps[0])||null,idx:0};ph[si]=Y;carry.set(Y.id,r.psp);});
   // ---- wynik
   const groups=[...new Set(phRi.map(i=>R[i].group))];
   const res=[...Array(teams)].map(()=>({mem:memRi.map(ri=>({role:R[ri],list:[]})),phases:groups.map(g=>({g,items:phRi.filter(i=>R[i].group===g).map(ri=>({role:R[ri],ri,list:[]}))}))}));
