@@ -416,12 +416,12 @@ const smallRaidC=el=>[
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task}))),
   ...ELEM_SPDEB.filter(x=>x[0]==='Warrior').map(([name,sps,task,taskSolo])=>({group:'VOKE',name,count:1,tags:[],sps,psp:'',task:task.split(' · ')[0],taskSolo:taskSolo.split(' · ')[0],optional:true}))];
-const CURSE_V=7;
+const CURSE_V=8;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,armaCurse:true,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie (West bez minimum); na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke: Warrior, a bez Warriora — Jinn.'},
-  'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Dźwignie L1+L2: najsłabszy z rzucających klątwę; Berserker [L3+portal]; jeden Warrior (voke).'},
+  'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Warrior: L1 → Voke MID → L2; bez Warriora dźwignie robi ktoś z klątwą na SP spoza żywiołu (albo najsłabszy). Berserker [L3+portal].'},
   'kirollas':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
   'fernon':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
   'carno':{roles:()=>smallRaidC('light'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'}};
@@ -1480,11 +1480,15 @@ function annotateRes(raid,res){
     for(const arr of Object.values(by)){const sch=CRUSH_CURSE[Math.min(arr.length,3)];
       arr.forEach(({x,m},i)=>{if(!sch[i])return;const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse: '+sch[i];});}});
   // Nezarun: Warrior na klątwie East robi też voke
-  res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.vokeWar)m.list.forEach(x=>{if(x&&x.c.sp?.id==='warrior')x.task=(x.task||m.role.task||'')+'] [Voke';});}));
+  res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.vokeWar)m.list.forEach(x=>{if(x&&x.c.sp?.id==='warrior')x.task=(x.task||m.role.task||'')+(raid.levers12?'] [L1 → Voke MID → L2':'] [Voke');});}));
   // Nezarun: dźwignie L1+L2 — najsłabszy (najmniej dmg) z rzucających klątwę, bez Berserkera z L3 i Warriora z voke
-  if(raid.levers12)res.forEach(tm=>{const c=tm.mem.flatMap(m=>m.role.curse&&m.role.name==='Curse'&&!m.role.vokeWar?m.list.filter(x=>x&&CURSE_OF[x.c.sp?.id]).map(x=>({x,m})):[]);
-    c.sort((a,b)=>(+starsOf(a.x.p))-(+starsOf(b.x.p))||(b.x.p.signedAt??0)-(a.x.p.signedAt??0));
-    if(c[0])c[0].x.task=(c[0].x.task||c[0].m.role.task||'')+'] [L1+L2';});
+  // Nezarun: trasa L1 → Voke MID → L2 robi Warrior; bez Warriora dźwignie L1 → L2 bierze ktoś z klątwą na SP spoza żywiołu rajdu (off element),
+  //          a jeśli takiego nie ma — najsłabszy z rzucających klątwę (bez Berserkera z L3+portal)
+  if(raid.levers12)res.forEach(tm=>{if(tm.mem.some(m=>m.role.vokeWar&&m.list.some(x=>x&&x.c.sp?.id==='warrior')))return;
+    const c=tm.mem.flatMap(m=>m.role.curse&&m.role.name==='Curse'?m.list.filter(x=>x&&CURSE_OF[x.c.sp?.id]).map(x=>({x,m})):[]);
+    const off=x=>raid.prefEl&&x.c.sp?.el!==raid.prefEl?0:1;
+    c.sort((a,b)=>off(a.x)-off(b.x)||(+starsOf(a.x.p))-(+starsOf(b.x.p))||(b.x.p.signedAt??0)-(a.x.p.signedAt??0));
+    if(c[0])c[0].x.task=(c[0].x.task||c[0].m.role.task||'')+'] [L1 → L2';});
   // Crusher bez Warriora: voke robi Jinn z teamu (jak na wyspie bez Warriora)
   if(raid.curseTeams)res.forEach(tm=>tm.phases.forEach(ph=>ph.items.forEach(it=>{if(ph.g!=='VOKE'||ph.items.some(o=>o.list.some(Boolean)&&o!==it&&!o.list.some(y=>y&&/\(Jinn\)$/.test(y.task||''))))return;
     it.list.forEach((x,k)=>{if(x)return;const used=new Set(ph.items.flatMap(o=>o.list.filter(Boolean).map(y=>y.p.id)));
