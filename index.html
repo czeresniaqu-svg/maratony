@@ -254,6 +254,8 @@ const DEFAULT_PSP = {
   hip:{label:'Lucy / Cheongbi',extra:true,color:'#e0925a',desc:'Hip Swing: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +5% (Horned Club ma ten sam efekt)',
        cards:['Lucy (Hip Swing)','Cheongbi','Horned Club (S)'],alias:['lucy','cheongbi','cheong','hip','hipswing','hip swing','horned','hornedclub','horned club','club']},
   jinn:{label:'Jinn',color:'#7fb2ff',desc:'Tylko MID – zbiera moby (nie jest debuffem)',cards:['Jinn'],alias:['jinn','dzin','dżin','djinn','jin']},
+  venus:{label:'Venus',color:'#e59ab8',desc:'Dr Dimensio: używane na cooldown',cards:['Venus'],alias:['venus','wenus']},
+  dmg:{label:'Dmg PSP',color:'#c98a6a',desc:'PSP na obrażenia (Mad March, Eliza) – ostatni DPS na Dr Dimensio, najlepiej najmocniejszy z Water',cards:['Mad March','Eliza'],alias:['madmarch','mad march','march','eliza','dmg psp','dmgpsp','dmg']},
   shadowfall:{label:'Ragnar / Nezarun',extra:true,color:'#8c7bd6',desc:'Shadowfall: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +10%',
        cards:['Ragnar (Shadowfall)','Nezarun'],alias:['ragnar','nezarun','neza','shadowfall','shadow fall','sf','viking','czaszka','skull']},
 };
@@ -425,23 +427,33 @@ const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task})))];
 // Voke na wyspie (przez portal nie przejdzie nikt z innego żywiołu): Warrior z teamu zastępuje Jinna, bez Warriora voke robi Jinn
 const CRUSH_VOKE=['FIRE TEAM','WATER TEAM','SHADOW TEAM','LIGHT TEAM'];   // voke na każdej wyspie
-// Dr Dimensio (16 os., boss wieloelementowy): grupy żywiołów (Fire 4 · Water 6 · Shadow 3 · Light 3), w grupie tylko SP jej żywiołu.
-// PSP rotują po fazach P1–P5: PRI/SEC/ELE po 3 osoby (P1+P4, P2+P5, P3), Akhenaton/Lucy/Ragnar po 2 (P1+P3+P5, P2+P4), Jinn ściąga moby.
-// Klątwy liczone z gotowego składu (annotateRes): każda min. 2 osoby w rajdzie – #1 P1+P3+P5, #2 P2+P4; sama osoba P1+P4+P5.
-const DIM_TEAMS=[['FIRE TEAM','fire',4,1],['WATER TEAM','water',6,1],['SHADOW TEAM','shadow',3,0],['LIGHT TEAM','light',3,0]];
-const DIM_A='P1 + P4',DIM_B='P2 + P5',DIM_C='P3',DIM_O='P1 + P3 + P5',DIM_E='P2 + P4',DIM_SOLO='P1 + P4 + P5';
+// Dr Dimensio (16 os.): grupy żywiołów Fire 4 · Water 6 · Shadow 3 · Light 3, w grupie tylko SP jej żywiołu.
+// Fazy: P1 Nezarun 100% · P2 po filarach (Neza 50%) · P3 Dimensio 100% · P4 po 1. mobach (80%) · P5 50% · P6 po 2. mobach (10%).
+// Fire/Water: czyste DPS (Fire: Warrior z voke + Gladiatorzy/Destroyer), Light/Shadow: klątwy (Holy na totem i wskrzeszanie, WK, Zerk, DG).
+// PSP wg rozpiski graczy, którzy robili ten rajd setki razy. Jinn tylko bez Warriora (Warrior vokuje i bierze inne PSP).
+// Reszta DPS bez zadania z PSP: Dmg PSP (Mad March, Eliza), awaryjnie ELE / PRI.
+const DIM_PHASES=[['P1','Nezarun 100% HP'],['P2','After pillars · Nezarun 50%'],['P3','Dimensio 100% HP'],['P4','After 1st mobs · Dimensio 80%'],['P5','Dimensio 50% HP'],['P6','After 2nd mobs · Dimensio 10%']];
+const DIM_O='P1 + P3 + P5',DIM_E='P2 + P4 + P6',DIM_SOLO='P1 + P2 + P4 + P6',DIM_AFTER='after the 1st runs out';
+const DIM_ROW=(team,el,extra)=>({group:'',team,el,name:'Damage Dealer',count:1,tags:[],sps:[],psp:'',...extra});
 const dimRoles=()=>[
-  ...DIM_TEAMS.map(([team,el,count,dmg])=>({group:'',team,el,name:'Damage Dealer',count,tags:[],sps:[],spsPref:CURSE_SPS,psp:'',dmgPri:!!dmg})),
-  {group:'PSP',name:'Jinn',count:1,tags:[],sps:[],psp:'jinn',task:'Lure mobs',clsPref:['Mag']},
-  ...[['PRI','pri'],['SEC','sec'],['ELE','ele']].flatMap(([n,k])=>[DIM_A,DIM_B,DIM_C].map(t=>({group:'PSP',name:n,count:1,tags:[],sps:[],psp:k,task:t}))),
-  ...[['Ragnar / Nezarun','shadowfall',['Łucznik','Wojownik','Mistrz Walki']],['Akhenaton','akh',['Wojownik','Mistrz Walki']],['Lucy / Cheongbi','hip',[]]]
-    .flatMap(([n,k,cp])=>[DIM_O,DIM_E].map(t=>({group:'PSP',name:n,count:1,tags:[],sps:[],psp:k,task:t,clsPref:cp,optional:true})))];
-const CURSE_V=12;
+  DIM_ROW('FIRE TEAM','fire',{spsPref:['warrior'],warVoke:true,dmgPri:true}),
+  DIM_ROW('FIRE TEAM','fire',{count:3,spsPref:['gladiator','destroyer'],dmgPri:true}),
+  DIM_ROW('WATER TEAM','water',{count:6,spsPref:['mystic-arts'],dmgPri:true}),
+  DIM_ROW('SHADOW TEAM','shadow',{count:3,spsPref:CURSE_SPS}),
+  DIM_ROW('LIGHT TEAM','light',{sps:['holy-mage'],tagsFallback:['dd','debuff','support','tank']}),
+  DIM_ROW('LIGHT TEAM','light',{count:2,spsPref:CURSE_SPS}),
+  ...[['PRI','pri',[DIM_O,DIM_E]],['SEC','sec',['P1 + P4','P2 + P5','P3 + P6']],['ELE','ele',[DIM_O,DIM_E]],['Akhenaton','akh',['P1 + P3 + P6','P2 + P5']]]
+    .flatMap(([n,k,ts])=>ts.map(t=>({group:'PSP',name:n,count:1,tags:[],sps:[],psp:k,task:t,clsPref:k==='akh'?['Wojownik','Mistrz Walki']:undefined}))),
+  ...[['Lucy / Cheongbi','hip',[]],['Ragnar / Nezarun','shadowfall',['Łucznik','Wojownik','Mistrz Walki']]]
+    .flatMap(([n,k,cp])=>['P1 + P2 + P4 + P6',DIM_AFTER].map((t,i)=>({group:'PSP',name:n,count:1,tags:[],sps:[],psp:k,task:t,clsPref:cp,optional:i>0}))),
+  {group:'PSP',name:'Venus',count:1,tags:[],sps:[],psp:'venus',task:'on cooldown',optional:true},
+  {group:'PSP',name:'Jinn',count:1,tags:[],sps:[],psp:'jinn',task:'Lure mobs',clsPref:['Mag'],noWar:true}];
+const CURSE_V=13;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,armaCurse:true,note:'START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: PRI/SEC/ELE/Jinn + Akhenaton + Ragnar. BOSS: PRI/SEC/ELE + Ragnar + Lucy + Curse (najsłabszy Berserker). Klątwy rozpisane w CURSES.'},
   'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: + Akhenaton, Ragnar. BOSS: + Ragnar, Lucy, Curse (najsłabszy Berserker).'},
   'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie; na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke na każdej wyspie: Warrior z teamu zamiast Jinna, bez Warriora – Jinn.'},
-  'dimensio':{roles:dimRoles,cursePairs:true,curseDim:true,note:'16 os. w grupach żywiołów: Fire 4, Water 6, Shadow 3, Light 3 (w grupie tylko SP jej żywiołu; mocniejsi do Water i Fire). PSP rotują: PRI/SEC/ELE P1+P4, P2+P5, P3; Akhenaton, Lucy, Ragnar P1+P3+P5 i P2+P4; Jinn ściąga moby. Klątwy w CURSES: każda 2 osoby, #1 P1+P3+P5, #2 P2+P4 (sama osoba P1+P4+P5).'},
+  'dimensio':{roles:dimRoles,cursePairs:true,curseDim:true,note:'16 os.: Fire 4 (Warrior z voke + Gladiatorzy/Destroyer), Water 6 (DPS z kryt., Mystic Arts), Shadow 3 i Light 3 (klątwy: Holy na totem i wskrzeszanie, WK, Zerk, DG). Fazy P1–P6 (P1 Neza 100%, P2 po filarach, P3 Dimensio 100%, P4 po 1. mobach, P5 50%, P6 po 2. mobach). Klątwy w CURSES: #1 P1+P3+P5, #2 P2+P4+P6, sama osoba P1+P2+P4+P6. Jinn tylko bez Warriora. Reszta DPS: Dmg PSP, awaryjnie ELE/PRI.'},
   'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny – DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Runnerzy (dowolne SP, słabi, bez SP światła z klątwą): L1 → L2 i L3 + portal; Warrior robi L1 → Voke MID → L2.'},
 };
 function curseRaid(d){const p=CURSE_PATCH[d.id];if(!p)return clone(d);return {...clone(d),...p,roles:p.roles(),cV:CURSE_V};}
@@ -450,7 +462,7 @@ const DEFAULT_RAIDS = [
  {id:'giant-arma',tplV:4,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
  {id:'ultimate-arma',tplV:4,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
  {id:'elemental',tplV:6,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.',roles:elemRoles()},
- {id:'dimensio',tplV:1,name:'Dr Dimensio',bossEl:'none',prefEl:'',pspNice:[],note:'16 os. w grupach żywiołów (Fire 4, Water 6, Shadow 3, Light 3). PSP rotują po fazach P1–P5, Jinn ściąga moby.',roles:dimRoles()},
+ {id:'dimensio',tplV:2,name:'Dr Dimensio',bossEl:'none',prefEl:'',pspNice:[],dimPhases:true,note:'16 os. w grupach żywiołów (Fire 4, Water 6, Shadow 3, Light 3). PSP rotują po fazach P1–P6, Jinn tylko bez Warriora.',roles:dimRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny – DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
 ];
 
@@ -1109,7 +1121,7 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;
   if((role.clsPref||[]).length&&role.clsPref.includes(p.cls||spById(p.sps[0])?.cls))s+=4;   // np. Jinn → Mag (Dr Dimensio)
   if(role.dmgPri)s+=(starsOf(p)-3)*1.5;                                                     // Dr Dimensio: mocniejsi do Water i Fire
-  if(role.vokeWar&&cand.sp?.id==='warrior')s+=15;   // jeden Warrior na voke – ważniejszy niż gwiazdki
+  if((role.vokeWar||role.warVoke)&&cand.sp?.id==='warrior')s+=15;   // jeden Warrior na voke – ważniejszy niż gwiazdki
   if((role.spsAvoid||[]).includes(cand.sp?.id))s-=40;   // np. Scout na L1 (ma robić L2/L3) – tylko gdy nie ma nikogo innego   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
   // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) – musi przebić różnicę kolejności zapisu i gwiazdek,
@@ -1137,7 +1149,7 @@ function assign(raid,teams){
   // (np. w teamie żywiołu SP z klątwą: Tide Lord zamiast Blue Mage'a; na Armie Berserker z klątwą zamiast Seera przy tym samym ×3)
   const bestFit=(p,r)=>{if(r.strongOnly)return null;   // Lucy na START obsadzana na końcu (krok 3e)
     const c=eligibleSp(p,r);if(!c)return c;
-    if(r.vokeWar){const i=p.sps.indexOf('warrior');if(i>=0)return {...c,sp:spById('warrior'),idx:i,fallback:false};}   // Nezarun: na tej pozycji Warrior (voke), jeśli gracz go ma
+    if(r.vokeWar||r.warVoke){const i=p.sps.indexOf('warrior');if(i>=0)return {...c,sp:spById('warrior'),idx:i,fallback:false};}   // Nezarun: na tej pozycji Warrior (voke), jeśli gracz go ma
     const useEl=!!raid.bossEl&&raid.bossEl!=='none'&&((r.tags||[]).includes('dd')||!!r.curse),pref=r.spsPref||[];
     if(!useEl&&!pref.length&&!raid.prefEl&&!r.elPref)return c;
     const mlt=sp=>useEl?((EL_DMG[sp?.el]||{})[raid.bossEl]||1):1;
@@ -1157,6 +1169,8 @@ function assign(raid,teams){
   const mSlots=[],pSlots=[];
   for(let t=0;t<teams;t++){memRi.forEach(ri=>{for(let k=0;k<R[ri].count;k++)mSlots.push({team:t,ri});});
                            phRi.forEach(ri=>{for(let k=0;k<R[ri].count;k++)pSlots.push({team:t,ri});});}
+  // Dr Dimensio: z Warriorem (voke) Jinn niepotrzebny
+  if(players.some(p=>p.sps.includes('warrior')))for(let i=pSlots.length-1;i>=0;i--)if(R[pSlots[i].ri].noWar)pSlots.splice(i,1);
   // klucz cooldownu: ten sam PSP nie dwa razy w rajdzie (albo jeden PSP na gracza, jeśli opcja)
   // każdy gracz ma JEDEN PSP na cały rajd -> max jedno zadanie z PSP na gracza
   const cdKey=(p,ri)=>R[ri].psp?p.id+'|psp':null;
@@ -1474,6 +1488,7 @@ function assign(raid,teams){
   const teamIdx=p=>memRi.length?mSlots[at.get(p.id)].team:lock.get(p.id);
   res.forEach((tm,t)=>{tm.nice=nice.map(k=>({k,list:players.filter(p=>inTeam(p)&&teamIdx(p)===t&&p.psp.includes(k))}));});
   const brings=p=>carry.get(p.id)||(()=>{const i=at.get(p.id);const r=i!==undefined?R[mSlots[i].ri]:null;if(r&&r.psp&&r.psp!=='+extra'&&p.psp.includes(r.psp))return r.psp;
+    if(raid.curseDim)return ['dmg','ele','pri'].find(k=>p.psp.includes(k))||'';   // Dr Dimensio: reszta DPS – Dmg PSP, awaryjnie ELE / PRI
     return p.psp.find(k=>nice.includes(k))||p.psp[0]||'';})();
   return {res,bench:players.filter(p=>!inTeam(p)),size,brings};
 }
@@ -1558,12 +1573,17 @@ function annotateRes(raid,res){
     const role={group:'CURSES',name:'Curse',count:1,tags:[],sps:[],psp:'',optional:true};
     const i=tm.phases.findIndex(g=>g.g==='DŹWIGNIE');
     tm.phases.splice(i<0?tm.phases.length:i,0,{g:'CURSES',auto:true,items:rows.map(q=>({role,ri:-1,list:[{p:q.y.p,c:q.y.c,task:q.G}]}))});});
-  // Dr Dimensio: sekcja CURSES – każda klątwa 2 osoby w rajdzie (najsłabsi z SP z tą klątwą): #1 P1+P3+P5, #2 P2+P4; sama osoba P1+P4+P5
+  // Dr Dimensio: sekcja CURSES – każda klątwa max 2 osoby (słabsi; Warrior z voke i Holy z totemem na końcu kolejki):
+  //             #1 P1+P3+P5, #2 P2+P4+P6, sama osoba P1+P2+P4+P6. Warrior: voke (ściąga moby zamiast Jinna), Holy: totem + wskrzeszanie.
   if(raid.curseDim)res.forEach(tm=>{tm.phases=tm.phases.filter(g=>g.g!=='CURSES');const mem=tm.mem.flatMap(m=>m.list.filter(Boolean)),items=[];
-    for(const C of ['N','E','S','W']){const c=mem.filter(y=>CURSE_OF[y.c.sp?.id]===C).sort((a,b)=>(+starsOf(a.p))-(+starsOf(b.p))||(b.p.signedAt??0)-(a.p.signedAt??0)).slice(0,2);
+    const dps=new Set(tm.mem.filter(m=>['FIRE TEAM','WATER TEAM'].includes(m.role.team)).flatMap(m=>m.list.filter(Boolean).map(y=>y.p.id)));
+    const busy=y=>(['warrior','holy-mage'].includes(y.c.sp?.id)?2:0)+(dps.has(y.p.id)?1:0);   // klątwy najpierw z Light / Shadow
+    for(const C of ['N','E','S','W']){const c=mem.filter(y=>CURSE_OF[y.c.sp?.id]===C).sort((a,b)=>busy(a)-busy(b)||(+starsOf(a.p))-(+starsOf(b.p))||(b.p.signedAt??0)-(a.p.signedAt??0)).slice(0,2);
       const role={group:'CURSES',name:CURSES[C].name,count:1,tags:[],sps:[],psp:'',optional:true};
       c.forEach((y,i)=>items.push({role,ri:-1,list:[{p:y.p,c:y.c,task:c.length===1?DIM_SOLO:i?DIM_E:DIM_O}]}));}
-    if(items.length)tm.phases.push({g:'CURSES',auto:true,items});});
+    if(items.length)tm.phases.push({g:'CURSES',auto:true,items});
+    const w=mem.find(y=>y.c.sp?.id==='warrior');if(w)w.task='Voke · lure mobs';
+    mem.filter(y=>y.c.sp?.id==='holy-mage').slice(0,1).forEach(y=>{y.task='Totem + revive';});});
   // taskSolo: gdy z kilku takich samych pozycji (np. 2× Warrior na voke) obsadzona jest tylko jedna – ta jedna dostaje opis „solo”
   res.forEach(tm=>tm.phases.forEach(ph=>{const by={};ph.items.forEach(it=>{if(it.role.taskSolo!==undefined&&it.role.taskSolo!==null)(by[it.role.name+(it.role.curse||'')]??=[]).push(...it.list.map(x=>({x,it})));});
     for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));   // np. 1 Warrior na voke, albo jedna osoba na klątwę (bez #1)
@@ -1649,6 +1669,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<span class="tag">${esc(p.name)} – ${esc(p.sps.map(id=>spById(id)?.name).join('/'))} ${p.psp.map(pspBadge).join('')}</span>`).join(' ')}</div>`;
     txt+=`**Reserve:** ${bench.map(p=>p.name).join(', ')}\n`;}
   {const lg=curseLegend(txt.split('\n'));if(lg)txt+='\n*'+lg+'*\n';}
+  if(raid.curseDim)txt+='\n**PHASES**\n'+DIM_PHASES.map(([k,t])=>k+' – '+t).join('\n')+'\n';
   $('#aout').innerHTML=html;lastText=txt;
   lastImg={title:`${raid.name} – ${new Date().toISOString().slice(0,10)}`,sections:sectionsFromRes(raid,res,bench,brings)};   // sections = pasy drużyn
   lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
@@ -1779,6 +1800,7 @@ function sectionsFromRes(raid,res,bench,brings){
     tm.phases.forEach(ph=>{const rows=[];ph.items.forEach(({role,list})=>list.forEach(x=>{if(!x&&role.optional)return;rows.push(rowFrom(role,x?.p,x?.c,{task:x?.task}));}));
       if(rows.length)out.push({title:pre+en(ph.g),rows});});
   });
+  if(raid.dimPhases||raid.curseDim)bands[bands.length-1].sections.push({title:'PHASES',rows:DIM_PHASES.map(([k,t])=>({chip:k,chipColor:'#4a5168',name:t,sp:'',el:'none',stars:0,task:''}))});
   if(bench.length)bands[bands.length-1].sections.push({title:'RESERVE',rows:bench.map(p=>({chip:'',name:p.name,sp:p.sps.map(id=>spById(id)?.name).filter(Boolean).join(' / '),el:spById(p.sps[0])?.el||'none',stars:starsOf(p)}))});
   return bands;
 }
@@ -1817,7 +1839,7 @@ function drawRoster(title,bands){
   // nagłówek: emblemat, nazwa rajdu dużymi literami, pod spodem gildia · data · liczba graczy
   const m=String(title).match(/^(.*?)\s+[—–]\s+(\d{4})-(\d\d)-(\d\d)$/),raidName=m?m[1]:String(title);
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const people=new Set(bands.flatMap(b=>b.sections.filter(s=>s.title!=='RESERVE').flatMap(s=>s.rows.filter(r=>!r.empty&&r.name).map(r=>r.name)))).size;
+  const people=new Set(bands.flatMap(b=>b.sections.filter(s=>!['RESERVE','PHASES'].includes(s.title)).flatMap(s=>s.rows.filter(r=>!r.empty&&r.name).map(r=>r.name)))).size;
   const meta=['Yggdrasil',m?`${+m[4]} ${MON[+m[3]-1]} ${m[2]}`:'',people?people+' players':''].filter(Boolean).join('   ·   ');
   drawYggEmblem(x,pad+30,titleH/2-4,30);
   x.textBaseline='alphabetic';x.fillStyle=C.text;x.font=`700 46px ${FC}`;ls('1px');x.fillText(fit(raidName.toUpperCase(),W-pad*2-90),pad+78,titleH/2+6);
