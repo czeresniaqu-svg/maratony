@@ -71,6 +71,9 @@ th{color:var(--mut);font:600 13px var(--fc);letter-spacing:1px;text-transform:up
 .pick{display:inline-flex;align-items:center;gap:6px;margin:4px;padding:8px 12px;border:1px solid var(--line2);background:var(--pan2);color:var(--tx);cursor:pointer;font:inherit;min-width:130px}
 .pick.on{border-color:var(--acc);background:#2b2616}.pick .medal{font-size:18px;width:22px}
 .livecard{border-top-color:var(--ok)}
+.alerts{margin:4px 0 10px;display:grid;gap:4px}
+.al{padding:6px 12px;font-size:14px;color:var(--tx);background:#1c2320}
+.al-ok{border-left:3px solid var(--ok);margin-bottom:6px}.al-bad{border-left:3px solid var(--bad);background:#2a1a17}.al-mid{border-left:3px solid var(--acc)}
 .warn{background:#251f12;border-left:3px solid var(--acc);padding:8px 12px;margin-bottom:10px}
 tr.off td{opacity:.4}
 </style>
@@ -696,10 +699,15 @@ $('#quickAdd').onclick=()=>{
   const lines=$('#quick').value.split('\n').map(s=>s.trim()).filter(Boolean);
   let added=0,upd=0;const msgs=[];
   if(isDiscordText($('#quick').value)){                       // lista zapisów skopiowana z Discorda
+    const before=new Set(S.players.filter(p=>p.active&&!p.archived).map(p=>p.id));
     const bl=parseDiscord($('#quick').value),unk=[...new Set(bl.flatMap(b=>b.unknown))].filter(n=>!(S.emojiSkip||[]).includes(n));
     for(const b of bl){mergePlayer(b.p)==='add'?added++:upd++;if(!b.p.sps.length)msgs.push(b.p.name+': brak rozpoznanych SP');}
     save();renderPlayers();renderEmojiMap(unk);
-    $('#quickMsg').innerHTML=`Discord: dodano ${added}, zaktualizowano ${upd}.`+(msgs.length?'<br><span style="color:var(--bad)">'+msgs.map(esc).join('<br>')+'</span>':'');
+    // różnica z poprzednią listą: kto doszedł, kogo już nie ma (np. wypisał się) – nieobecnych oznaczasz jednym kliknięciem
+    const now=new Set(bl.map(b=>findPlayer(b.p.name)?.id).filter(Boolean));
+    const joined=[...now].filter(id=>!before.has(id)).map(id=>S.players.find(p=>p.id===id)?.name),gone=[...before].filter(id=>!now.has(id));
+    const diff=(before.size&&joined.length?`<br>Nowi na liście: <b>${esc(joined.join(', '))}</b>`:'')+(gone.length?`<br><span style="color:var(--acc)">Nie ma ich na nowej liście: <b>${esc(gone.map(id=>S.players.find(p=>p.id===id)?.name).join(', '))}</b></span> <button class="g" data-gone="${gone.join(',')}" style="padding:2px 8px">Oznacz jako nieobecnych</button>`:'');
+    $('#quickMsg').innerHTML=`Discord: dodano ${added}, zaktualizowano ${upd}.`+diff+(msgs.length?'<br><span style="color:var(--bad)">'+msgs.map(esc).join('<br>')+'</span>':'');
     if(!msgs.length)$('#quick').value='';
     return;
   }
@@ -713,6 +721,8 @@ $('#quickAdd').onclick=()=>{
   $('#quickMsg').innerHTML=`Dodano ${added}, zaktualizowano ${upd}.`+(msgs.length?'<br><span style="color:var(--bad)">'+msgs.map(esc).join('<br>')+'</span>':'');
   if(!msgs.length)$('#quick').value='';
 };
+$('#quickMsg').addEventListener('click',e=>{const b=e.target.closest('[data-gone]');if(!b)return;const ids=b.dataset.gone.split(',');
+  for(const p of S.players)if(ids.includes(p.id))p.active=false;save();renderPlayers();b.replaceWith(Object.assign(document.createElement('span'),{textContent:'✔ oznaczeni jako nieobecni'}));});
 // "Yarisu serk pri" -> nick Yarisu, SP Berserker (słowa pri/main/główne = oznaczenie głównego SP, pomijane)
 function splitNick(p){
   const w=p.name.trim().split(/\s+/);if(w.length<2)return false;
@@ -1093,9 +1103,12 @@ function histStats(){
 }
 // gwiazdki damage: z zapisu / ręcznie; bez nich: SP debuffowe/supportowe = 1★, bijące = 3★ (wg tagów głównego SP)
 function defaultStars(p){const sp=spById(p.sps[0]);if(!sp)return 3;const t=sp.tags||[];return t.includes('debuff')||t.includes('support')?1:3;}
-function starsOf(p){return p.stars||defaultStars(p);}
-function starsHtml(p){const n=starsOf(p);return `<span class="small" style="color:var(--acc)${p.stars?'':';opacity:.55'}" title="${p.stars?'Damage (ustawione)':'Damage (auto wg SP)'}">${'★'.repeat(n)}</span>`;}
-function starsSelect(p,attr){return `<select ${attr} title="Damage ★ (auto = wg SP)" style="padding:2px 4px">${`<option value="">auto ${'★'.repeat(defaultStars(p))}</option>`+[1,2,3,4,5].map(n=>`<option value="${n}" ${p.stars===n?'selected':''}>${'★'.repeat(n)}</option>`).join('')}</select>`;}
+// bez gwiazdek z zapisu: sugerowane z historii (min. 3 hostowane rajdy), dopiero potem wg SP
+let SUGG_C=null,SUGG_K='';
+function histStars(p){const k=(S.history||[]).length+':'+(S.history||[]).reduce((a,se)=>a+se.runs.length,0);if(k!==SUGG_K){SUGG_C=histStats();SUGG_K=k;}return SUGG_C[p.id]?.sugg||0;}
+function starsOf(p){return p.stars||histStars(p)||defaultStars(p);}
+function starsHtml(p){const n=starsOf(p),h=!p.stars&&histStars(p);return `<span class="small" style="color:var(--acc)${p.stars||h?'':';opacity:.55'}" title="${p.stars?'Damage (ustawione)':h?'Damage (auto z historii top 3)':'Damage (auto wg SP)'}">${'★'.repeat(n)}</span>`;}
+function starsSelect(p,attr){return `<select ${attr} title="Damage ★ (auto = wg SP)" style="padding:2px 4px">${`<option value="">auto ${'★'.repeat(histStars(p)||defaultStars(p))}</option>`+[1,2,3,4,5].map(n=>`<option value="${n}" ${p.stars===n?'selected':''}>${'★'.repeat(n)}</option>`).join('')}</select>`;}
 // pierwszeństwo wcześniej zapisanych (gdy chętnych więcej niż miejsc); nie przebija dopasowania SP/żywiołu/PSP
 let SIGNUP=null;
 function signupOrder(){const act=S.players.filter(p=>p.active&&!p.archived).sort((a,b)=>(a.signedAt||0)-(b.signedAt||0));return new Map(act.map((p,i)=>[p.id,i]));}
@@ -1464,6 +1477,14 @@ function assign(raid,teams){
         fits.get(Y.id)[ri]=orig;}
       if(!best)break;fits.get(best.Y.id)[best.ri]=best.c;}
   }
+  // ---- 3d2) dźwignia z pspIn: jeśli runner nie ma PSP w tej fazie, a ktoś z PSP w tej fazie pasuje i nie ma innej dźwigni – zamiana
+  pSlots.forEach((sl,si)=>{const r=R[sl.ri];if(r.psp||!r.pspIn||!r.mustIn||!ph[si])return;
+    const pspIn=q=>pSlots.some((o,k)=>ph[k]===q&&o.team===sl.team&&R[o.ri].psp&&R[o.ri].group===r.pspIn);
+    if(pspIn(ph[si]))return;
+    const Y=pSlots.map((o,k)=>ph[k]).filter((q,k)=>q&&pSlots[k].team===sl.team&&R[pSlots[k].ri].psp&&R[pSlots[k].ri].group===r.pspIn)
+      .filter(q=>!pSlots.some((o,k)=>ph[k]===q&&R[o.ri].group===r.group))
+      .map(q=>({q,f:eligibleSp(q,r)})).filter(o=>o.f&&!o.f.fallback)[0];
+    if(!Y)return;fits.get(Y.q.id)[sl.ri]=Y.f;ph[si]=Y.q;});
   // ---- 3e) Arma: Lucy na START tylko przy mocnym składzie (PRI/SEC/ELE na START średnio ≥ 4★). Bierze ją ktoś bez innego PSP,
   //          najchętniej runner z L1 (L1 i tak jest na START – „L1 alternative”), nigdy runner z dźwignią w innej fazie.
   pSlots.forEach((sl,si)=>{const r=R[sl.ri];if(!r.strongOnly||ph[si])return;
@@ -1536,11 +1557,23 @@ $('#arun').onclick=()=>{
   const n=S.players.filter(p=>p.active).length,size=raidSize(raid)||1;
   let teams=+$('#ateams').value||1;
   if($('#aauto').checked){teams=Math.max(1,Math.floor(n/size));$('#ateams').value=teams;}
+  runAssign(raid,teams);
+};
+function runAssign(raid,teams,note){const n=S.players.filter(p=>p.active).length,size=raidSize(raid)||1;
   const noSp=S.players.filter(p=>p.active&&!p.archived&&!p.sps.length);
   const {res,bench,brings}=assign(raid,teams);
   const ch=applyPins(raid,res,bench);if(ch)annotateRes(raid,res);   // przypięte decyzje wracają na swoje miejsca
-  lastRes={raid,res,bench,brings,teams,noSp,n,size,edited:!!ch};renderRes();
-};
+  lastRes={raid,res,bench,brings,teams,noSp,n,size,edited:!!ch||!!note,note:note||''};renderRes();}
+// „Nie przyszedł”: gracz wypada (nieobecny), wszyscy pozostali zostają tam, gdzie są (chwilowo przypięci), a na wolne miejsce
+// i jego zadania wchodzi najlepiej pasujący gracz z rezerwy. Twoje własne przypięcia zostają bez zmian.
+function markAbsent(p){const {raid,res,teams}=lastRes;const keep=clone(pinsOf(raid)),before=new Set(res.flatMap(tm=>[...tm.mem.flatMap(m=>m.list),...tm.phases.flatMap(g=>g.items.flatMap(it=>it.list))].filter(Boolean).map(x=>x.p.id)));
+  res.forEach((tm,ti)=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x&&x.p.id!==p.id)setPin(raid,{k:'m',pid:x.p.id,ti,ri:raid.roles.indexOf(m.role),sp:x.c.sp?.id||''});}));
+    tm.phases.forEach(g=>{if(g.auto)return;g.items.forEach(it=>it.list.forEach(x=>{if(x&&x.p.id!==p.id)setPin(raid,{k:'p',pid:x.p.id,ti,ri:raid.roles.indexOf(it.role)});}));});});
+  p.active=false;save();
+  runAssign(raid,teams,'');S.pins[raid.id]=keep;save();
+  const now=lastRes.res.flatMap(tm=>[...tm.mem.flatMap(m=>m.list),...tm.phases.flatMap(g=>g.items.flatMap(it=>it.list))].filter(Boolean).map(x=>x.p));
+  const inn=[...new Map(now.filter(q=>!before.has(q.id)).map(q=>[q.id,q])).values()];
+  lastRes.edited=true;lastRes.note=`${p.name} nie przyszedł (oznaczony jako nieobecny). `+(inn.length?`Na jego miejsce: ${inn.map(q=>q.name).join(', ')}.`:'Nikt z rezerwy nie pasuje – miejsce zostaje puste.');renderRes();}
 let lastRes=null;
 // ===== Przypinanie: ręczne decyzje zostają przy ponownym „Ułóż skład” =====
 // S.pins[raidId] = [{k:'m' (miejsce w składzie + SP) | 'p' (zadanie w fazie) | 'out' (do rezerwy), pid, ti (drużyna), ri (indeks pozycji w szablonie), sp}]
@@ -1630,6 +1663,28 @@ function annotateRes(raid,res){
     const add=(o,t)=>{if(!o)return;const base=o.x.task||o.m.role.task||'';o.x.task=base?base+'] ['+t:t;};
     if(!war)add(all.shift(),'L1 → L2');add(all.shift(),'L3 + portal');});
 }
+// Ostrzeżenia przed startem: konkretne braki w ułożonym składzie. bad = czegoś nikt nie zrobi, mid = zrobi się, ale słabiej.
+function raidWarnings(raid,res){const W=[],add=(lvl,t)=>{if(!W.some(w=>w.t===t))W.push({lvl,t});},multi=res.length>1;
+  res.forEach((tm,ti)=>{const pre=multi?`Drużyna ${ti+1}: `:'';const mem=tm.mem.flatMap(m=>m.list.filter(Boolean).map(x=>({x,m})));
+    const all=[...mem.map(o=>o.x),...tm.phases.flatMap(g=>g.items.flatMap(it=>it.list.filter(Boolean)))];
+    tm.mem.forEach(m=>m.list.forEach(x=>{if(!x&&!m.role.optional)add('bad',pre+`puste miejsce: ${m.role.team?m.role.team+' – ':''}${m.role.name}`);}));
+    tm.phases.forEach(g=>{if(g.auto)return;g.items.forEach(it=>it.list.forEach(x=>{if(!x&&!it.role.optional)add('bad',pre+`nikt nie robi: ${it.role.psp&&PSP[it.role.psp]?PSP[it.role.psp].label:it.role.name}${it.role.task?' ('+it.role.task+')':''}${g.g&&g.g!=='PSP'?' w '+g.g:''}`);}));});
+    for(const {x,m} of mem){if(x.c.noPsp)add('bad',pre+`${x.p.name} nie ma wymaganego PSP (${m.role.name})`);
+      else if(x.c.fallback)add('mid',pre+`${x.p.name} gra na zapasowym SP (${x.c.sp?.name||'?'}) zamiast ${m.role.sps?.length?m.role.sps.map(id=>spById(id)?.name||id).join(' / '):m.role.name}`);}
+    // klątwy: każda z 4 powinna mieć 2 osoby (CD 30 s, działa 15 s)
+    if(raid.curseTeams||raid.curseDim||raid.cV&&raid.roles.some(r=>r.curse)){const n={N:0,E:0,S:0,W:0},seen=new Set();
+      for(const y of all){if(seen.has(y.p.id))continue;seen.add(y.p.id);const C=CURSE_OF[y.c.sp?.id];if(C)n[C]++;}
+      for(const C of 'NESW'){if(!n[C])add('mid',pre+`nikt nie rzuca Curse of the ${CURSES[C].name} (brak SP z tą klątwą: ${CURSES[C].sps.map(id=>spById(id)?.name).join(', ')})`);
+        else if(n[C]===1)add('mid',pre+`Curse of the ${CURSES[C].name} ma tylko 1 osobę – co drugie okno bez klątwy`);}}
+    if(raid.curseDim){
+      if(!all.some(y=>y.c.sp?.id==='holy-mage'))add('bad',pre+'brak Holy Mage – nikt nie postawi totemu ani nie wskrzesi');
+      if(!all.some(y=>y.c.sp?.id==='warrior')&&!tm.phases.some(g=>g.items.some(it=>it.role.psp==='jinn'&&it.list.some(Boolean))))add('bad',pre+'nikt nie ściąga mobów (brak Warriora z voke i Jinna)');}
+    if(raid.curseTeams)for(const T of CRUSH_VOKE){const ms=mem.filter(o=>o.m.role.team===T);if(!ms.length)continue;
+      if(!ms.some(o=>o.x.c.sp?.id==='warrior'||o.m.role.psp==='jinn'))add('bad',pre+`${T}: nikt nie robi voke (brak Warriora i Jinna na wyspie)`);}
+  });
+  // bez powtórzeń: konkretne ostrzeżenie zastępuje ogólne
+  const has=t=>W.some(w=>w.t.includes(t));
+  return W.filter(w=>!(has('nikt nie ściąga mobów')&&w.t.includes('nikt nie robi: Jinn'))&&!(has('brak Holy Mage')&&w.t.includes('zamiast Holy Mage')));}
 function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   // PSP, które gracz faktycznie niesie (po ręcznych zmianach liczy się to, co jest w fazach)
   const brings=p=>{for(const tm of res)for(const g of tm.phases)for(const it of g.items)for(const y of it.list)if(y&&y.p.id===p.id&&it.role.psp){const k=realPsp(p,it.role);if(k)return k;}
@@ -1664,7 +1719,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
           const key=`${ti}|${mi}|${li}`;
           const spSel=x&&x.p.sps.length>1?` <select class="small edsel" data-esp="${key}" title="Zmień SP"><option value="">SP…</option>${x.p.sps.map(id=>spById(id)).filter(Boolean).filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select>`:'';
           const mvOpts=mates.filter(o=>!(o.mi===mi&&o.li===li)&&o.y).map(o=>`<option value="m:${o.mi}|${o.li}">⇄ ${esc(o.y.p.name)} (${esc((o.m.role.team?o.m.role.team.split(' ')[0]+' ':'')+o.m.role.name)})</option>`).join('')+
-            bench.map(p=>`<option value="b:${p.id}">↩ ${esc(p.name)} (rezerwa)</option>`).join('')+(x?'<option value="out">→ do rezerwy</option>':'');
+            bench.map(p=>`<option value="b:${p.id}">↩ ${esc(p.name)} (rezerwa)</option>`).join('')+(x?'<option value="out">→ do rezerwy</option><option value="absent">✖ nie przyszedł – zastąp z rezerwy</option>':'');
           const mvSel=mvOpts?` <select class="small edsel" data-emv="${key}" title="Zamień miejsce"><option value="">⇄ zamień…</option>${mvOpts}</select>`:'';
           const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'m',x.p.id,ti,rix);
           const pin=x?` <button class="g pinb${pon?' on':''}" data-pin="m|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij: zostanie na tym miejscu (z tym SP) przy ponownym układaniu'}">📌</button>`:'';
@@ -1686,6 +1741,20 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     html+='</table></div>';txt+='\n';
   });
   html+='</div>';
+  // ściąga: każdy gracz w jednej linii – drużyna/grupa, SP, PSP z fazami, klątwa, voke itd.
+  res.forEach((tm,ti)=>{const who=new Map(),get=p=>{if(!who.has(p.id))who.set(p.id,{p,parts:[]});return who.get(p.id);};
+    tm.mem.forEach(m=>m.list.forEach(x=>{if(!x)return;const o=get(x.p);const tk=x.task??m.role.task;
+      o.head=[m.role.team?en(m.role.team).replace(/ TEAM$/,''):'',x.c.sp?.name||''].filter(Boolean).join(' · ');
+      if(m.role.name!=='Damage Dealer'&&!m.role.psp)o.parts.push(en(m.role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':m.role.name)+(tk?' '+tk.replace(/\]\s*\[/g,' · '):''));
+      else if(tk)o.parts.push(tk.replace(/\]\s*\[/g,' · '));
+      if(m.role.psp&&PSP[m.role.psp])o.parts.push(en(PSP[m.role.psp].label.replace(' (pies)',''))+(m.role.task?' '+m.role.task:''));}));
+    tm.phases.forEach(g=>g.items.forEach(it=>it.list.forEach(x=>{if(!x)return;const o=get(x.p);if(!o.head)o.head=x.c.sp?.name||'';const tk=x.task??it.role.task??'';
+      const lab=g.g==='CURSES'?(raid.curseDim?'Curse '+it.role.name:'Curse'):it.role.psp&&PSP[realPsp(x.p,it.role)]?en(PSP[realPsp(x.p,it.role)].label.replace(' (pies)','')):en(it.role.name);
+      const where=g.g&&!['PSP','CURSES','DŹWIGNIE'].includes(g.g)?en(g.g)+' ':'';
+      if(g.g==='CURSES'&&!raid.curseDim&&o.parts.some(q=>q.startsWith(en(tk)+' ')&&/Curse/.test(q)))return;   // Arma: Curse już przy pozycji w tej fazie
+      o.parts.push(where+lab+(tk&&tk.toLowerCase()!==lab.toLowerCase()?' '+tk.replace(/\]\s*\[/g,' · '):''));})));
+    const rows=[...who.values()].filter(o=>o.parts.length);if(!rows.length)return;
+    txt+=`**WHO DOES WHAT${res.length>1?' – Team '+(ti+1):''}**\n`+rows.sort((a,b)=>a.p.name.localeCompare(b.p.name)).map(o=>`${o.p.name} – ${[o.head,...o.parts].filter(Boolean).join(' · ')}`).join('\n')+'\n\n';});
   if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<span class="tag">${esc(p.name)} – ${esc(p.sps.map(id=>spById(id)?.name).join('/'))} ${p.psp.map(pspBadge).join('')}</span>`).join(' ')}</div>`;
     txt+=`**Reserve:** ${bench.map(p=>p.name).join(', ')}\n`;}
   {const lg=curseLegend(txt.split('\n'));if(lg)txt+='\n*'+lg+'*\n';}
@@ -1694,7 +1763,8 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   lastImg={title:`${raid.name} – ${new Date().toISOString().slice(0,10)}`,sections:sectionsFromRes(raid,res,bench,brings)};   // sections = pasy drużyn
   lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
     if(!tm.mem.length)tm.phases.forEach(g=>g.items.forEach(i=>i.list.forEach(x=>x&&ids.add(x.p.id))));return [...ids];})};
-  $('#ainfo').innerHTML=(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
+  const warns=raidWarnings(raid,res).sort((a,b)=>(a.lvl==='bad'?0:1)-(b.lvl==='bad'?0:1));
+  $('#ainfo').innerHTML=(lastRes.note?`<div class="al al-ok">${esc(lastRes.note)}</div>`:'')+(warns.length?`<div class="alerts">${warns.map(w=>`<div class="al al-${w.lvl}">${esc(w.t[0].toUpperCase()+w.t.slice(1))}</div>`).join('')}</div>`:'')+(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
     (missing?`<span style="color:var(--bad)">Puste miejsca w składzie: ${missing}. </span>`:'<span style="color:var(--ok)">Skład pełny ✔ </span>')+
     (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP – każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
     (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'')+
@@ -1708,6 +1778,7 @@ $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-esp],
   const phaseSwap=(from,to)=>phaseSwapT(tm,from,to);
   const pinM=(x,role)=>x&&setPin(raid,{k:'m',pid:x.p.id,ti,ri:raid.roles.indexOf(role),sp:x.c.sp?.id||''});   // ręczna zmiana = przypięcie
   if(sel.dataset.esp){const sp=spById(sel.value);if(!xA||!sp)return;setSpT(tm,xA,sp);pinM(xA,A.role);}
+  else if(sel.value==='absent'){if(!xA)return;markAbsent(xA.p);return;}
   else if(sel.value==='out'){if(!xA)return;A.list[li]=null;bench.push(xA.p);phaseSwap(xA.p,null);setPin(raid,{k:'out',pid:xA.p.id,ti,ri:-1});}
   else if(sel.value.startsWith('b:')){const B=bench.find(p=>p.id===sel.value.slice(2));if(!B)return;bench.splice(bench.indexOf(B),1);
     A.list[li]={p:B,c:fitFor(B,A.role,null)};if(xA){bench.push(xA.p);phaseSwap(xA.p,B);setPin(raid,{k:'out',pid:xA.p.id,ti,ri:-1});}pinM(A.list[li],A.role);}
@@ -1844,11 +1915,15 @@ function drawRoster(title,bands){
     for(const r of s.rows){mx.font=`700 14px ${IMG_FC}`;const a=r._tl?mx.measureText(r._t.toUpperCase()).width+8:0;mx.font=`500 15px ${IMG_FC}`;const c=r.curse?mx.measureText(r.curse).width:0;need=Math.max(need,lw+48+Math.max(a,c));}}
   const colW=Math.min(640,Math.ceil(need));
   const rH=r=>rowH+(r._tl?22:0)+(r.curse?22:0),secH=s=>headH+s.rows.reduce((a,r)=>a+rH(r),0)+10;
-  const n=Math.min(4,Math.max(1,...bands.map(b=>b.sections.length)));
-  // każda drużyna = osobny pas; w pasie sekcje rozkładane do najniższej kolumny
-  const laid=bands.map(bd=>{const cols=Array.from({length:n},()=>({h:0,items:[]}));
+  // każda drużyna = osobny pas; w pasie sekcje rozkładane do najniższej kolumny.
+  // Liczba kolumn: taka, żeby obrazek był możliwie blisko proporcji podglądu na Discordzie (~1,6 : 1) – wtedy Discord pomniejsza go najmniej.
+  const layout=n=>bands.map(bd=>{const cols=Array.from({length:n},()=>({h:0,items:[]}));
     for(const s of bd.sections){const c=cols.reduce((a,b)=>b.h<a.h?b:a);c.items.push({s,y:c.h});c.h+=secH(s)+gap;}
     return {bd,cols,h:(bd.title?bandH:0)+Math.max(...cols.map(c=>c.h))};});
+  const maxN=Math.min(4,Math.max(1,...bands.map(b=>b.sections.length)));
+  let n=maxN,laid=layout(n),bestD=1e9;
+  for(let k=Math.min(2,maxN);k<=maxN;k++){const L=layout(k),w=pad*2+k*colW+(k-1)*gap,h=titleH+L.reduce((a,l)=>a+l.h,0)+40,d=Math.abs(Math.log(w/h/1.6));
+    if(d<bestD-0.05){bestD=d;n=k;laid=L;}}
   const tasks=bands.flatMap(b=>b.sections.flatMap(s=>s.rows.map(r=>r.task||''))),legend=curseLegend(tasks),footH=legend?40:16;
   const W=pad*2+n*colW+(n-1)*gap,H=titleH+laid.reduce((a,l)=>a+l.h,0)+footH;
   const cv=document.createElement('canvas');cv.width=W*S2;cv.height=H*S2;const x=cv.getContext('2d');x.scale(S2,S2);
@@ -2424,7 +2499,7 @@ function renderAll(){PSP=S.psp;if(!S.raids.find(r=>r.id===S.curRaid))S.curRaid=S
 renderAll();
 /* ===================== JĘZYK (PL / EN) ===================== */
 // Interfejs piszemy po polsku; w trybie EN tłumaczymy wyświetlany tekst (węzły tekstowe, placeholder/title, okienka).
-const EN_DICT={'Z Discorda:':'From Discord:','zaznacz zapisy od':'select the sign-ups from','do':'to',', skopiuj i wklej tutaj. Program odczyta z emoji nick, SP, PSP, żywioł i gwiazdki. Możesz wkleić całą listę naraz.':', copy and paste them here. The tool reads the nick, SPs, PSPs, element and stars from the emoji. You can paste the whole list at once.',
+const EN_DICT={'Nowi na liście:':'New on the list:','Nie ma ich na nowej liście:':'Missing from the new list:','Oznacz jako nieobecnych':'Mark as absent','✔ oznaczeni jako nieobecni':'✔ marked as absent','✖ nie przyszedł – zastąp z rezerwy':'✖ no-show – replace from the bench','Z Discorda:':'From Discord:','zaznacz zapisy od':'select the sign-ups from','do':'to',', skopiuj i wklej tutaj. Program odczyta z emoji nick, SP, PSP, żywioł i gwiazdki. Możesz wkleić całą listę naraz.':', copy and paste them here. The tool reads the nick, SPs, PSPs, element and stars from the emoji. You can paste the whole list at once.',
  'Ręcznie:':'By hand:','jeden gracz w linii, np.':'one player per line, e.g.','. Pierwsze SP to główne, kolejne zapasowe. Gracz bierze na rajd jedno PSP; jeśli ma kilka, wpisz wszystkie.':'. The first SP is the main one, the rest are backups. A player brings one PSP to a raid; if they have several, list them all.',
  'PSP wpiszesz grupą (':'Enter PSPs as a group (',') albo nazwą karty (':') or by card name (','). Literówki nie przeszkadzają. Dopisek':'). Typos are fine. Adding','zmienia żywioł gracza.':'changes the player\'s element.',
  'Wklej screen czatu z gry (':'Paste a screenshot of the game chat (','), przeciągnij go albo wybierz plik. Zapis wygląda np. tak:':'), drag it in or pick a file. A sign-up looks like',', gdzie 1 / 2 / 3 to PRI / SEC / ELE, a all to wszystkie PSP. Spam z czatu program pominie.':', where 1 / 2 / 3 are PRI / SEC / ELE and all means every PSP. The tool skips chat spam.',
@@ -2578,6 +2653,15 @@ const EN_RE=[
  [/^Połączono: (\d+) nowych maratonów(?: \((\d+) już było – pominięte\))?, (\d+) wspólnych graczy, (\d+) nowych \(w archiwum\)(?:, (\d+) nowych rajdów)?\.$/,(m,a,b,c,d,e)=>`Merged: ${a} new marathons${b?` (${b} already present – skipped)`:''}, ${c} shared players, ${d} new (in archive)${e?`, ${e} new raids`:''}.`],[/^Nie rozpoznano SP u: (.+) – dodaj SP z listy „\+ SP…”\.$/,'No SP recognised for: $1 – add the SP from the “+ SP…” list.'],
  [/^Wyczyścić listę \((\d+) graczy\)\?$/,'Clear the list ($1 players)?'],
  [/^Gracze trafią do archiwum: historia i ranking zostają, a gdy ktoś znowu się zapisze tym samym nickiem, wróci ze swoimi SP i PSP\.$/,'Players go to the archive: history and ranking are kept, and anyone signing up again with the same nick comes back with their SPs and PSPs.'],
+ [/^Drużyna (\d+): (.+)$/,(m,n,a)=>'Team '+n+': '+trEN(a)],
+ [/^[Pp]uste miejsce: (.+)$/,(m,a)=>'Empty slot: '+trEN(a)],[/^[Nn]ikt nie robi: (.+?)(?: w (\S+))?$/,(m,a,g)=>'Nobody does: '+trEN(a)+(g?' in '+g:'')],
+ [/^(.+) nie ma wymaganego PSP \((.+)\)$/,'$1 lacks the required PSP ($2)'],[/^(.+) gra na zapasowym SP \((.+)\) zamiast (.+)$/,'$1 plays a backup SP ($2) instead of $3'],
+ [/^[Nn]ikt nie rzuca Curse of the (\S+) \(brak SP z tą klątwą: (.+)\)$/,'Nobody casts Curse of the $1 (no SP with this curse: $2)'],
+ [/^Curse of the (\S+) ma tylko 1 osobę – co drugie okno bez klątwy$/,'Curse of the $1 has only 1 caster – every other window without the curse'],
+ [/^[Bb]rak Holy Mage – nikt nie postawi totemu ani nie wskrzesi$/,'No Holy Mage – nobody places the totem or revives'],
+ [/^[Nn]ikt nie ściąga mobów \(brak Warriora z voke i Jinna\)$/,'Nobody lures the mobs (no Warrior with voke and no Jinn)'],
+ [/^(.+): nikt nie robi voke \(brak Warriora i Jinna na wyspie\)$/,'$1: nobody vokes (no Warrior or Jinn on the island)'],
+ [/^(.+) nie przyszedł \(oznaczony jako nieobecny\)\. (?:Na jego miejsce: (.+)\.|Nikt z rezerwy nie pasuje – miejsce zostaje puste\.)$/,(m,a,b)=>`${a} didn't show up (marked absent). `+(b?`Replaced by: ${b}.`:'Nobody on the bench fits – the slot stays empty.')],
 ];
 function trEN(k){
   if(k in EN_DICT)return EN_DICT[k];
