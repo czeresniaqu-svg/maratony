@@ -286,13 +286,13 @@ const DEFAULT_SPS = [
  // Łucznik
  ['Ranger','Łucznik','water','dd'],['Assassin','Łucznik','shadow','dd,niewidka'],['Destroyer','Łucznik','fire','debuff,dd'],
  ['Wild Keeper','Łucznik','light','debuff,support,dd'],['Fire Cannoneer','Łucznik','fire','dd'],['Scout','Łucznik','water','dd,niewidka'],
- ['Demon Hunter','Łucznik','shadow','dd,debuff'],['Avenging Angel','Łucznik','light','dd'],['Sunchaser','Łucznik','fire','dd'],
+ ['Demon Hunter','Łucznik','shadow','dd,debuff'],['Avenging Angel','Łucznik','light','dd'],['Sunchaser','Łucznik','light','dd'],
  ['Thunderer','Łucznik','light','dd'],['Fog Hunter','Łucznik','shadow','dd,niewidka'],['Admiral Yi','Łucznik','water','dd'],
  // Mag
  ['Red Mage','Mag','fire','dd'],['Holy Mage','Mag','light','debuff,support'],['Blue Mage','Mag','water','dd'],
  ['Dark Gunner','Mag','shadow','debuff,dd'],['Volcano','Mag','fire','dd'],['Tide Lord','Mag','water','dd'],
  ['Seer','Mag','shadow','debuff,dd'],['Archmage','Mag','light','dd,support'],['Voodoo Priest','Mag','shadow','debuff,dd'],
- ['Gravity','Mag','light','dd'],['Merlin','Mag','light','dd'],['Fire Storm','Mag','fire','dd'],
+ ['Gravity','Mag','water','dd'],['Merlin','Mag','light','dd'],['Fire Storm','Mag','fire','dd'],
  // Mistrz Walki
  ['Draconic Fist','Mistrz Walki','fire','dd'],['Mystic Arts','Mistrz Walki','water','support,dd'],
  ['Master Wolf','Mistrz Walki','light','dd'],['Thor','Mistrz Walki','water','dd'],['Demon Warrior','Mistrz Walki','light','dd,niewidka'],['Flame Druid','Mistrz Walki','fire','dd'],
@@ -479,6 +479,7 @@ function migrate(s){
   {const gone=['kirollas','fernon','carno'];s.raids=(s.raids||[]).filter(r=>!gone.includes(r.id));for(const k of Object.keys(s.tplStore||{}))for(const g of gone)delete s.tplStore[k][g];}   // Kirollas/Fernon/Carno usunięte (robi się je w 10 s bez PSP)
   if((s.spV||0)<2){const fh=(s.sps||[]).find(x=>x.id==='fog-hunter');if(fh)fh.el='shadow';s.spV=2;}   // Fog Hunter = cień
   if((s.spV||0)<3){for(const [id,old] of [['master-wolf','shadow'],['dragon-knight','fire']]){const x=(s.sps||[]).find(y=>y.id===id);if(x&&x.el===old)x.el='light';}s.spV=3;}   // Master Wolf i Dragon Knight = światło
+  if((s.spV||0)<4){for(const [id,old,nw] of [['sunchaser','fire','light'],['gravity','light','water']]){const x=(s.sps||[]).find(y=>y.id===id);if(x&&x.el===old)x.el=nw;}s.spV=4;}   // Sunchaser = światło, Gravity = woda
   s.history??=[];
   s.raids??=[];for(const d of DEFAULT_RAIDS)if(!s.raids.some(r=>r.id===d.id))s.raids.push(clone(d));  // nowe domyślne rajdy
   for(const d of DEFAULT_SPS){const x=(s.sps||[]).find(q=>q.id===d.id);if(!x)s.sps.push(clone(d));else{if(d.tags.includes('niewidka')&&!x.tags.includes('niewidka'))x.tags.push('niewidka');x.aliases=[...new Set([...(x.aliases||[]),...d.aliases])];if(x.id==='battle-monk')x.aliases=x.aliases.filter(a=>a!=='bm'&&a!=='bm2');}}
