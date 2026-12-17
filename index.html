@@ -394,8 +394,9 @@ const curseRow=(C,group,task,extra)=>({group,name:'Curse',count:1,tags:[],sps:CU
 const curseBlock=(group,elPref)=>['N','E','S','W'].flatMap(C=>[curseRow(C,group,CT1,{elPref}),curseRow(C,group,CT2,{elPref,optional:true})]);
 // Arma (rajd ~30 s): jak dotąd — PSP na bossie + BA Berserkera (Break Armour nakłada teraz Curse of the East), Berserker na START.
 // Pozostałe klątwy tylko opcjonalnie i tylko z SP mroku (nikt nie zmienia żywiołu dla klątwy): DG/Voodoo, Fog Hunter, Master Wolf.
-const armaRolesC=()=>{const r=armaRoles();const i=r.findIndex(x=>x.group==='DŹWIGNIE');
-  r.splice(i<0?r.length:i,0,...['N','S','W'].map(C=>curseRow(C,'CURSES',CT1,{el:'shadow',optional:true})));return r;};
+// Break Armour już nie istnieje — Berserker rzuca Curse (East): na START (PRI) i na bossie (najsłabszy). Wewnętrznie dalej task 'BA'.
+// Pozostałe klątwy: sekcja CURSES liczona z gotowego składu (annotateRes) — kto i w której fazie (1 rzut na rajd, CD 30 s).
+const armaRolesC=()=>armaRoles().map(x=>x.task==='BA'?{...x,name:x.psp?x.name:'Curse',taskShow:'Curse'}:x);
 const NZ={elPref:'light',tagsFallback:['dd'],spsNot:['warrior']};   // brak SP z klątwą → zwykły DD (awaryjnie); Warrior tylko jeden — na voke
 const nezaRolesC=()=>[
   curseRow('N','',W1,NZ),curseRow('N','',W2,NZ),
@@ -415,10 +416,10 @@ const smallRaidC=el=>[
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task}))),
   ...ELEM_SPDEB.filter(x=>x[0]==='Warrior').map(([name,sps,task,taskSolo])=>({group:'VOKE',name,count:1,tags:[],sps,psp:'',task:task.split(' · ')[0],taskSolo:taskSolo.split(' · ')[0],optional:true}))];
-const CURSE_V=6;
+const CURSE_V=7;
 const CURSE_PATCH={
-  'giant-arma':{roles:armaRolesC,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
-  'ultimate-arma':{roles:armaRolesC,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
+  'giant-arma':{roles:armaRolesC,armaCurse:true,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
+  'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie (West bez minimum); na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke: Warrior, a bez Warriora — Jinn.'},
   'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Dźwignie L1+L2: najsłabszy z rzucających klątwę; Berserker [L3+portal]; jeden Warrior (voke).'},
   'kirollas':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
@@ -1454,7 +1455,20 @@ let lastRes=null;
 // Opisy zadań liczone z gotowego składu (po ułożeniu i po każdej ręcznej zmianie): solo, klątwy Crushera, voke, dźwignie Nezaruna
 function annotateRes(raid,res){
   res.forEach(tm=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x)delete x.task;}));
-    tm.phases.forEach(ph=>ph.items.forEach(it=>it.list.forEach((x,k)=>{if(!x)return;if(x.auto)it.list[k]=null;else delete x.task;})));});
+    tm.phases.forEach(ph=>ph.items.forEach(it=>it.list.forEach((x,k)=>{if(!x)return;if(x.auto)it.list[k]=null;else{delete x.task;if(it.role.taskShow)x.task=it.role.taskShow;}})));});
+  // Arma (klątwy): sekcja CURSES — kto rzuca klątwę i w której fazie. Każdy rzuca raz (CD 30 s ≈ cały rajd).
+  // East: Berserkerzy z pozycji Curse (START PRI, boss); reszta klątw (i East w MID) z SP graczy: najpierw ktoś, kto ma zadanie w tej fazie, potem najsłabszy.
+  if(raid.armaCurse)res.forEach(tm=>{tm.phases=tm.phases.filter(g=>g.g!=='CURSES');
+    const mem=tm.mem.flatMap(m=>m.list.filter(Boolean)),used=new Set(),rows=[];
+    const inPh=(p,G)=>tm.phases.some(g=>g.items.some(it=>(g.g===G||(g.g==='DŹWIGNIE'&&it.role.pspIn===G))&&it.list.some(y=>y&&y.p.id===p.id)))?1:0;
+    for(const G of ['START','MID','BOSS'])tm.phases.find(g=>g.g===G)?.items.forEach(it=>{if(it.role.task==='BA')it.list.forEach(y=>{if(y&&!used.has(y.p.id)){used.add(y.p.id);rows.push({G,C:'E',y});}});});
+    for(const G of ['MID','BOSS'])for(const C of ['N','E','S','W']){if(rows.some(q=>q.G===G&&q.C===C))continue;
+      const c=mem.filter(y=>CURSE_OF[y.c.sp?.id]===C&&!used.has(y.p.id)).sort((a,b)=>inPh(b.p,G)-inPh(a.p,G)||starsOf(a.p)-starsOf(b.p));
+      if(c[0]){used.add(c[0].p.id);rows.push({G,C,y:c[0]});}}
+    if(!rows.length)return;const ord={START:0,MID:1,BOSS:2};rows.sort((a,b)=>ord[a.G]-ord[b.G]||'NESW'.indexOf(a.C)-'NESW'.indexOf(b.C));
+    const role={group:'CURSES',name:'Curse',count:1,tags:[],sps:[],psp:'',optional:true};
+    const i=tm.phases.findIndex(g=>g.g==='DŹWIGNIE');
+    tm.phases.splice(i<0?tm.phases.length:i,0,{g:'CURSES',auto:true,items:rows.map(q=>({role,ri:-1,list:[{p:q.y.p,c:q.y.c,task:q.G}]}))});});
   // taskSolo: gdy z kilku takich samych pozycji (np. 2× Warrior na voke) obsadzona jest tylko jedna — ta jedna dostaje opis „solo”
   res.forEach(tm=>tm.phases.forEach(ph=>{const by={};ph.items.forEach(it=>{if(it.role.taskSolo!==undefined&&it.role.taskSolo!==null)(by[it.role.name+(it.role.curse||'')]??=[]).push(...it.list.map(x=>({x,it})));});
     for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));   // np. 1 Warrior na voke, albo jedna osoba na klątwę (bez #1)
@@ -1516,7 +1530,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
     team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
       ph.items.forEach(({role,list},ii)=>list.forEach((x,li)=>{if(!x&&!role.optional)missingPh++;
-        const opts=pool.filter(p=>eligibleSp(p,role)&&(!x||p.id!==x.p.id));
+        const opts=ph.auto?[]:pool.filter(p=>eligibleSp(p,role)&&(!x||p.id!==x.p.id));
         const ed=opts.length?` <select class="small edsel" data-ed="${ti}|${gi}|${ii}|${li}" title="Zmień osobę na tym zadaniu"><option value="">✏️ zmień…</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select>`:'';
         const l=line(role,x,false,ed);html+=l.h;t+=l.t;}));
       if(t)txt+=`\n**${en(ph.g)}**\n`+t;});
