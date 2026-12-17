@@ -417,12 +417,12 @@ const smallRaidC=el=>[
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task})))];
 // Voke na wyspie (przez portal nie przejdzie nikt z innego żywiołu): Warrior z teamu zastępuje Jinna, bez Warriora voke robi Jinn
-const CRUSH_VOKE=['FIRE TEAM','WATER TEAM'];
+const CRUSH_VOKE=['FIRE TEAM','WATER TEAM','SHADOW TEAM','LIGHT TEAM'];   // voke na każdej wyspie
 const CURSE_V=11;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,armaCurse:true,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
-  'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie; na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke (Fire, Water): Warrior z teamu zamiast Jinna, bez Warriora — Jinn.'},
+  'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie; na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke na każdej wyspie: Warrior z teamu zamiast Jinna, bez Warriora — Jinn.'},
   'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Runnerzy (dowolne SP, słabi, bez SP światła z klątwą): L1 → L2 i L3 + portal; Warrior robi L1 → Voke MID → L2.'},
   'kirollas':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
   'fernon':{roles:()=>smallRaidC('water'),note:'Max 8 os. Warrior (speed), Destroyer (dźwignia), Berserker (L&D) + wszystkie 4 klątwy.'},
@@ -1533,7 +1533,7 @@ function annotateRes(raid,res){
   res.forEach(tm=>tm.phases.forEach(ph=>{const by={};ph.items.forEach(it=>{if(it.role.taskSolo!==undefined&&it.role.taskSolo!==null)(by[it.role.name+(it.role.curse||'')]??=[]).push(...it.list.map(x=>({x,it})));});
     for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));   // np. 1 Warrior na voke, albo jedna osoba na klątwę (bez #1)
   // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie — +15 s
-  // Crusher: voke na wyspach Fire i Water — Warrior z teamu (zastępuje Jinna), a bez Warriora Jinn z teamu
+  // Crusher: voke na każdej wyspie — Warrior z teamu (zastępuje Jinna), a bez Warriora Jinn z teamu
   if(raid.curseTeams)res.forEach(tm=>{for(const T of CRUSH_VOKE){const ms=tm.mem.filter(m=>m.role.team===T);
     const pick=ms.flatMap(m=>m.list.filter(x=>x&&x.c.sp?.id==='warrior').map(x=>({x,m})))[0]||ms.filter(m=>m.role.psp==='jinn').flatMap(m=>m.list.filter(Boolean).map(x=>({x,m})))[0];
     if(pick){const base=pick.x.task||pick.m.role.task||'';pick.x.task=(base?base+' · ':'')+'Voke';}}});
