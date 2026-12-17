@@ -1477,13 +1477,23 @@ function assign(raid,teams){
     fits.get(Y.id)[sl.ri]=eligibleSp(Y,r)||{sp:spById(Y.sps[0])||null,idx:0};ph[si]=Y;carry.set(Y.id,r.psp);});
   // ---- 3f) Dr Dimensio, Water: DD z krytykiem (każda klasa poza Magiem) mają pierwszeństwo – Mag bez zadania z PSP ustępuje miejsca
   //          graczowi z rezerwy z SP wody innej klasy, o ile ten ma co najmniej tyle gwiazdek (Mag z większym dmg zostaje).
+  //          Mag, który ma DG, przechodzi wtedy do Shadow na klątwę (zamiast gracza z Shadow bez klątwy).
   if(memRi.some(ri=>R[ri].critPref)){
     const mages=mSlots.map((sl,i)=>i).filter(i=>R[mSlots[i].ri].critPref&&owner[i]&&fits.get(owner[i].id)[mSlots[i].ri]?.sp?.cls==='Mag'&&!ph.includes(owner[i])&&!carry.has(owner[i].id))
       .sort((a,b)=>(+starsOf(owner[a]))-(+starsOf(owner[b])));
     for(const i of mages){const X=owner[i],ri=mSlots[i].ri;
       const B=players.filter(q=>!at.has(q.id)&&(()=>{const f=fits.get(q.id)[ri];return f&&!f.fallback&&f.sp&&f.sp.cls!=='Mag';})()&&(+starsOf(q))>=(+starsOf(X)))
         .sort((a,b)=>(+starsOf(b))-(+starsOf(a))||(a.signedAt??1e9)-(b.signedAt??1e9))[0];
-      if(B){owner[i]=B;at.set(B.id,i);at.delete(X.id);}}}
+      if(!B)continue;owner[i]=B;at.set(B.id,i);at.delete(X.id);
+      // Mag z Dark Gunnerem nie idzie do rezerwy: przechodzi do Shadow na DG (Curse of the North) w miejsce gracza bez SP z klątwą
+      const dg=X.sps.indexOf('dark-gunner');if(dg<0)continue;
+      // gracz z Shadow z zadaniem z PSP może ustąpić tylko wtedy, gdy Mag ma ten sam PSP (przejmuje jego zadania)
+      const zPh=Z=>pSlots.map((o,k)=>k).filter(k=>ph[k]===Z),canTake=Z=>zPh(Z).every(k=>X.psp.includes(R[pSlots[k].ri].psp));
+      const j=mSlots.map((sl,k)=>k).filter(k=>R[mSlots[k].ri].el==='shadow'&&owner[k]&&canTake(owner[k])&&!CURSE_OF[fits.get(owner[k].id)[mSlots[k].ri]?.sp?.id])
+        .sort((a,b)=>zPh(owner[a]).length-zPh(owner[b]).length||(+starsOf(owner[a]))-(+starsOf(owner[b])))[0];
+      if(j===undefined)continue;const Z=owner[j],rj=mSlots[j].ri;
+      zPh(Z).forEach(k=>{ph[k]=X;});if(carry.has(Z.id)){carry.set(X.id,carry.get(Z.id));carry.delete(Z.id);}
+      fits.get(X.id)[rj]={...(fits.get(X.id)[rj]||{}),sp:spById('dark-gunner'),idx:dg,fallback:false};owner[j]=X;at.set(X.id,j);at.delete(Z.id);}}
   // ---- wynik
   const groups=[...new Set(phRi.map(i=>R[i].group))];
   const res=[...Array(teams)].map(()=>({mem:memRi.map(ri=>({role:R[ri],list:[]})),phases:groups.map(g=>({g,items:phRi.filter(i=>R[i].group===g).map(ri=>({role:R[ri],ri,list:[]}))}))}));
