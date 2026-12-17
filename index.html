@@ -4,59 +4,80 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maraton Raidów – NosTale</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#14161c;--pan:#1d2029;--pan2:#262a36;--tx:#e6e8ee;--mut:#9aa1b2;--acc:#e0a63a;--ok:#4caf7a;--bad:#d9534f;
---fire:#e2653c;--water:#3f8fe0;--light:#e8c74a;--shadow:#9a6ad8;--none:#888}
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
-header{padding:12px 18px;background:var(--pan);border-bottom:1px solid #333a48;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-header h1{font-size:18px;margin:0;color:var(--acc)}
-.lang{display:flex;gap:4px}.lang button{background:var(--pan2);color:var(--mut);border:1px solid #394055;border-radius:6px;padding:5px 9px;cursor:pointer;font:inherit;font-size:13px}
-.lang button.on{color:var(--tx);border-color:var(--acc)}
-nav button{background:none;border:0;color:var(--mut);padding:8px 12px;cursor:pointer;font-size:14px;border-radius:6px}
-nav button.on{background:var(--pan2);color:var(--tx)}
-main{padding:16px 18px;max-width:1300px;margin:auto}
+/* Kolory i krój jak na grafice składu: czarna zieleń, przygaszone złoto, Barlow / Barlow Condensed */
+:root{--bg:#0f1412;--pan:#151c19;--pan2:#1c2521;--line:#26312c;--line2:#34413a;--tx:#e6e1d3;--mut:#8f988f;--acc:#c9a55e;--ok:#6fae7f;--bad:#d0705f;
+--fire:#e2653c;--water:#3f8fe0;--light:#e8c74a;--shadow:#9a6ad8;--none:#888;--fc:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Barlow",system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:0 24px;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:28px;align-items:stretch;flex-wrap:wrap}
+header h1{margin:0;display:flex;align-items:center;gap:10px;font:700 22px/1 var(--fc);letter-spacing:.5px;text-transform:uppercase;color:var(--tx)}
+header h1 small{display:block;font:500 12px/1 "Barlow",sans-serif;letter-spacing:1.5px;color:var(--acc);margin-bottom:3px}
+header h1 canvas{width:34px;height:34px}
+.lang{display:flex;gap:2px;align-items:center}
+.lang button{background:none;color:var(--mut);border:0;padding:6px 8px;cursor:pointer;font:600 13px var(--fc);letter-spacing:1px}
+.lang button.on{color:var(--acc)}
+nav{display:flex;flex-wrap:wrap}
+nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:18px 12px 16px;cursor:pointer;font:600 15px/1 var(--fc);letter-spacing:1px;text-transform:uppercase}
+nav button:hover{color:var(--tx)}
+nav button.on{color:var(--tx);border-bottom-color:var(--acc)}
+main{padding:24px;max-width:1320px;margin:auto}
 .tab{display:none}.tab.on{display:block}
-.card{background:var(--pan);border:1px solid #2c3140;border-radius:10px;padding:14px;margin-bottom:14px}
-h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:12px 0 6px;color:var(--acc)}
-input,select,textarea{background:var(--pan2);color:var(--tx);border:1px solid #394055;border-radius:6px;padding:6px 8px;font:inherit}
+.card{background:var(--pan);border:1px solid var(--line);border-top:2px solid var(--acc);padding:16px 18px;margin-bottom:18px}
+h2{font:700 19px/1.2 var(--fc);letter-spacing:1px;text-transform:uppercase;color:var(--acc);margin:0 0 12px}
+h2 .small,h2 .mut{font-family:"Barlow",sans-serif;text-transform:none;letter-spacing:0}
+h3{font:700 15px var(--fc);letter-spacing:1px;text-transform:uppercase;margin:14px 0 6px;color:var(--acc)}
+p{max-width:110ch}
+code{font:13px ui-monospace,Consolas,monospace;background:var(--pan2);padding:1px 4px}
+input,select,textarea{background:var(--pan2);color:var(--tx);border:1px solid var(--line2);border-radius:2px;padding:6px 8px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc)}
+input[type=checkbox]{accent-color:var(--acc)}
 /* lista rozwijana: tło i kolor opcji muszą być ciemne jawnie, inaczej Windows pokazuje białe pole z niewidocznym tekstem */
-select option{background:#262a36;color:#e6e8ee}
-select#araid,select#praid{min-width:230px;background:#262a36;color:#e6e8ee}
+select option{background:#1c2521;color:#e6e1d3}
+select#araid,select#praid{min-width:230px;background:#1c2521;color:#e6e1d3}
 textarea{width:100%;min-height:70px}
-button.b{background:var(--acc);color:#1a1a1a;border:0;border-radius:6px;padding:7px 12px;font-weight:600;cursor:pointer}
-button.g{background:var(--pan2);color:var(--tx);border:1px solid #394055;border-radius:6px;padding:6px 10px;cursor:pointer}
-button.pinb{padding:1px 5px;opacity:.35;font-size:12px}button.pinb.on{opacity:1;border-color:var(--acc);background:#3a3420}
+button.b,button.g{font:600 14px/1 var(--fc);letter-spacing:.8px;text-transform:uppercase;border-radius:2px;padding:9px 14px;cursor:pointer}
+button.b{background:var(--acc);color:#14110a;border:1px solid var(--acc)}
+button.b:hover{background:#d9b773}
+button.g{background:none;color:var(--tx);border:1px solid var(--line2)}
+button.g:hover{border-color:var(--acc);color:var(--acc)}
+button.pinb{padding:2px 5px;opacity:.3;font-size:11px;text-transform:none;letter-spacing:0}button.pinb.on{opacity:1;border-color:var(--acc);background:#2b2616}
 button.x{background:none;border:0;color:var(--bad);cursor:pointer;font-size:16px}
+select.edsel{font-size:12px;padding:2px 4px;border-color:var(--line);color:var(--mut)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #2c3140;vertical-align:middle}
-th{color:var(--mut);font-weight:500;font-size:12px;text-transform:uppercase}
-.el{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;color:#111;font-weight:600}
-.el-fire{background:var(--fire)}.el-water{background:var(--water)}.el-light{background:var(--light)}.el-shadow{background:var(--shadow)}.el-none{background:var(--none)}
-.psp{display:inline-block;border-radius:4px;padding:0 6px;margin:1px;font-size:12px;font-weight:700;color:#111}
-.psp-ele{background:#5ec4b6}.psp-pri{background:#e58ad1}.psp-sec{background:#b6c25e}
-.tag{display:inline-block;background:#33394a;border-radius:4px;padding:0 6px;margin:1px;font-size:12px}
-.mut{color:var(--mut)}.small{font-size:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
-.team h2{display:flex;justify-content:space-between}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mut);font:600 13px var(--fc);letter-spacing:1px;text-transform:uppercase}
+.el{display:inline-flex;align-items:center;gap:5px;margin-left:6px;font-size:13px;color:var(--mut);white-space:nowrap}
+.el::before{content:"";width:8px;height:8px;background:var(--c,#888)}
+.el-fire{--c:var(--fire)}.el-water{--c:var(--water)}.el-light{--c:var(--light)}.el-shadow{--c:var(--shadow)}.el-none{--c:var(--none)}
+.psp{display:inline-block;padding:0 5px;margin:1px;font:600 13px/1.5 var(--fc);letter-spacing:.6px;text-transform:uppercase;color:var(--c,#ccc);border:1px solid color-mix(in srgb,var(--c,#ccc) 45%,transparent);white-space:nowrap}
+.psp-ele{--c:#5ec4b6}.psp-pri{--c:#e58ad1}.psp-sec{--c:#b6c25e}
+.tag{display:inline-block;padding:0 5px;margin:1px;font:600 13px/1.5 var(--fc);letter-spacing:.6px;text-transform:uppercase;color:var(--mut);border:1px solid var(--line2);white-space:nowrap}
+.mut{color:var(--mut)}.small{font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:18px}
+.team h2{display:flex;justify-content:space-between;align-items:baseline}
+.team td:first-child{width:1%;white-space:nowrap}
 .empty{color:var(--bad);font-style:italic}
 .chk label{margin-right:10px;white-space:nowrap;display:inline-block}
 .scroll{overflow-x:auto}
-.dropzone{border:2px dashed #46506a;border-radius:10px;padding:14px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-.dropzone.over{border-color:var(--acc);background:#2a2618}
-.pastebox{min-width:260px;padding:12px 16px;border:1px solid #46506a;border-radius:8px;background:var(--pan2);caret-color:transparent;cursor:pointer;font-weight:700;outline:none;max-height:48px;overflow:hidden}
+.dropzone{border:1px dashed var(--line2);padding:14px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.dropzone.over{border-color:var(--acc);background:#211d12}
+.pastebox{min-width:260px;padding:12px 16px;border:1px solid var(--line2);background:var(--pan2);caret-color:transparent;cursor:pointer;font-weight:600;outline:none;max-height:48px;overflow:hidden}
 .pastebox:empty::before{content:attr(data-ph)}
-.pastebox:focus{border-color:var(--acc);box-shadow:0 0 0 2px #e0a63a55}
+.pastebox:focus{border-color:var(--acc)}
 .pastebox:focus:empty::before{content:attr(data-ph2)}
-.pick{display:inline-flex;align-items:center;gap:6px;margin:4px;padding:8px 12px;border-radius:8px;border:1px solid #394055;background:var(--pan2);color:var(--tx);cursor:pointer;font:inherit;min-width:130px}
-.pick.on{border-color:var(--acc);background:#3a3220}.pick .medal{font-size:18px;width:22px}
-.livecard{border:2px solid var(--ok)}
-.warn{background:#3a2f17;border:1px solid #6b5422;padding:8px 10px;border-radius:6px;margin-bottom:10px}
+.pick{display:inline-flex;align-items:center;gap:6px;margin:4px;padding:8px 12px;border:1px solid var(--line2);background:var(--pan2);color:var(--tx);cursor:pointer;font:inherit;min-width:130px}
+.pick.on{border-color:var(--acc);background:#2b2616}.pick .medal{font-size:18px;width:22px}
+.livecard{border-top-color:var(--ok)}
+.warn{background:#251f12;border-left:3px solid var(--acc);padding:8px 12px;margin-bottom:10px}
 tr.off td{opacity:.4}
 </style>
 </head>
 <body>
 <header>
-  <h1>⚔ Maraton Raidów</h1>
+  <h1><canvas id="logo" width="68" height="68"></canvas><span><small>YGGDRASIL</small>Maraton raidów</span></h1>
   <nav>
     <button data-t="players" class="on">Gracze</button>
     <button data-t="assign">Skład</button>
@@ -74,26 +95,25 @@ tr.off td{opacity:.4}
 <section id="players" class="tab on">
   <div class="card">
     <h2>Szybkie dodawanie</h2>
-    <p class="mut small"><b>Zapisy z Discorda:</b> zaznacz wpisy na Discordzie (od <code>@Nick</code> do <code>Damage</code>), Ctrl+C i wklej tutaj — program odczyta nick, SP i PSP z emoji, preferowany żywioł i gwiazdki damage. Można wkleić całą listę naraz.<br>
-    Jedna linia = jeden gracz. Format: <b>Nick, SP główne, SP zapasowe..., psp: …</b><br>
-    Przykład: <code>Iorweth, dark gunner, scout, psp: ele</code> (pamiętaj: gracz bierze na rajd 1 PSP; jeśli ma kilka, wpisz wszystkie — program wybierze)<br>
-    PSP można wpisać jako grupę (<b>ele / pri / sec</b>, liczby <b>1/2/3</b>, <b>all</b> = wszystkie) albo nazwą karty (np. <i>freya, perti, harlequin</i>). Wielkość liter i literówki nie szkodzą. Opcjonalnie <code>żywioł: cień</code> nadpisuje żywioł gracza.</p>
+    <p class="mut small"><b>Z Discorda:</b> zaznacz zapisy od <code>@Nick</code> do <code>Damage</code>, skopiuj i wklej tutaj. Program odczyta z emoji nick, SP, PSP, żywioł i gwiazdki. Możesz wkleić całą listę naraz.<br>
+    <b>Ręcznie:</b> jeden gracz w linii, np. <code>Iorweth, dark gunner, scout, psp: ele</code>. Pierwsze SP to główne, kolejne zapasowe. Gracz bierze na rajd jedno PSP; jeśli ma kilka, wpisz wszystkie.<br>
+    PSP wpiszesz grupą (<code>ele</code>, <code>pri</code>, <code>sec</code>, <code>1/2/3</code>, <code>all</code>) albo nazwą karty (<code>freya</code>, <code>perti</code>). Literówki nie przeszkadzają. Dopisek <code>żywioł: cień</code> zmienia żywioł gracza.</p>
     <textarea id="quick" placeholder="Iorweth, dark gunner, seer, psp: pri, secondary, ele&#10;Geralt, berserker, renegade, psp: freya&#10;Kot, assassin, psp: perti"></textarea>
     <div class="row" style="margin-top:8px"><button class="b" id="quickAdd">Dodaj</button><span id="quickMsg" class="small mut"></span></div>
     <div id="emojiMap"></div>
   </div>
   <div class="card">
-    <h2>📷 Wklej screena wiadomości z gry</h2>
-    <p class="mut small">Zrób screena wiadomości (np. <code>Nick: serk 1 2 3 jinn</code>) i wklej go tutaj <b>Ctrl+V</b>, przeciągnij plik albo wybierz go z dysku. Liczby <b>1 / 2 / 3 = PRI / SEC / ELE</b>, <b>all</b> = wszystkie PSP. Na screenie może być cały czat — program wybierze tylko zapisy na rajd, a resztę (spam) pominie.
-    Przy pierwszym użyciu strona pobiera moduł do odczytu tekstu (potrzebny internet, ~10 MB, potem z pamięci przeglądarki).</p>
+    <h2>Wklej screena wiadomości z gry</h2>
+    <p class="mut small">Wklej screen czatu z gry (<b>Ctrl+V</b>), przeciągnij go albo wybierz plik. Zapis wygląda np. tak: <code>Nick: serk 1 2 3 jinn</code>, gdzie 1 / 2 / 3 to PRI / SEC / ELE, a all to wszystkie PSP. Spam z czatu program pominie.<br>
+    Za pierwszym razem strona pobiera ok. 10 MB modułu do czytania tekstu. Potem trzyma go w przeglądarce.</p>
     <div id="ocrDrop" class="dropzone">
       <div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij tu i wciśnij Ctrl+V" data-ph2="✔ Teraz wciśnij Ctrl+V"></div>
-      <button class="g" data-clip>📋 Wklej ze schowka</button>
+      <button class="g" data-clip>Wklej ze schowka</button>
       <span class="mut small">albo przeciągnij obrazek / wybierz plik:</span> <input type="file" id="ocrFile" accept="image/*">
     </div>
     <div class="row" style="margin-top:8px"><img id="ocrImg" style="max-width:100%;max-height:140px;display:none;border-radius:6px"></div>
     <div id="ocrStatus" class="small mut"></div>
-    <textarea id="ocrText" placeholder="Tu pojawi się odczytany tekst — popraw go, jeśli coś źle odczytało, i kliknij „Rozpoznaj”." style="display:none"></textarea>
+    <textarea id="ocrText" placeholder="Tu pojawi się odczytany tekst – popraw go, jeśli coś źle odczytało, i kliknij „Rozpoznaj”." style="display:none"></textarea>
     <div class="row" id="ocrBtns" style="display:none;margin-top:6px"><button class="g" id="ocrParse">Rozpoznaj graczy z tekstu</button></div>
     <div id="ocrPreview"></div>
   </div>
@@ -105,7 +125,7 @@ tr.off td{opacity:.4}
       <button class="g" id="allOn">Wszyscy obecni</button>
       <button class="g" id="allOff">Nikt obecny</button>
       <button class="g" id="addEmpty">+ Pusty gracz</button>
-      <button class="g" id="clearList" title="Nowy rajd: czyści listę. Gracze idą do archiwum (historia zostaje), a po ponownym zapisie wracają z SP/PSP.">🧹 Wyczyść listę (nowy rajd)</button>
+      <button class="g" id="clearList" title="Nowy rajd: czyści listę. Gracze idą do archiwum (historia zostaje), a po ponownym zapisie wracają z SP/PSP.">Wyczyść listę (nowy rajd)</button>
       <label class="small mut"><input type="checkbox" id="pArch"> pokaż archiwum (<span id="pArchN">0</span>)</label>
       <button class="g" id="fixNicks" title="Np. „Yarisu serk pri” → nick Yarisu, SP Berserker">Wyciągnij SP z nicków</button>
     </div>
@@ -123,12 +143,12 @@ tr.off td{opacity:.4}
       <label>Liczba drużyn: <input id="ateams" type="number" min="1" value="1" style="width:60px"></label>
       <label class="small"><input type="checkbox" id="aauto" checked> auto (ile się da z obecnych)</label>
       <button class="b" id="arun">Ułóż skład</button>
-      <button class="g" id="ademo" title="Przykładowy skład z PSP i SP — tylko podgląd, nie zmienia Twoich graczy">👁 Przykład</button>
+      <button class="g" id="ademo" title="Przykładowy skład z PSP i SP – tylko podgląd, nie zmienia Twoich graczy">Przykład</button>
       <button class="g" id="acopy">Kopiuj na Discorda</button>
-      <button class="g" id="aimg">🖼 Pobierz grafikę</button><button class="g" id="aimgc">📋 Kopiuj grafikę</button>
-      <button class="b" id="asave" style="background:var(--ok)">▶ Start maratonu</button>
+      <button class="g" id="aimg">Pobierz grafikę</button><button class="g" id="aimgc">Kopiuj grafikę</button>
+      <button class="b" id="asave" style="background:var(--ok);border-color:var(--ok)">Start maratonu</button>
       <label class="small" title="Gracze z lepszymi wynikami (top 3, oceny) mają pierwszeństwo, gdy chętnych jest więcej niż miejsc"><input type="checkbox" id="ahist"> pierwszeństwo wg historii</label>
-      <label class="small" title="Przy nadmiarze chętnych wchodzą wcześniej zapisani — o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)"><input type="checkbox" id="afirst"> kto pierwszy, ten lepszy</label>
+      <label class="small" title="Przy nadmiarze chętnych wchodzą wcześniej zapisani – o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)"><input type="checkbox" id="afirst"> kto pierwszy, ten lepszy</label>
     </div>
     <div id="ainfo" class="small mut"></div>
   </div>
@@ -139,7 +159,7 @@ tr.off td{opacity:.4}
 <!-- ============ RAJDY ============ -->
 <section id="raids" class="tab">
   <div class="card">
-    <div class="warn small">Składy domyślne to szablony do uzupełnienia — sprawdź na wiki Olympusa liczbę graczy, potrzebne role i żywioł bossa i popraw tutaj. Zapisuje się automatycznie.</div>
+    <div class="warn small">Składy domyślne to szablony do uzupełnienia – sprawdź na wiki Olympusa liczbę graczy, potrzebne role i żywioł bossa i popraw tutaj. Zapisuje się automatycznie.</div>
     <div class="row"><select id="rsel"></select><button class="g" id="rnew">+ Nowy rajd</button><button class="g" id="rdup">Duplikuj</button><button class="x" id="rdel" title="Usuń rajd">🗑</button></div>
     <div id="redit"></div>
   </div>
@@ -148,7 +168,7 @@ tr.off td{opacity:.4}
 <!-- ============ SP ============ -->
 <section id="sps" class="tab">
   <div class="card">
-    <div class="warn small">Żywioły i role SP wpisane z pamięci — zweryfikuj z wiki Olympusa. Tagi ról (np. <b>dd, support, debuff, tank, niewidka</b>) decydują, na jakie role w rajdzie dany SP się nadaje.</div>
+    <div class="warn small">Żywioły i role SP wpisane z pamięci – zweryfikuj z wiki Olympusa. Tagi ról (np. <b>dd, support, debuff, tank, niewidka</b>) decydują, na jakie role w rajdzie dany SP się nadaje.</div>
     <div id="pspInfo" style="margin-bottom:12px"></div>
     <div class="row"><button class="g" id="spAdd">+ Dodaj SP</button></div>
     <table><thead><tr><th>Nazwa</th><th>Klasa</th><th>Żywioł</th><th>Tagi ról (po przecinku)</th><th>Aliasy (skróty do szybkiego dodawania)</th><th></th></tr></thead>
@@ -159,7 +179,7 @@ tr.off td{opacity:.4}
 <!-- ============ DANE ============ -->
 <section id="history" class="tab">
   <div class="card">
-    <h2>Baza graczy — kto jest naprawdę dobry</h2>
+    <h2>Baza graczy – kto jest naprawdę dobry</h2>
     <p class="mut small">Punkty z top 3 (1. miejsce = 3 pkt, 2. = 2, 3. = 1). „% top 3” = w ilu rajdach gracz był w top 3. „🔭 Cudze” = miejsca w top 3 z rajdów, których nie hostowałeś (zakładka Top 3). „Śr. % dmg” = średni udział w obrażeniach z okienka Damage Meter (gdy gracz był w top 3). „💡 ★” = sugerowane gwiazdki po min. 3 rajdach: jak często gracz jest w top 3 w porównaniu z oczekiwaniami (w składzie 8 os. przeciętnie ~37%, w 20 os. ~15%). Kliknij nagłówek, by sortować.</p>
     <div class="scroll"><table id="rank"></table></div>
   </div>
@@ -168,13 +188,13 @@ tr.off td{opacity:.4}
 
 <section id="top3" class="tab">
   <div class="card">
-    <h2>📷 Top 3 z rajdu (gdy nie hostujesz)</h2>
-    <p class="mut small">Po rajdzie zrób wycinek okienka z obrażeniami (Win+Shift+S) i wklej tutaj <b>Ctrl+V</b> albo przeciągnij plik. Program odczyta 3 nicki — sprawdź je i kliknij <b>Zapisz</b> (albo Enter).
+    <h2>Top 3 z rajdu (gdy nie hostujesz)</h2>
+    <p class="mut small">Po rajdzie zrób wycinek okienka z obrażeniami (Win+Shift+S) i wklej tutaj <b>Ctrl+V</b> albo przeciągnij plik. Program odczyta 3 nicki – sprawdź je i kliknij <b>Zapisz</b> (albo Enter).
     Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.</p>
     <div class="row"><label>Rajd: <select id="t3raid"></select></label><label>Data: <input type="date" id="t3date"></label></div>
     <div id="t3Drop" class="dropzone">
       <div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij tu i wciśnij Ctrl+V" data-ph2="✔ Teraz wciśnij Ctrl+V"></div>
-      <button class="g" data-clip>📋 Wklej ze schowka</button>
+      <button class="g" data-clip>Wklej ze schowka</button>
       <span class="mut small">albo przeciągnij obrazek / wybierz plik:</span> <input type="file" id="t3File" accept="image/*">
     </div>
     <div class="row" style="margin-top:8px;align-items:flex-start"><img id="t3Img" style="max-width:320px;max-height:160px;display:none;border-radius:6px">
@@ -205,7 +225,7 @@ tr.off td{opacity:.4}
 </main>
 
 <script>
-/* Strażnik: każdy błąd JS pokazujemy na górze strony — bez tego strona wygląda na "pustą" i nie wiadomo dlaczego. */
+/* Strażnik: każdy błąd JS pokazujemy na górze strony – bez tego strona wygląda na "pustą" i nie wiadomo dlaczego. */
 window.addEventListener('error',e=>{
   try{
     let b=document.getElementById('__err');
@@ -233,7 +253,7 @@ const DEFAULT_PSP = {
        cards:['Akhenaton the Cursed Pharaoh'],alias:['akhenaton','akh','dog','pies','piesek','pharaoh','faraon','curse','nasus']},
   hip:{label:'Lucy / Cheongbi',extra:true,color:'#e0925a',desc:'Hip Swing: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +5% (Horned Club ma ten sam efekt)',
        cards:['Lucy (Hip Swing)','Cheongbi','Horned Club (S)'],alias:['lucy','cheongbi','cheong','hip','hipswing','hip swing','horned','hornedclub','horned club','club']},
-  jinn:{label:'Jinn',color:'#7fb2ff',desc:'Tylko MID — zbiera moby (nie jest debuffem)',cards:['Jinn'],alias:['jinn','dzin','dżin','djinn','jin']},
+  jinn:{label:'Jinn',color:'#7fb2ff',desc:'Tylko MID – zbiera moby (nie jest debuffem)',cards:['Jinn'],alias:['jinn','dzin','dżin','djinn','jin']},
   shadowfall:{label:'Ragnar / Nezarun',extra:true,color:'#8c7bd6',desc:'Shadowfall: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +10%',
        cards:['Ragnar (Shadowfall)','Nezarun'],alias:['ragnar','nezarun','neza','shadowfall','shadow fall','sf','viking','czaszka','skull']},
 };
@@ -253,7 +273,7 @@ const EN={'SKŁAD':'TEAM','DŹWIGNIE':'LEVERS','Dźwignia':'Lever','Dźwignia L1
   'Break Armor':'Break Armor','Support':'Support','Akhenaton (pies)':'Akhenaton','Akhenaton / Nasus (pies)':'Akhenaton / Nasus','Pozycja':'Position','Rola':'Role'};
 const en=t=>EN[t]??t;
 function realPsp(p,role){return role.psp==='+extra'?(p.psp.find(k=>PSP[k]?.extra)||''):role.psp;}
-function pspBadge(k){if(k==='+extra')return '<span class="psp" style="background:#ccc">dodatkowy</span>';const v=PSP[k];if(!v)return '';return `<span class="psp" style="background:${esc(v.color||'#aaa')}" title="${esc(v.cards.join(', ')+' — '+v.desc)}">${esc(v.label)}</span>`;}
+function pspBadge(k){if(k==='+extra')return '<span class="psp">dodatkowy</span>';const v=PSP[k];if(!v)return '';return `<span class="psp" style="--c:${esc(v.color||'#aaa')}" title="${esc(v.cards.join(', ')+' – '+v.desc)}">${esc(v.label)}</span>`;}
 
 const DEFAULT_SPS = [
  // Wojownik
@@ -294,7 +314,7 @@ function defaultAliases(n){
 
 const armaRoles=()=>[
   // DD na Armę (boss światło): najpierw SP mroku (×3). Gdy gracz nie ma żadnego SP mroku,
-  // wchodzi Berserker (mrok, dd) — nie Warrior (ogień), bo ogień na światło nie ma premii.
+  // wchodzi Berserker (mrok, dd) – nie Warrior (ogień), bo ogień na światło nie ma premii.
   {group:'',name:'Damage Dealer',count:12,tags:['dd'],sps:[],spsFallback:['berserker'],elPref:'shadow',psp:''},
   {group:'START',name:'PRI',count:1,tags:[],sps:['berserker'],psp:'pri',task:'BA'},
   {group:'START',name:'SEC',count:1,tags:[],sps:[],spsPref:['dark-gunner'],psp:'sec',task:''},
@@ -364,7 +384,7 @@ function bestEls(bossEl){
 }
 /* ===== KLĄTWY (update „The Four Curses”, 13.12.2026) =====
    Każda klasa ma wspólną klątwę (5Lv, 15 s, def -3, odp. -6, +10% kryt), cztery różne się stackują. CD 30 s dla wszystkich,
-   więc jedna osoba trzyma klątwę przez połowę czasu — druga (+15 s) daje ciągłość. Renegade stracił debuff. */
+   więc jedna osoba trzyma klątwę przez połowę czasu – druga (+15 s) daje ciągłość. Renegade stracił debuff. */
 const CURSES={
   N:{name:'North',cls:'Mag',sps:['holy-mage','dark-gunner','tide-lord','voodoo-priest','fire-storm']},
   E:{name:'East',cls:'Wojownik',sps:['warrior','crusader','berserker','battle-monk','dragon-knight']},
@@ -373,26 +393,26 @@ const CURSES={
 const CURSE_OF=Object.fromEntries(Object.entries(CURSES).flatMap(([k,v])=>v.sps.map(id=>[id,k])));
 const CURSE_SPS=Object.values(CURSES).flatMap(v=>v.sps);
 const CT1='#1',CT2='#2';
-// Crusher (~2:30): klątwa nie tylko na bossie — dwie osoby z tą samą klątwą w teamie dzielą się etapami (CD 30 s), sama osoba rzuca co CD
+// Crusher (~2:30): klątwa nie tylko na bossie – dwie osoby z tą samą klątwą w teamie dzielą się etapami (CD 30 s), sama osoba rzuca co CD
 const CRUSH_C1='Start mobs / Platform mobs / Phase 1 / Phase 3',CRUSH_C2='Start mini / Platform mini / Phase 2';
 const CRUSH_CURSE={1:['every cooldown (from Start mobs)'],2:[CRUSH_C1,CRUSH_C2],
   3:['Start mobs / Platform mobs / Phase 1','Start mini / Platform mini / Phase 2','Start mobs / Platform mini / Phase 3']};
-const curseLegend=tasks=>tasks.some(t=>/#2\b/.test(t))?'#1 / #2 — curse: #1 casts first, #2 casts when the #1 curse wears off (15 s)':'';   // #2 rzuca, gdy klątwa #1 spadnie (trwa 15 s, CD 30 s) — legenda na grafice   // 1. rzuca, gdy ma skill; 2. — gdy klątwa 1. spadnie (trwa 15 s, CD 30 s)
+const curseLegend=tasks=>tasks.some(t=>/#2\b/.test(t))?'#1 / #2 – curse: #1 casts first, #2 casts when the #1 curse wears off (15 s)':'';   // #2 rzuca, gdy klątwa #1 spadnie (trwa 15 s, CD 30 s) – legenda na grafice   // 1. rzuca, gdy ma skill; 2. – gdy klątwa 1. spadnie (trwa 15 s, CD 30 s)
 const curseRow=(C,group,task,extra)=>({group,name:'Curse',count:1,tags:[],sps:CURSES[C].sps.slice(),psp:'',task,taskSolo:task==='#1'||task==='#2'?'':undefined,curse:C,...(extra||{})});
 // jeden boss: wszystkie 4 klątwy; 1. osoba obowiązkowo, 2. (+15 s, ciągłość) jeśli jest kim obsadzić
 const curseBlock=(group,elPref)=>['N','E','S','W'].flatMap(C=>[curseRow(C,group,CT1,{elPref}),curseRow(C,group,CT2,{elPref,optional:true})]);
-// Arma (rajd ~30 s): jak dotąd — PSP na bossie + BA Berserkera (Break Armour nakłada teraz Curse of the East), Berserker na START.
+// Arma (rajd ~30 s): jak dotąd – PSP na bossie + BA Berserkera (Break Armour nakłada teraz Curse of the East), Berserker na START.
 // Pozostałe klątwy tylko opcjonalnie i tylko z SP mroku (nikt nie zmienia żywiołu dla klątwy): DG/Voodoo, Fog Hunter, Master Wolf.
-// Break Armour już nie istnieje — Berserker rzuca Curse (East): na START (PRI) i na bossie (najsłabszy). Wewnętrznie dalej task 'BA'.
-// Pozostałe klątwy: sekcja CURSES liczona z gotowego składu (annotateRes) — kto i w której fazie (1 rzut na rajd, CD 30 s).
-// Dodatkowe PSP jak w szablonie z bota: MID — Akhenaton i Ragnar/Nezarun, BOSS — Ragnar/Nezarun i Lucy; na START Lucy tylko przy mocnym składzie (L1).
+// Break Armour już nie istnieje – Berserker rzuca Curse (East): na START (PRI) i na bossie (najsłabszy). Wewnętrznie dalej task 'BA'.
+// Pozostałe klątwy: sekcja CURSES liczona z gotowego składu (annotateRes) – kto i w której fazie (1 rzut na rajd, CD 30 s).
+// Dodatkowe PSP jak w szablonie z bota: MID – Akhenaton i Ragnar/Nezarun, BOSS – Ragnar/Nezarun i Lucy; na START Lucy tylko przy mocnym składzie (L1).
 const armaRolesC=()=>armaRoles().flatMap(x=>{
   if(x.task==='BA')return [{...x,name:x.psp?x.name:'Curse',taskShow:'Curse'}];
   if(x.psp==='+extra'&&x.group==='MID')return [['Akhenaton','akh'],['Ragnar / Nezarun','shadowfall']].map(([n,k])=>({group:'MID',name:n,count:1,tags:[],sps:[],psp:k,task:'',optional:true}));
   if(x.psp==='+extra'&&x.group==='BOSS')return [['Ragnar / Nezarun','shadowfall'],['Lucy / Cheongbi','hip']].map(([n,k])=>({group:'BOSS',name:n,count:1,tags:[],sps:[],psp:k,task:'',optional:true}));
   if(x.group==='START'&&x.psp==='ele')return [x,{group:'START',name:'Lucy / Cheongbi',count:1,tags:[],sps:[],psp:'hip',task:'',optional:true,strongOnly:true}];
   return [x];});
-const NZ={elPref:'light',tagsFallback:['dd'],spsNot:['warrior']};   // brak SP z klątwą → zwykły DD (awaryjnie); Warrior tylko jeden — na voke
+const NZ={elPref:'light',tagsFallback:['dd'],spsNot:['warrior']};   // brak SP z klątwą → zwykły DD (awaryjnie); Warrior tylko jeden – na voke
 const nezaRolesC=()=>[
   curseRow('N','',W1,NZ),curseRow('N','',W2,NZ),
   curseRow('E','',W1,{...NZ,spsNot:[],spsPref:['warrior'],vokeWar:true}),curseRow('E','',W2,NZ),
@@ -400,7 +420,7 @@ const nezaRolesC=()=>[
   curseRow('W','',W1,NZ),curseRow('W','',W2,NZ),
   {group:'',name:'Damage Dealer',count:7,tags:['dd'],sps:[],psp:'',spsNot:['warrior']},
   ...nezaRoles().filter(x=>x.group==='PSP')];
-// Crusher: klątwy rozdzielone po teamach (jak PSP) — każdy na swojej wyspie rzuca klątwę swojego SP; voke Warriora zostaje
+// Crusher: klątwy rozdzielone po teamach (jak PSP) – każdy na swojej wyspie rzuca klątwę swojego SP; voke Warriora zostaje
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task})))];
 // Voke na wyspie (przez portal nie przejdzie nikt z innego żywiołu): Warrior z teamu zastępuje Jinna, bez Warriora voke robi Jinn
@@ -409,16 +429,16 @@ const CURSE_V=12;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,armaCurse:true,note:'START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: PRI/SEC/ELE/Jinn + Akhenaton + Ragnar. BOSS: PRI/SEC/ELE + Ragnar + Lucy + Curse (najsłabszy Berserker). Klątwy rozpisane w CURSES.'},
   'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: + Akhenaton, Ragnar. BOSS: + Ragnar, Lucy, Curse (najsłabszy Berserker).'},
-  'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie; na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke na każdej wyspie: Warrior z teamu zamiast Jinna, bez Warriora — Jinn.'},
-  'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny — DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Runnerzy (dowolne SP, słabi, bez SP światła z klątwą): L1 → L2 i L3 + portal; Warrior robi L1 → Voke MID → L2.'},
+  'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie; na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke na każdej wyspie: Warrior z teamu zamiast Jinna, bez Warriora – Jinn.'},
+  'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny – DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Runnerzy (dowolne SP, słabi, bez SP światła z klątwą): L1 → L2 i L3 + portal; Warrior robi L1 → Voke MID → L2.'},
 };
 function curseRaid(d){const p=CURSE_PATCH[d.id];if(!p)return clone(d);return {...clone(d),...p,roles:p.roles(),cV:CURSE_V};}
 // Żywioł bossa wg tabeli: arma jest ŚWIATŁA (bijemy mrokiem ×3), Nezarun i Kirollas/Fernon wodne, Carno ogniste.
 const DEFAULT_RAIDS = [
  {id:'giant-arma',tplV:4,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
  {id:'ultimate-arma',tplV:4,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
- {id:'elemental',tplV:6,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) — nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.',roles:elemRoles()},
- {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny — DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
+ {id:'elemental',tplV:6,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.',roles:elemRoles()},
+ {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny – DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
 ];
 
 /* ===================== STAN ===================== */
@@ -565,9 +585,9 @@ function parseChat(line){
   // ocena "czy to zapis na rajd": dokładne SP mocno, PSP lekko, nieznane słowa odejmują
   const score=spExact*3+spFuzzy+Math.min(pspN,4)-unknown.length*1.5;
   let signup=((spExact+spFuzzy)>0&&score>=2)||(pspN>0&&!unknown.length);   // samo PSP (np. "123 neza") też jest zapisem
-  // linia ze statusem / rolą (np. „Giant Arma DD”, „Army DD”, „mid”, „zapis”) nie jest zgłoszeniem — inaczej brakujący
+  // linia ze statusem / rolą (np. „Giant Arma DD”, „Army DD”, „mid”, „zapis”) nie jest zgłoszeniem – inaczej brakujący
   // przecinek skleiłby dwóch graczy w jednej linii. Takie linie pokazujemy na liście „pominiętych”, żeby dało się je dodać ręcznie.
-  // skróty ról pisane po nicku ("Nick Giant Arma DD", "Nick army dps") NIE są SP — inaczej trafiają do "pominiętych"
+  // skróty ról pisane po nicku ("Nick Giant Arma DD", "Nick army dps") NIE są SP – inaczej trafiają do "pominiętych"
   // i przez brak przecinka zjadają kolejnego gracza z listy
   const roleAbbr=new Set(["dd","dps","tank","heal","healer","sup","supp","support","debuf","debuff","mid","army","arma","giant","ultimate","start","boss","pt","ba"]);
   for(const w of (msg||"").split(/[\s,]+/)){const nw=norm(w);if(roleAbbr.has(nw)){const at=unknown.indexOf(w);if(at>=0)unknown.splice(at,1);}}
@@ -595,10 +615,10 @@ function parseDiscord(text){
   const blocks=[];let cur=null;
   for(const raw of text.split('\n')){
     const line=raw.trim();if(!line)continue;
-    // nick: po "@" albo po ikonce 👤 (gracze bez wzmianki na Discordzie) — do spacji ideograficznej / emoji klasy
+    // nick: po "@" albo po ikonce 👤 (gracze bez wzmianki na Discordzie) – do spacji ideograficznej / emoji klasy
     const at=line.match(/(?:@|👤\s*)([^　\t]+?)(?=　|\t|\s{2,}|\s[\p{Extended_Pictographic}]|$)/u);
     if(at){cur={p:{id:uid(),name:at[1].trim(),sps:[],el:'',psp:[],tags:[],active:true},unknown:[]};
-      // klasa postaci z nagłówka (⚔️ Swordsman / 🏹 Archer / 🔮 Mage / 🥋 Martial Artist) — do ostrzeżeń o niezgodnych SP
+      // klasa postaci z nagłówka (⚔️ Swordsman / 🏹 Archer / 🔮 Mage / 🥋 Martial Artist) – do ostrzeżeń o niezgodnych SP
       const clsM=line.match(/\b(Swordsman|Archer|Mage|Martial\s*Artist)\b/i);
       if(clsM){const map={swordsman:'Wojownik',archer:'Łucznik',mage:'Mag'};const k=clsM[1].toLowerCase().replace(/\s+/g,' ');
         cur.p.cls=map[k]||(k==='martial artist'?'Mistrz Walki':'');}
@@ -621,7 +641,7 @@ function parseDiscord(text){
 function renderEmojiMap(list){
   if(!list.length){$('#emojiMap').innerHTML='';return;}
   const opts='<option value="">— wybierz —</option><optgroup label="SP">'+S.sps.map(x=>`<option value="sp:${x.id}">${esc(x.name)}</option>`).join('')+
-    '</optgroup><optgroup label="PSP">'+Object.entries(PSP).map(([k,v])=>`<option value="psp:${k}">${esc(v.label)}</option>`).join('')+'</optgroup><option value="skip">(pomiń — to nie SP/PSP)</option>';
+    '</optgroup><optgroup label="PSP">'+Object.entries(PSP).map(([k,v])=>`<option value="psp:${k}">${esc(v.label)}</option>`).join('')+'</optgroup><option value="skip">(pomiń – to nie SP/PSP)</option>';
   $('#emojiMap').innerHTML=`<details class="small mut" style="margin-top:6px"><summary>Pominięto nieznane emoji: ${list.length} (opcjonalnie: przypisz je do SP/PSP)</summary>
     ${list.map(n=>`<div class="row" style="margin:4px 0"><code>:${esc(n)}:</code> → <select data-emoji="${esc(n)}">${opts}</select></div>`).join('')}
     <div>Po przypisaniu kliknij „Dodaj” jeszcze raz.</div></details>`;
@@ -689,7 +709,7 @@ function fitsText(p){
     const good=(ro.spsPref||[]).includes(c.sp?.id)||(r.prefEl&&(ro.tags||[]).includes('dd')&&c.sp?.el===r.prefEl);
     if(!names.some(x=>x.nm===nm))names.push({nm,good,fb:c.fallback});}
   const special=names.filter(x=>!/^Damage Dealer$/.test(x.nm));
-  if(!names.length)return '<span style="color:var(--bad)">nic — brak pasującego SP/PSP</span>';
+  if(!names.length)return '<span style="color:var(--bad)">nic – brak pasującego SP/PSP</span>';
   return names.map(x=>`<span class="tag" style="white-space:nowrap;${x.good?'outline:1px solid var(--ok)':''}${x.fb?';opacity:.6':''}">${esc(x.nm)}${x.good?' ★':''}</span>`).join(' ');
 }
 /* ===================== POLE DO WKLEJANIA OBRAZKA ===================== */
@@ -705,7 +725,7 @@ function setupPasteZone(zone,handler){
     if(it){e.preventDefault();handler(it.getAsFile());return;}
     const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));
     if(f){e.preventDefault();handler(f);return;}
-    // starsze przeglądarki: obrazek ląduje w polu jako <img> — odczytaj go stamtąd
+    // starsze przeglądarki: obrazek ląduje w polu jako <img> – odczytaj go stamtąd
     setTimeout(()=>{const img=box.querySelector('img');clean();
       if(img&&img.src)fetch(img.src).then(r=>r.blob()).then(b=>handler(new File([b],'wklejony.png',{type:b.type||'image/png'}))).catch(()=>alert('W schowku nie ma obrazka.'));
       else alert('W schowku nie ma obrazka. Zrób wycinek (Win+Shift+S) i spróbuj jeszcze raz.');},50);
@@ -760,7 +780,7 @@ async function ocrFile(file){
     $('#ocrText').value=data.text.trim();$('#ocrText').dataset.force='[]';$('#ocrText').style.display='';$('#ocrBtns').style.display='';
     $('#ocrStatus').textContent='Gotowe. Sprawdź tekst poniżej (popraw literówki, jeśli są) i zaznacz, kogo dodać.';
     ocrParse();
-  }catch(e){$('#ocrStatus').innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> — możesz też przepisać wiadomość do pola poniżej.';
+  }catch(e){$('#ocrStatus').innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> – możesz też przepisać wiadomość do pola poniżej.';
     $('#ocrText').style.display='';$('#ocrBtns').style.display='';}
 }
 let ocrRows=[],ocrAll=[];
@@ -775,7 +795,7 @@ function ocrParse(){
   if(!ocrRows.length){$('#ocrPreview').innerHTML='<p class="mut small">Nie znalazłem w tekście żadnego zapisu (SP / PSP). Popraw tekst i kliknij „Rozpoznaj”.</p>'+skipHtml;return;}
   $('#ocrPreview').innerHTML=`<table style="margin-top:8px"><thead><tr><th>Dodaj</th><th>Nick</th><th>SP</th><th>PSP</th><th>Nie rozpoznano</th></tr></thead><tbody>${
     ocrRows.map((r,i)=>{const exP=findPlayer(r.p.name);if(exP)r.p.name=exP.name;const ex=!!exP;
-      return `<tr data-oi="${i}"><td><input type="checkbox" data-ochk checked></td><td><input data-oname value="${esc(r.p.name)}" style="width:130px">${ex?' <span class="small mut">(już jest — uzupełnię)</span>':''}</td>
+      return `<tr data-oi="${i}"><td><input type="checkbox" data-ochk checked></td><td><input data-oname value="${esc(r.p.name)}" style="width:130px">${ex?' <span class="small mut">(już jest – uzupełnię)</span>':''}</td>
       <td>${r.p.sps.map(id=>`<span class="tag">${esc(spById(id)?.name)} ${elBadge(spById(id)?.el)}</span>`).join(' ')||'<span style="color:var(--bad)">brak</span>'}</td>
       <td>${r.p.psp.map(pspBadge).join(' ')||'—'}</td><td class="small" style="color:var(--bad)">${esc(r.unknown.join(', '))}</td></tr>`;}).join('')}</tbody></table>
     <div class="row" style="margin-top:8px"><button class="b" id="ocrAdd">Dodaj zaznaczonych</button></div>`+skipHtml;
@@ -897,8 +917,8 @@ async function t3Ocr(file){
     $('#t3Img').src=r.url;$('#t3Img').style.display='';$('#t3Text').textContent=r.text;
     t3Fill(r.rows.map(x=>x||{name:'',dmg:null}));
     const n=r.rows.filter(Boolean).length;
-    $('#t3Status').textContent=n===3?'Sprawdź nicki i kliknij „Zapisz” (Enter).':n?'Odczytałem tylko część nicków — uzupełnij brakujące i kliknij „Zapisz”.':'Nie odczytałem nicków — wpisz je ręcznie.';
-  }catch(e){$('#t3Status').innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> — wpisz nicki ręcznie.';}
+    $('#t3Status').textContent=n===3?'Sprawdź nicki i kliknij „Zapisz” (Enter).':n?'Odczytałem tylko część nicków – uzupełnij brakujące i kliknij „Zapisz”.':'Nie odczytałem nicków – wpisz je ręcznie.';
+  }catch(e){$('#t3Status').innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> – wpisz nicki ręcznie.';}
 }
 function t3Session(){
   const raid=S.raids.find(r=>r.id===$('#t3raid').value),date=$('#t3date').value||new Date().toISOString().slice(0,10);
@@ -916,7 +936,7 @@ function t3Save(){
     return p.id;});
   const se=t3Session();se.runs.push({top:ids,dmg:t3Dmg.slice(),pct:t3Pct.slice()});ids.forEach(id=>{if(id&&!se.team.includes(id))se.team.push(id);});
   save();document.querySelectorAll('[data-t3]').forEach(i=>i.value='');t3Dmg=[null,null,null];$('#t3Hint').innerHTML='';
-  $('#t3Img').style.display='none';$('#t3Text').textContent='';$('#t3Status').innerHTML='<span style="color:var(--ok)">Zapisano ✔ — wklej kolejny screen.</span>';
+  $('#t3Img').style.display='none';$('#t3Text').textContent='';$('#t3Status').innerHTML='<span style="color:var(--ok)">Zapisano ✔ – wklej kolejny screen.</span>';
   renderTop3();$('#t3Drop .pastebox').focus();
 }
 function renderTop3(){
@@ -926,9 +946,9 @@ function renderTop3(){
   $('#t3names').innerHTML=S.players.map(p=>`<option value="${esc(p.name)}">`).join('');
   const obs=(S.history||[]).filter(x=>x.observed);
   $('#t3Count').textContent=`(${obs.reduce((a,x)=>a+x.runs.length,0)})`;
-  $('#t3List').innerHTML=obs.length?obs.map(se=>`<div data-t3se="${se.id}" style="margin-bottom:10px"><b>${esc(se.date)} — ${esc(se.raid)}</b> <span class="mut small">(${se.runs.length} rajdów)</span>
+  $('#t3List').innerHTML=obs.length?obs.map(se=>`<div data-t3se="${se.id}" style="margin-bottom:10px"><b>${esc(se.date)} – ${esc(se.raid)}</b> <span class="mut small">(${se.runs.length} rajdów)</span>
     <table style="width:auto">${se.runs.map((r,i)=>`<tr data-t3i="${i}"><td class="mut">#${i+1}</td>${r.top.map((id,k)=>`<td>${['🥇','🥈','🥉'][k]} ${id?esc(pname(id)):'—'}${r.dmg?.[k]?` <span class="mut small">${typeof r.dmg[k]==='number'?r.dmg[k].toLocaleString('pl-PL'):esc(r.dmg[k])}</span>`:''}</td>`).join('')}<td><button class="x" data-t3del>×</button></td></tr>`).join('')}</table></div>`).join('')
-    :'<p class="mut small">Brak — wklej pierwszy screen powyżej.</p>';
+    :'<p class="mut small">Brak – wklej pierwszy screen powyżej.</p>';
 }
 $('#t3Save').onclick=t3Save;
 $('#t3Clear').onclick=()=>{document.querySelectorAll('[data-t3]').forEach(i=>i.value='');t3Dmg=[null,null,null];t3HintUpd();};
@@ -957,13 +977,13 @@ function renderPlayers(){
   $('#ptable').innerHTML=list.map(p=>`<tr class="${p.active&&!p.archived?'':'off'}" data-id="${p.id}">
     <td>${p.archived?`<button class="g" data-restore title="Przywróć na listę">↩</button>`:`<input type="checkbox" data-f="active" ${p.active?'checked':''}>`}</td>
     <td>${ord.has(p.id)?`<span class="small mut" title="Kolejność zapisu">#${ord.get(p.id)+1}</span> `:''}<input data-f="name" value="${esc(p.name)}" style="width:120px">${spNote(p)}<div class="small" style="margin-top:3px">${starsSelect(p,'data-f="stars"')}${suggBtn(p,HS)}${p.prefEl?`<span title="Preferowany żywioł (z Discorda)">${elBadge(p.prefEl)}</span>`:''}</div></td>
-    <td class="small" ${playerClass(p).includes('/')?'style="color:var(--bad)" title="SP z różnych klas — to na pewno ta sama postać?"':''}>${esc(playerClass(p))}</td>
+    <td class="small" ${playerClass(p).includes('/')?'style="color:var(--bad)" title="SP z różnych klas – to na pewno ta sama postać?"':''}>${esc(playerClass(p))}</td>
     ${[0,1].map(i=>{const sp=spById(p.sps[i]);return `<td style="white-space:nowrap"><select data-f="sp${i}" style="width:140px" ${i&&!p.sps[0]?'disabled':''}>${spOptions(p.sps[i]||'').replace('+ SP…','—')}</select> ${sp?elBadge(sp.el):''}${i===1&&p.sps.length>2?` <span class="mut small" title="${esc(p.sps.slice(2).map(id=>spById(id)?.name).join(', '))}">+${p.sps.length-2}</span>`:''}</td>`;}).join('')}
     <td><select data-f="el"><option value="">auto (${ELS[spById(p.sps[0])?.el||'none']})</option>${Object.entries(ELS).map(([k,v])=>`<option value="${k}" ${p.el===k?'selected':''}>${v}</option>`).join('')}</select></td>
     <td class="chk" style="min-width:260px;max-width:420px">${Object.keys(PSP).map(k=>`<label title="${esc(PSP[k].desc)}"><input type="checkbox" data-psp="${k}" ${p.psp.includes(k)?'checked':''}> ${esc(PSP[k].label)}</label>`).join('')}</td>
     <td class="small" style="min-width:230px;max-width:320px">${fitsText(p)}</td>
     <td><input data-f="tags" value="${esc(p.tags.join(' '))}" placeholder="opcjonalnie" style="width:100px"></td>
-    <td><button class="x" data-del>×</button></td></tr>`).join('')||'<tr><td colspan="10" class="mut">Brak graczy — dodaj kogoś wyżej.</td></tr>';
+    <td><button class="x" data-del>×</button></td></tr>`).join('')||'<tr><td colspan="10" class="mut">Brak graczy – dodaj kogoś wyżej.</td></tr>';
 }
 $('#ptable').addEventListener('change',e=>{
   const tr=e.target.closest('tr');if(!tr)return;const p=S.players.find(x=>x.id===tr.dataset.id);if(!p)return;
@@ -1003,7 +1023,7 @@ $('#pArch').onchange=renderPlayers;
 $('#allOn').onclick=()=>{S.players.forEach(p=>{if(!p.archived)p.active=true;});save();renderPlayers();};
 $('#allOff').onclick=()=>{S.players.forEach(p=>{if(!p.archived)p.active=false;});save();renderPlayers();};
 $('#fixNicks').onclick=()=>{let n=0;const bad=[];for(const p of S.players){if(splitNick(p))n++;else if(!p.sps.length)bad.push(p.name);}
-  save();renderPlayers();alert(`Poprawiono ${n} graczy.`+(bad.length?`\nNie rozpoznano SP u: ${bad.join(', ')} — dodaj SP z listy „+ SP…”.`:''));};
+  save();renderPlayers();alert(`Poprawiono ${n} graczy.`+(bad.length?`\nNie rozpoznano SP u: ${bad.join(', ')} – dodaj SP z listy „+ SP…”.`:''));};
 $('#addEmpty').onclick=()=>{S.players.push({id:uid(),name:'Nowy',sps:[],el:'',psp:[],tags:[],active:true,signedAt:signStamp()});save();renderPlayers();};
 
 /* ===================== ALGORYTM PRZYDZIAŁU ===================== */
@@ -1017,7 +1037,7 @@ function eligibleSp(p,role){
 }
 function eligibleSpCore(p,role){
   const tags=role.tags||[],sps=role.sps||[];
-  const elOk=sp=>!!sp&&(!role.el||sp.el===role.el)&&!(role.spsNot||[]).includes(sp.id);   // np. Fire Team: tylko SP ognia; spsNot — tym SP nie na tę pozycję
+  const elOk=sp=>!!sp&&(!role.el||sp.el===role.el)&&!(role.spsNot||[]).includes(sp.id);   // np. Fire Team: tylko SP ognia; spsNot – tym SP nie na tę pozycję
   const firstOk=()=>{for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(elOk(sp))return {sp,idx:i};}return null;};
   const playerTagOk=tags.some(t=>p.tags.includes(t));
   for(let i=0;i<p.sps.length;i++){
@@ -1057,7 +1077,7 @@ function signupBonus(p){if(!SIGNUP||!SIGNUP.size)return 0;const r=SIGNUP.get(p.i
 function histBonus(p){const x=HIST?.[p.id];if(!x)return 0;return x.share*4+(x.avg!=null?(x.avg-3)*0.8:0);}
 function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (przy wyborze, GDZIE stoi gracz, który i tak jest w składzie)
   let s=10-cand.idx*3;                       // preferuj główne SP
-  // kolejność zapisów / historia decydują, KTO wchodzi do składu — nie, kto dostaje które zadanie w fazach
+  // kolejność zapisów / historia decydują, KTO wchodzi do składu – nie, kto dostaje które zadanie w fazach
   // (w rajdach ze składem wszyscy z zadaniami i tak już są w drużynie; tu liczą się gwiazdki, SP i PSP)
   const taskOnly=role.group&&raid.roles.some(r=>!r.group);
   if(!taskOnly){if(S.useHist)s+=histBonus(p);s+=signupBonus(p);}
@@ -1067,24 +1087,24 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   // deklarowany damage (gwiazdki z Discorda): mocni na DD, słabsi na supporty / debuffy z SP
   {const st=starsOf(p)-3,tags=role.tags||[];
     if(tags.includes('dd'))s+=st*0.4;          // przy DD gwiazdki tylko lekko (o składzie decyduje kolejność zapisów)
-    else if(role.curse||(role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;   // debuffy i klątwy — słabsi gracze, czyste DD — mocniejsi
+    else if(role.curse||(role.sps||[]).length||tags.some(t=>t!=='dd'))s-=st*1.2;   // debuffy i klątwy – słabsi gracze, czyste DD – mocniejsi
     if(role.task==='BA'&&!role.psp)s-=st*3;   // samo Break Armor (boss) zabiera czas na bicie -> słabszy Berserker
     if(role.task==='BA'&&role.psp)s+=st*2.4;}   // PRI na starcie (bot, 3 osoby): Berserker ma tam mocno bić -> mocniejszy
   if(raid.prefTag&&cand.sp?.tags?.includes(raid.prefTag))s+=3;   // np. SP z debuffami
   // rola woli konkretny żywioł SP (np. DD na Armę -> mrok): mocno ponad kolejność zapisu i gwiazdki
   if(!noEl&&role.elPref&&cand.sp?.el===role.elPref)s+=25;
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;
-  if(role.vokeWar&&cand.sp?.id==='warrior')s+=15;   // jeden Warrior na voke — ważniejszy niż gwiazdki
-  if((role.spsAvoid||[]).includes(cand.sp?.id))s-=40;   // np. Scout na L1 (ma robić L2/L3) — tylko gdy nie ma nikogo innego   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
+  if(role.vokeWar&&cand.sp?.id==='warrior')s+=15;   // jeden Warrior na voke – ważniejszy niż gwiazdki
+  if((role.spsAvoid||[]).includes(cand.sp?.id))s-=40;   // np. Scout na L1 (ma robić L2/L3) – tylko gdy nie ma nikogo innego   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
-  // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) — musi przebić różnicę kolejności zapisu i gwiazdek,
+  // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) – musi przebić różnicę kolejności zapisu i gwiazdek,
   // inaczej gracz z 4 SP dostaje pierwsze pasujące SP (np. Ranger/woda) zamiast mroku (Fog Hunter)
-  // mnożnik z tabeli obrażeń: mrok na światło x3, woda na ogień x2, reszta x1.5 — im większy, tym mocniej premia
+  // mnożnik z tabeli obrażeń: mrok na światło x3, woda na ogień x2, reszta x1.5 – im większy, tym mocniej premia
   const isDD=((role.tags||[]).includes('dd')||!!role.curse)&&!noEl;   // klątwę rzuca się SP, którym się bije -> liczy się żywioł   // żywioł liczy się tylko tam, gdzie się zadaje obrażenia (DD), nie przy PSP / dźwigniach / BA
   if(isDD){const mult=(EL_DMG[el]&&EL_DMG[el][raid.bossEl])||(el===raid.prefEl?1.5:1);
    s+=Math.round((mult-1)*30);}    // żywioł skuteczny na bossa (dla DD ważniejszy niż kolejność zapisów)
   if(cand.byTag)s+=2;
-  // żywioł wprost podany w roli (np. FIRE TEAM): rola pilnuje tylko, że gracz MA takie SP — o wyborze SP decyduje
+  // żywioł wprost podany w roli (np. FIRE TEAM): rola pilnuje tylko, że gracz MA takie SP – o wyborze SP decyduje
   // to, czym gra w składzie (role.el ustawia się dalej z tego SP), więc nie mieszaj do tego jego innych SP
   if(isDD&&!role.el&&raid.bossEl&&raid.bossEl!=='none'&&!(EL_DMG[el]&&EL_DMG[el][raid.bossEl]))s-=30;   // SP, który nie ma premii na tego bossa   // SP spoza żywiołu bossa: tylko gdy naprawdę nie ma nikogo z właściwym   // SP spoza żywiołu bossa tylko, gdy nikt lepszy się nie zgłosił
   return s;
@@ -1110,13 +1130,13 @@ function assign(raid,teams){
     const pe=sp=>sp?.el&&sp.el===(r.elPref||raid.prefEl)?1:0;   // przy równym mnożniku: żywioł zalecany (np. Nezarun → światło zamiast Volcano)
     let best=c,bm=mlt(c.sp),be=pe(c.sp),bp=pref.includes(c.sp?.id)?1:0;
     const fbSp=c.fallback&&(r.spsFallback||[]).includes(c.sp?.id);
-    const okF=sp=>c.fallback?!!sp&&(!r.el||sp.el===r.el)&&(fbSp?(r.spsFallback||[]).includes(sp.id):(r.tagsFallback||[]).some(t=>sp.tags.includes(t))):ok(sp);   // awaryjnie (np. DD zamiast klątwy) — też najlepsze SP
+    const okF=sp=>c.fallback?!!sp&&(!r.el||sp.el===r.el)&&(fbSp?(r.spsFallback||[]).includes(sp.id):(r.tagsFallback||[]).some(t=>sp.tags.includes(t))):ok(sp);   // awaryjnie (np. DD zamiast klątwy) – też najlepsze SP
     for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!okF(sp)||(r.spsNot||[]).includes(sp.id))continue;const m=mlt(sp),e=pe(sp),pp=pref.includes(sp.id)?1:0;
       if(m>bm||(m===bm&&(e>be||(e===be&&pp>bp)))){best={...c,sp,idx:i,fallback:!!c.fallback};bm=m;be=e;bp=pp;}}
     return best;};
   const fits=new Map(players.map(p=>[p.id,R.map(r=>bestFit(p,r))]));
   const memFlex=new Map(players.map(p=>[p.id,memRi.filter(i=>fits.get(p.id)[i]).length]));
-  // czym gracz gra w podgrupie (np. FIRE TEAM): SP tego żywiołu, jeśli je ma — inaczej pierwsze pasujące
+  // czym gracz gra w podgrupie (np. FIRE TEAM): SP tego żywiołu, jeśli je ma – inaczej pierwsze pasujące
   const teamEl=new Map(players.map(p=>[p.id,(()=>{const s=bestFit(p,{tags:['dd']});return s&&s.sp?s.sp.el:(spById(p.sps[0])?.el||playerEl(p));})()]));
   const nice=(raid.pspNice||[]).filter(k=>PSP[k]);
   const mSlots=[],pSlots=[];
@@ -1152,7 +1172,7 @@ function assign(raid,teams){
     const r=R[sl.ri],pn=pin.get(p.id);
     if(r.pspIn&&pspAt.has(p.id)&&pspAt.get(p.id)!==r.pspIn)return false;
     if(r.pspIn&&pn&&pn.sec!==r.pspIn)return false;
-    // mustIn: np. L1 MUSI być na starcie — tylko gracz z wymaganym PSP w tej sekcji
+    // mustIn: np. L1 MUSI być na starcie – tylko gracz z wymaganym PSP w tej sekcji
     if(r.mustIn&&!reqPsp.some(sj=>pSlots[sj].team===sl.team&&R[pSlots[sj].ri].group===r.mustIn&&fits.get(p.id)[pSlots[sj].ri]))return false;
     if(r.psp&&pn&&pn.sec!==r.group)return false;
     return !busy.has(p.id+'|'+R[sl.ri].group);
@@ -1171,7 +1191,7 @@ function assign(raid,teams){
   const lScore=(p,si)=>{const sl=pSlots[si],r=R[sl.ri];
     let s=score(p,r,raid,fitOf(p,sl.ri))+(hasPspIn(p,r.pspIn,sl.team)?6:0)-p.psp.length*0.3;
     // mustIn: dźwignia MUSI być robiona przez kogoś, kto stoi w tej sekcji (np. L1 zawsze na START).
-    // Jeśli nikt z tej sekcji jej nie zrobi, wchodzi ten z wymaganym SP, nawet gdy stoi gdzie indziej — byle nie był debufferem.
+    // Jeśli nikt z tej sekcji jej nie zrobi, wchodzi ten z wymaganym SP, nawet gdy stoi gdzie indziej – byle nie był debufferem.
     if(r.mustIn&&!hasPspIn(p,r.mustIn,sl.team))s-=40;
     return s;};
   function kuhn(slotsList,candFn,scoreFn){
@@ -1242,7 +1262,7 @@ function assign(raid,teams){
   dfs(0,0,0);
   const ph=best.slice();
   // L1 (mustIn) MUSI stać w swojej sekcji z PSP (np. na starcie). Jeśli po przydziale tak nie jest, a ktoś z PSP w tej sekcji
-  // może zrobić dźwignię (niewidka albo awaryjnie DG) i nie ma w tej fazie innego zadania — oddaj dźwignię jemu.
+  // może zrobić dźwignię (niewidka albo awaryjnie DG) i nie ma w tej fazie innego zadania – oddaj dźwignię jemu.
   pSlots.forEach((sl,si)=>{const r=R[sl.ri];if(!r.mustIn)return;const cur=ph[si];
     const holdsIn=q=>ph.some((x,sj)=>x===q&&pSlots[sj].team===sl.team&&R[pSlots[sj].ri].psp&&R[pSlots[sj].ri].group===r.mustIn);
     if(cur&&holdsIn(cur))return;
@@ -1357,7 +1377,7 @@ function assign(raid,teams){
           ph[sj]=Y;ph[si]=X;carry.set(Y.id,realPsp(Y,ro));carry.set(X.id,nk);moved=true;break;}
       }}}
   // ---- 3c) BA na bossie ≠ BA na starcie (cooldown). Po wszystkich krokach jeszcze raz: wolny Berserker z drużyny bierze BA,
-  //          a jeśli każdy ma już zadanie na bossie — zamiana z Berserkerem ze startu, o ile ten może przejąć to zadanie.
+  //          a jeśli każdy ma już zadanie na bossie – zamiana z Berserkerem ze startu, o ile ten może przejąć to zadanie.
   if(memRi.length)pSlots.forEach((sl,si)=>{const r=R[sl.ri],F=ph[si];if(r.task!=='BA'||r.psp||!F)return;
     if(!pSlots.some((o,sj)=>sj!==si&&o.team===sl.team&&R[o.ri].task==='BA'&&R[o.ri].psp&&ph[sj]===F))return;
     const inT=q=>at.has(q.id)&&mSlots[at.get(q.id)].team===sl.team;
@@ -1367,22 +1387,22 @@ function assign(raid,teams){
       const rk=R[pSlots[sk].ri];if(!fits.get(F.id)[pSlots[sk].ri]||rk.pspIn)continue;
       if(rk.psp)continue;   // jedna osoba = jedno zadanie z PSP w rajdzie (Berserker ze startu niesie już PSP)
       ph[sk]=F;ph[si]=q;return;}});
-  // ---- 3c') klątwy (np. Nezarun): pozycja klątwy zajęta awaryjnie (DD), a gracz z tą klątwą stoi na zwykłym DD — zamiana miejsc
+  // ---- 3c') klątwy (np. Nezarun): pozycja klątwy zajęta awaryjnie (DD), a gracz z tą klątwą stoi na zwykłym DD – zamiana miejsc
   if(memRi.length)for(let i=0;i<mSlots.length;i++){const ri=mSlots[i].ri,r=R[ri],X=owner[i];if(!r.curse||(X&&!fits.get(X.id)[ri].fallback))continue;
     for(let j=0;j<mSlots.length;j++){const rj=R[mSlots[j].ri],Y=owner[j];if(!Y||rj.curse||!(rj.tags||[]).includes('dd')||mSlots[j].team!==mSlots[i].team)continue;
       const fy=fits.get(Y.id)[ri];if(!fy||fy.fallback||lPin?.has?.(Y.id))continue;if(X&&!fits.get(X.id)[mSlots[j].ri])continue;
       owner[i]=Y;at.set(Y.id,i);owner[j]=X;if(X)at.set(X.id,j);break;}}
-  // ---- 3c'v) Nezarun: Warrior na pozycję z voke — jeśli ktoś w składzie ma Warriora, a voke dostał ktoś inny, zamieniają się miejscami
+  // ---- 3c'v) Nezarun: Warrior na pozycję z voke – jeśli ktoś w składzie ma Warriora, a voke dostał ktoś inny, zamieniają się miejscami
   {const vi=mSlots.findIndex(sl=>R[sl.ri].vokeWar);if(vi>=0){const X=owner[vi];
     if(!(X&&fits.get(X.id)[mSlots[vi].ri]?.sp?.id==='warrior'))for(const strict of [true,false]){let done=false;
-      for(let j=0;j<mSlots.length;j++){const Y=owner[j];if(!Y||j===vi||!Y.sps.includes('warrior')||mSlots[j].team!==mSlots[vi].team)continue;   // ta sama drużyna — PSP z faz zostają bez zmian
+      for(let j=0;j<mSlots.length;j++){const Y=owner[j];if(!Y||j===vi||!Y.sps.includes('warrior')||mSlots[j].team!==mSlots[vi].team)continue;   // ta sama drużyna – PSP z faz zostają bez zmian
         const ok=(p,k)=>{const f=fits.get(p.id)[mSlots[k].ri];return f&&!(strict&&f.fallback);};
         if(!X||ok(X,j)){owner[vi]=Y;at.set(Y.id,vi);owner[j]=X;if(X)at.set(X.id,j);done=true;break;}
-        // łańcuch: dotychczasowy gracz z voke idzie na miejsce k, a gracz z k — na zwolnione miejsce Warriora
+        // łańcuch: dotychczasowy gracz z voke idzie na miejsce k, a gracz z k – na zwolnione miejsce Warriora
         const k=mSlots.findIndex((_,k)=>k!==vi&&k!==j&&owner[k]&&mSlots[k].team===mSlots[vi].team&&ok(X,k)&&ok(owner[k],j));
         if(k>=0){const Z=owner[k];owner[vi]=Y;at.set(Y.id,vi);owner[k]=X;at.set(X.id,k);owner[j]=Z;at.set(Z.id,j);done=true;break;}}
       if(done)break;}}}
-  // ---- 3c''') klątwy w składzie (Nezarun): klątwę rzuca słabszy — gracz z DD, który ma SP z tą klątwą i mniej gwiazdek, zamienia się z rzucającym
+  // ---- 3c''') klątwy w składzie (Nezarun): klątwę rzuca słabszy – gracz z DD, który ma SP z tą klątwą i mniej gwiazdek, zamienia się z rzucającym
   if(memRi.some(ri=>R[ri].curse))for(let it=0;it<20;it++){let sw=false;
     for(let i=0;i<mSlots.length&&!sw;i++){const ri=mSlots[i].ri,X=owner[i];if(!R[ri].curse||!X||(R[ri].vokeWar&&fits.get(X.id)[ri]?.sp?.id==='warrior'))continue;const fx=fits.get(X.id)[ri];if(!fx||!CURSE_OF[fx.sp?.id])continue;
       for(let j=0;j<mSlots.length&&!sw;j++){const rj=mSlots[j].ri,Y=owner[j];if(!Y||R[rj].curse||!(R[rj].tags||[]).includes('dd')||mSlots[j].team!==mSlots[i].team)continue;
@@ -1399,7 +1419,7 @@ function assign(raid,teams){
           if(!fx||!Z||ph.includes(Z)||carry.has(Z.id)||sig(Z)<=sig(B)||(fx.fallback&&!fits.get(Z.id)[mSlots[j].ri].fallback))continue;
           owner[i]=B;at.set(B.id,i);owner[j]=X;at.set(X.id,j);at.delete(Z.id);done=true;}}}}
   // ---- 3d) Crusher: każda klątwa min. 2 osoby w całym rajdzie (nie muszą być na tej samej wyspie) (West też).
-  //          Gdy ktoś jest sam z klątwą, inny gracz tej klasy przechodzi na SP z tą klątwą (w żywiole swojego teamu) — skład i teamy bez zmian.
+  //          Gdy ktoś jest sam z klątwą, inny gracz tej klasy przechodzi na SP z tą klątwą (w żywiole swojego teamu) – skład i teamy bez zmian.
   if(raid.curseTeams&&memRi.length){
     const filled=()=>mSlots.map((_,i)=>i).filter(i=>owner[i]);
     const cOf=i=>{const c=fits.get(owner[i].id)[mSlots[i].ri];return (c&&CURSE_OF[c.sp?.id])||'';};
@@ -1415,7 +1435,7 @@ function assign(raid,teams){
       if(!best)break;fits.get(best.Y.id)[best.ri]=best.c;}
   }
   // ---- 3e) Arma: Lucy na START tylko przy mocnym składzie (PRI/SEC/ELE na START średnio ≥ 4★). Bierze ją ktoś bez innego PSP,
-  //          najchętniej runner z L1 (L1 i tak jest na START — „L1 alternative”), nigdy runner z dźwignią w innej fazie.
+  //          najchętniej runner z L1 (L1 i tak jest na START – „L1 alternative”), nigdy runner z dźwignią w innej fazie.
   pSlots.forEach((sl,si)=>{const r=R[sl.ri];if(!r.strongOnly||ph[si])return;
     const trio=pSlots.map((o,k)=>({o,k})).filter(({o,k})=>k!==si&&o.team===sl.team&&R[o.ri].group===r.group&&R[o.ri].psp&&ph[k]);
     if(!trio.length||trio.reduce((a,{k})=>a+(+starsOf(ph[k])),0)/trio.length<4)return;
@@ -1510,7 +1530,7 @@ function applyPins(raid,res,bench){const L=pinsOf(raid);let ch=0;const P=id=>S.p
 function annotateRes(raid,res){
   res.forEach(tm=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x)delete x.task;}));
     tm.phases.forEach(ph=>ph.items.forEach(it=>it.list.forEach((x,k)=>{if(!x)return;if(x.auto)it.list[k]=null;else{delete x.task;if(it.role.taskShow)x.task=it.role.taskShow;}})));});
-  // Arma (klątwy): sekcja CURSES — kto rzuca klątwę i w której fazie. Każdy rzuca raz (CD 30 s ≈ cały rajd).
+  // Arma (klątwy): sekcja CURSES – kto rzuca klątwę i w której fazie. Każdy rzuca raz (CD 30 s ≈ cały rajd).
   // East: Berserkerzy z pozycji Curse (START PRI, boss); reszta klątw (i East w MID) z SP graczy: najpierw ktoś, kto ma zadanie w tej fazie, potem najsłabszy.
   if(raid.armaCurse)res.forEach(tm=>{tm.phases=tm.phases.filter(g=>g.g!=='CURSES');
     const mem=tm.mem.flatMap(m=>m.list.filter(Boolean)),used=new Set(),rows=[];
@@ -1523,15 +1543,15 @@ function annotateRes(raid,res){
     const role={group:'CURSES',name:'Curse',count:1,tags:[],sps:[],psp:'',optional:true};
     const i=tm.phases.findIndex(g=>g.g==='DŹWIGNIE');
     tm.phases.splice(i<0?tm.phases.length:i,0,{g:'CURSES',auto:true,items:rows.map(q=>({role,ri:-1,list:[{p:q.y.p,c:q.y.c,task:q.G}]}))});});
-  // taskSolo: gdy z kilku takich samych pozycji (np. 2× Warrior na voke) obsadzona jest tylko jedna — ta jedna dostaje opis „solo”
+  // taskSolo: gdy z kilku takich samych pozycji (np. 2× Warrior na voke) obsadzona jest tylko jedna – ta jedna dostaje opis „solo”
   res.forEach(tm=>tm.phases.forEach(ph=>{const by={};ph.items.forEach(it=>{if(it.role.taskSolo!==undefined&&it.role.taskSolo!==null)(by[it.role.name+(it.role.curse||'')]??=[]).push(...it.list.map(x=>({x,it})));});
     for(const arr of Object.values(by)){const f=arr.filter(a=>a.x);if(f.length===1)f[0].x.task=f[0].it.role.taskSolo;}}));   // np. 1 Warrior na voke, albo jedna osoba na klątwę (bez #1)
-  // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie — +15 s
-  // Crusher: voke na każdej wyspie — Warrior z teamu (zastępuje Jinna), a bez Warriora Jinn z teamu
+  // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie – +15 s
+  // Crusher: voke na każdej wyspie – Warrior z teamu (zastępuje Jinna), a bez Warriora Jinn z teamu
   if(raid.curseTeams)res.forEach(tm=>{for(const T of CRUSH_VOKE){const ms=tm.mem.filter(m=>m.role.team===T);
     const pick=ms.flatMap(m=>m.list.filter(x=>x&&x.c.sp?.id==='warrior').map(x=>({x,m})))[0]||ms.filter(m=>m.role.psp==='jinn').flatMap(m=>m.list.filter(Boolean).map(x=>({x,m})))[0];
     if(pick){const base=pick.x.task||pick.m.role.task||'';pick.x.task=(base?base+' · ':'')+'Voke';}}});
-  // Crusher: rozpiska klątw na wyspie (CD 30 s, działa 15 s) — osoby z tą samą klątwą w teamie dzielą się etapami i fazami bossa.
+  // Crusher: rozpiska klątw na wyspie (CD 30 s, działa 15 s) – osoby z tą samą klątwą w teamie dzielą się etapami i fazami bossa.
   //          Minimum 2 na klątwę pilnowane w całym rajdzie (krok 3d); sama osoba na wyspie rzuca co CD.
   if(raid.curseTeams)res.forEach(tm=>{const by={};tm.mem.forEach(m=>{if(!m.role.team)return;m.list.forEach(x=>{if(!x)return;const C=CURSE_OF[x.c.sp?.id];if(!C)return;
     (by[m.role.team+C]??=[]).push({x,m});});});
@@ -1539,8 +1559,8 @@ function annotateRes(raid,res){
       arr.forEach(({x,m},i)=>{if(!sch[i])return;const base=x.task||m.role.task||'';x.task=(base?base+' · ':'')+'Curse: '+sch[i];});}});
   // Nezarun: Warrior na klątwie East robi też voke
   res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.vokeWar)m.list.forEach(x=>{if(x&&x.c.sp?.id==='warrior')x.task=(x.task||m.role.task||'')+(raid.levers12?'] [L1 → Voke MID → L2':'] [Voke');});}));
-  // Nezarun: dźwignie L1+L2 — najsłabszy (najmniej dmg) z rzucających klątwę, bez Berserkera z L3 i Warriora z voke
-  // Nezarun: runnerzy (dowolne SP) — Warrior: L1 → Voke MID → L2; bez Warriora L1 → L2 i zawsze L3 + portal dostają słabi gracze
+  // Nezarun: dźwignie L1+L2 – najsłabszy (najmniej dmg) z rzucających klątwę, bez Berserkera z L3 i Warriora z voke
+  // Nezarun: runnerzy (dowolne SP) – Warrior: L1 → Voke MID → L2; bez Warriora L1 → L2 i zawsze L3 + portal dostają słabi gracze
   //          bez SP światła z klątwą (najmniej tracimy na dmg), najlepiej nie z room 1 / boss 2 (runner pomija room 1).
   if(raid.levers12)res.forEach(tm=>{const war=tm.mem.some(m=>m.role.vokeWar&&m.list.some(x=>x&&x.c.sp?.id==='warrior'));
     const all=tm.mem.flatMap(m=>m.list.filter(x=>x&&!(m.role.vokeWar&&x.c.sp?.id==='warrior')).map(x=>({x,m})));
@@ -1557,44 +1577,45 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   let missing=0,missingPh=0,noPspN=0;
   const line=(role,x,showPsp,ed)=>{
     const tk=x?.task??role.task;const task=tk?` <b style="color:var(--acc)">[${esc(tk)}]</b>`:'';
-    const lab=`<span class="tag">${esc(x?.c&&role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':role.name)}</span>${role.psp?pspBadge(x&&role.psp==='+extra'?realPsp(x.p,role):role.psp):''}`;
+    const rn=x?.c&&role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':role.name,bk0=showPsp&&x&&!role.psp?brings(x.p):'';
+    const lab=role.psp?pspBadge(x&&role.psp==='+extra'?realPsp(x.p,role):role.psp):rn==='Damage Dealer'?(bk0?pspBadge(bk0):'<span class="mut small">DD</span>'):`<span class="tag">${esc(rn)}</span>`;
     if(!x&&role.optional)return {h:`<tr><td>${lab}</td><td class="mut small" colspan="2">— (opcjonalne, brak wolnej osoby) —${ed||''}</td></tr>`,t:''};
-    if(!x)return {h:`<tr><td>${lab}</td><td class="empty" colspan="2">— brak —${task}${ed||''}</td></tr>`,t:`[${en(role.name)}] — *(empty)*${role.task?' **['+role.task+']**':''}\n`};
+    if(!x)return {h:`<tr><td>${lab}</td><td class="empty" colspan="2">— brak —${task}${ed||''}</td></tr>`,t:`[${en(role.name)}] – *(empty)*${role.task?' **['+role.task+']**':''}\n`};
     const el=x.c.sp?.el||playerEl(x.p);
     const bk=showPsp?brings(x.p):'';
     const np=x.c.noPsp?' <span class="small" style="color:var(--bad)">(bez PSP)</span>':'';
     const stH=' '+starsHtml(x.p);
-    return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}${ed||''}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp?pspBadge(bk):''}</td></tr>`,
-            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':role.name)}] ${x.p.name} — ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}${tk?' **['+tk+']**':''}\n`};
+    return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}${ed||''}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp&&rn!=='Damage Dealer'?pspBadge(bk):''}</td></tr>`,
+            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':role.name)}] ${x.p.name} – ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}${tk?' **['+tk+']**':''}\n`};
   };
   const head=(g)=>`<tr><td colspan="3" style="padding-top:12px;font-weight:800;color:var(--acc)">${esc(g)}</td></tr>`;
   res.forEach((team,ti)=>{
-    html+=`<div class="card team"><h2><span>${esc(raid.name)} — Drużyna ${ti+1}</span><span class="mut small">${raid.prefEl?'cel: '+elBadge(raid.prefEl):''}</span></h2><table>`;
-    txt+=`**${raid.name}${teams>1?' — Team '+(ti+1):''}**\n`;
+    html+=`<div class="card team"><h2><span>${esc(raid.name)} – Drużyna ${ti+1}</span><span class="mut small">${raid.prefEl?'cel: '+elBadge(raid.prefEl):''}</span></h2><table>`;
+    txt+=`**${raid.name}${teams>1?' – Team '+(ti+1):''}**\n`;
     if(team.mem.length){const sub=team.mem.some(m=>m.role.team);let lastSub=null;
       if(!sub){html+=head('SKŁAD');txt+='\n**TEAM**\n';}
       const mates=team.mem.flatMap((m,mi)=>m.list.map((y,li)=>({m,mi,li,y})));
       team.mem.forEach(({role,list},mi)=>{
         if(sub&&role.team!==lastSub){lastSub=role.team;const ps=team.mem.filter(m=>m.role.team===role.team).flatMap(m=>m.list.filter(Boolean).map(x=>x.p));
-          const ssum=ps.reduce((a,p)=>a+starsOf(p),0);html+=head((role.team||'SKŁAD')+` — ★${ssum}`);txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
+          const ssum=ps.reduce((a,p)=>a+starsOf(p),0);html+=head((role.team||'SKŁAD')+` – ★${ssum}`);txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
         list.forEach((x,li)=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;
           // ręczna zmiana: SP gracza i zamiana miejsc (z kimś ze składu albo z rezerwy)
           const key=`${ti}|${mi}|${li}`;
-          const spSel=x&&x.p.sps.length>1?` <select class="small edsel" data-esp="${key}" title="Zmień SP"><option value="">🔁 SP…</option>${x.p.sps.map(id=>spById(id)).filter(Boolean).filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select>`:'';
+          const spSel=x&&x.p.sps.length>1?` <select class="small edsel" data-esp="${key}" title="Zmień SP"><option value="">SP…</option>${x.p.sps.map(id=>spById(id)).filter(Boolean).filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select>`:'';
           const mvOpts=mates.filter(o=>!(o.mi===mi&&o.li===li)&&o.y).map(o=>`<option value="m:${o.mi}|${o.li}">⇄ ${esc(o.y.p.name)} (${esc((o.m.role.team?o.m.role.team.split(' ')[0]+' ':'')+o.m.role.name)})</option>`).join('')+
             bench.map(p=>`<option value="b:${p.id}">↩ ${esc(p.name)} (rezerwa)</option>`).join('')+(x?'<option value="out">→ do rezerwy</option>':'');
           const mvSel=mvOpts?` <select class="small edsel" data-emv="${key}" title="Zamień miejsce"><option value="">⇄ zamień…</option>${mvOpts}</select>`:'';
           const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'m',x.p.id,ti,rix);
-          const pin=x?` <button class="g pinb${pon?' on':''}" data-pin="m|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte — kliknij, żeby odpiąć':'Przypnij: zostanie na tym miejscu (z tym SP) przy ponownym układaniu'}">📌</button>`:'';
+          const pin=x?` <button class="g pinb${pon?' on':''}" data-pin="m|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij: zostanie na tym miejscu (z tym SP) przy ponownym układaniu'}">📌</button>`:'';
           const l=line(role,x,true,pin+spSel+mvSel);html+=l.h;txt+=l.t;});});}
-    // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP — jeśli zadanie go wymaga)
+    // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP – jeśli zadanie go wymaga)
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
     team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
       ph.items.forEach(({role,list},ii)=>list.forEach((x,li)=>{if(!x&&!role.optional)missingPh++;
         const opts=ph.auto?[]:pool.filter(p=>eligibleSp(p,role)&&(!x||p.id!==x.p.id));
-        const ed=opts.length?` <select class="small edsel" data-ed="${ti}|${gi}|${ii}|${li}" title="Zmień osobę na tym zadaniu"><option value="">✏️ zmień…</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select>`:'';
+        const ed=opts.length?` <select class="small edsel" data-ed="${ti}|${gi}|${ii}|${li}" title="Zmień osobę na tym zadaniu"><option value="">zmień…</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select>`:'';
         const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'p',x.p.id,ti,rix);
-        const pin=x&&!ph.auto?` <button class="g pinb${pon?' on':''}" data-pin="p|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte — kliknij, żeby odpiąć':'Przypnij to zadanie tej osobie'}">📌</button>`:'';
+        const pin=x&&!ph.auto?` <button class="g pinb${pon?' on':''}" data-pin="p|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij to zadanie tej osobie'}">📌</button>`:'';
         const l=line(role,x,false,pin+ed);html+=l.h;t+=l.t;}));
       if(t)txt+=`\n**${en(ph.g)}**\n`+t;});
     if(team.nice.length){
@@ -1604,21 +1625,21 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     html+='</table></div>';txt+='\n';
   });
   html+='</div>';
-  if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<span class="tag">${esc(p.name)} — ${esc(p.sps.map(id=>spById(id)?.name).join('/'))} ${p.psp.map(pspBadge).join('')}</span>`).join(' ')}</div>`;
+  if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<span class="tag">${esc(p.name)} – ${esc(p.sps.map(id=>spById(id)?.name).join('/'))} ${p.psp.map(pspBadge).join('')}</span>`).join(' ')}</div>`;
     txt+=`**Reserve:** ${bench.map(p=>p.name).join(', ')}\n`;}
   {const lg=curseLegend(txt.split('\n'));if(lg)txt+='\n*'+lg+'*\n';}
   $('#aout').innerHTML=html;lastText=txt;
-  lastImg={title:`${raid.name} — ${new Date().toISOString().slice(0,10)}`,sections:sectionsFromRes(raid,res,bench,brings)};   // sections = pasy drużyn
+  lastImg={title:`${raid.name} – ${new Date().toISOString().slice(0,10)}`,sections:sectionsFromRes(raid,res,bench,brings)};   // sections = pasy drużyn
   lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
     if(!tm.mem.length)tm.phases.forEach(g=>g.items.forEach(i=>i.list.forEach(x=>x&&ids.add(x.p.id))));return [...ids];})};
   $('#ainfo').innerHTML=(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
     (missing?`<span style="color:var(--bad)">Puste miejsca w składzie: ${missing}. </span>`:'<span style="color:var(--ok)">Skład pełny ✔ </span>')+
-    (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP — każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
+    (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP – każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
     (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'')+
-    (lastRes.edited?' <span class="small" style="color:var(--acc)">✏️ ręcznie zmienione (grafika i tekst uwzględniają zmiany)</span>':'')+
+    (lastRes.edited?' <span class="small" style="color:var(--acc)">ręcznie zmienione (grafika i tekst uwzględniają zmiany)</span>':'')+
     (()=>{const np=pinsOf(raid).filter(q=>S.players.some(p=>p.id===q.pid&&p.active)).length;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})();
 }
-// ręczna zmiana osoby na zadaniu (przed startem maratonu). Jeśli wybrany gracz ma już zadanie w tej fazie — zamieniają się.
+// ręczna zmiana osoby na zadaniu (przed startem maratonu). Jeśli wybrany gracz ma już zadanie w tej fazie – zamieniają się.
 // ręczna zmiana w składzie: SP gracza albo zamiana miejsc (skład ↔ skład, skład ↔ rezerwa)
 $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-esp],[data-emv]');if(!sel||!lastRes||!sel.value)return;
   const {res,bench,raid}=lastRes;const [ti,mi,li]=(sel.dataset.esp||sel.dataset.emv).split('|').map(Number),tm=res[ti],A=tm.mem[mi],xA=A.list[li];
@@ -1654,7 +1675,7 @@ $('#ahist').checked=!!S.useHist;$('#ahist').onchange=e=>{S.useHist=e.target.chec
 let lastTeams=null;
 $('#aimg').onclick=()=>lastImg?downloadRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
 $('#aimgc').onclick=()=>lastImg?copyRoster(lastImg.title,lastImg.sections):alert('Najpierw ułóż skład.');
-// „Przykład” — grafika poglądowa z przykładowymi graczami (nie rusza listy graczy ani historii)
+// „Przykład” – grafika poglądowa z przykładowymi graczami (nie rusza listy graczy ani historii)
 // Przykładowi gracze do podglądu grafiki (nazwy zmyślone, żeby nie mieszać z prawdziwą listą)
 function DEMO_PLAYERS(){
   const pick=n=>S.sps.find(x=>x.id===slug(n))?.id;
@@ -1676,7 +1697,7 @@ function DEMO_PLAYERS(){
 }
 $('#ademo').onclick=()=>{
   const raid=activeRaid();if(!raid)return alert('Wybierz rajd.');
-  // assign() zwraca {res,bench,size,brings} — bierzemy .res, bo to tablica drużyn
+  // assign() zwraca {res,bench,size,brings} – bierzemy .res, bo to tablica drużyn
   const build=()=>{const a=assign(raid,1);return sectionsFromRes(raid,a.res,a.bench,a.brings);};
   const empty=!S.players.filter(p=>p.active&&!p.archived).length;
   if(empty){
@@ -1684,11 +1705,11 @@ $('#ademo').onclick=()=>{
     const bak=S.players.slice(),bakSps=S.sps;
     S.players=DEMO_PLAYERS();
     let sections;try{sections=build();}finally{S.players=bak;S.sps=bakSps;}
-    downloadRoster(raid.name+' — przykład',sections);return;
+    downloadRoster(raid.name+' – przykład',sections);return;
   }
   const sections=build();
   lastImg={title:raid.name,sections};lastTeams=null;
-  downloadRoster(raid.name+' — przykład',sections);
+  downloadRoster(raid.name+' – przykład',sections);
 };
 $('#asave').onclick=()=>{
   if(!lastTeams)return alert('Najpierw ułóż skład.');
@@ -1711,7 +1732,7 @@ function statTable(rows){return `<table style="width:auto"><thead><tr><th>#</th>
 // sekcje: [{title, rows:[{chip,chipColor,name,sp,el,stars,task,note,empty}]}]
 const EL_COL={fire:'#e2653c',water:'#3f8fe0',light:'#e8c74a',shadow:'#9a6ad8',none:'#888'};
 // Dopisek przy nicku w tabeli graczy: ile ma SP i czy któryś jest spoza jego klasy.
-// Uwaga: ta funkcja NIE jest używana w grafice składu (drawRoster) — na Discorda idzie bez niej.
+// Uwaga: ta funkcja NIE jest używana w grafice składu (drawRoster) – na Discorda idzie bez niej.
 function spNote(p){
   const n=(p.sps||[]).filter(Boolean).length;if(!n)return '';
   const extra=(p.sps||[]).slice(2).filter(Boolean).length;
@@ -1725,14 +1746,14 @@ function rowFrom(role,p,c,opt){
   const k=role.psp==='+extra'&&p?realPsp(p,role):role.psp;
   const chip=k&&PSP[k]?PSP[k].label.replace(' (pies)',''):en(c&&role.curse&&!CURSE_OF[c.sp?.id]?'Damage Dealer':role.name);
   return {chip,chipColor:k&&PSP[k]?PSP[k].color:'#4a5168',name:p?p.name:'',sp:c?.sp?.name||'',el:c?.sp?.el||'none',stars:p?starsOf(p):0,
-    ...(t=>{const i=t.indexOf(' · Curse: ');return i<0?{task:t,curse:''}:{task:t.slice(0,i),curse:t.slice(i+3)};})((opt?.task??role.task)||''),note:opt?.note||'',empty:!p,optional:!!role.optional};
+    ...(t=>{const i=t.indexOf(' · Curse: ');return i<0?{task:t,curse:''}:{task:t.slice(0,i),curse:t.slice(i+3)};})((opt?.task??role.task)||''),note:opt?.note||'',noteColor:opt?.noteColor||'',empty:!p,optional:!!role.optional};
 }
 function sectionsFromRes(raid,res,bench,brings){
   const bands=[];const multi=res.length>1;
   res.forEach((tm,ti)=>{const pre='';const out=[];bands.push({title:multi?`TEAM ${ti+1}`:'',sections:out});
     const sub=tm.mem.some(m=>m.role.team);const groups=sub?[...new Set(tm.mem.map(m=>m.role.team||'TEAM'))]:['TEAM'];
     for(const g of groups){const rows=[];
-      tm.mem.filter(m=>!sub||(m.role.team||'TEAM')===g).forEach(({role,list})=>list.forEach(x=>{const bk=x&&!role.psp?brings(x.p):'';rows.push(rowFrom(role,x?.p,x?.c,{task:x?.task,note:bk&&PSP[bk]?'PSP '+PSP[bk].label.replace(' (pies)',''):''}));}));
+      tm.mem.filter(m=>!sub||(m.role.team||'TEAM')===g).forEach(({role,list})=>list.forEach(x=>{const bk=x&&!role.psp?brings(x.p):'';rows.push(rowFrom(role,x?.p,x?.c,{task:x?.task,note:bk&&PSP[bk]?'PSP '+PSP[bk].label.replace(' (pies)',''):'',noteColor:bk&&PSP[bk]?PSP[bk].color:''}));}));
       const st=rows.reduce((a,r)=>a+(r.stars||0),0);out.push({title:pre+en(g)+(sub?`  ★${st}`:''),rows});}
     tm.phases.forEach(ph=>{const rows=[];ph.items.forEach(({role,list})=>list.forEach(x=>{if(!x&&role.optional)return;rows.push(rowFrom(role,x?.p,x?.c,{task:x?.task}));}));
       if(rows.length)out.push({title:pre+en(ph.g),rows});});
@@ -1746,66 +1767,83 @@ function sectionsFromComp(comp){
     return rowFrom(r,p,p&&(eligibleSp(p,r)||eligibleSpCore(p,r)));});
     return {title:sub?en(g):'',rows};})}];
 }
+// Grafika jak rozpiska bojowa: płaskie kolumny ze złotą krawędzią u góry, jedna linia na gracza,
+// żywioł SP jako pasek przy lewej krawędzi wiersza, PSP / rola w stałej kolumnie po lewej.
+const IMG_F='"Barlow",system-ui,"Segoe UI",Roboto,Arial,sans-serif',IMG_FC='"Barlow Condensed","Arial Narrow",'+'system-ui,sans-serif';
+const fontsReady=()=>Promise.all(['400 14px Barlow','600 14px Barlow','700 14px Barlow','600 14px "Barlow Condensed"','700 14px "Barlow Condensed"'].map(f=>document.fonts?.load(f).catch(()=>0))).catch(()=>0);
 function drawRoster(title,bands){
-  const S2=2,colW=520,gap=16,pad=24,rowH=44,headH=38,titleH=104,footH=56,bandH=34;
-  const rH=r=>r.curse?60:rowH,secH=s=>headH+s.rows.reduce((a,r)=>a+rH(r),0)+12;
+  const S2=2,gap=22,pad=36,rowH=36,headH=44,titleH=124,bandH=46;
+  // długie zadanie (Crusher: harmonogram wysp, Nezarun: pokoje + dźwignie) idzie do osobnej linii pod nickiem
+  const mx=document.createElement('canvas').getContext('2d');mx.font=`700 14px ${IMG_FC}`;
+  for(const b of bands)for(const s of b.sections)for(const r of s.rows){r._t=(r.task||'').replace(/\]\s*\[/g,' · ');r._tl=mx.measureText(r._t.toUpperCase()).width>112;}
+  // szerokość kolumny: tyle, żeby etykieta + najdłuższa druga linia (harmonogram / klątwa) zmieściły się bez ucinania
+  let need=440;for(const b of bands)for(const s of b.sections){mx.font=`600 14px ${IMG_FC}`;const lw=Math.max(0,...s.rows.map(r=>r.chip&&r.chip!=='Damage Dealer'?mx.measureText(r.chip.toUpperCase()).width+r.chip.length*0.6+22:0));
+    for(const r of s.rows){mx.font=`700 14px ${IMG_FC}`;const a=r._tl?mx.measureText(r._t.toUpperCase()).width+8:0;mx.font=`500 15px ${IMG_FC}`;const c=r.curse?mx.measureText(r.curse).width:0;need=Math.max(need,lw+48+Math.max(a,c));}}
+  const colW=Math.min(640,Math.ceil(need));
+  const rH=r=>rowH+(r._tl?22:0)+(r.curse?22:0),secH=s=>headH+s.rows.reduce((a,r)=>a+rH(r),0)+10;
   const n=Math.min(4,Math.max(1,...bands.map(b=>b.sections.length)));
   // każda drużyna = osobny pas; w pasie sekcje rozkładane do najniższej kolumny
   const laid=bands.map(bd=>{const cols=Array.from({length:n},()=>({h:0,items:[]}));
     for(const s of bd.sections){const c=cols.reduce((a,b)=>b.h<a.h?b:a);c.items.push({s,y:c.h});c.h+=secH(s)+gap;}
     return {bd,cols,h:(bd.title?bandH:0)+Math.max(...cols.map(c=>c.h))};});
+  const tasks=bands.flatMap(b=>b.sections.flatMap(s=>s.rows.map(r=>r.task||''))),legend=curseLegend(tasks),footH=legend?40:16;
   const W=pad*2+n*colW+(n-1)*gap,H=titleH+laid.reduce((a,l)=>a+l.h,0)+footH;
   const cv=document.createElement('canvas');cv.width=W*S2;cv.height=H*S2;const x=cv.getContext('2d');x.scale(S2,S2);
-  const F='system-ui,"Segoe UI",Roboto,Arial,sans-serif';
-  const rr=(X,Y,w,h,r,fill)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);x.fillStyle=fill;x.fill();};
+  const F=IMG_F,FC=IMG_FC,ls=v=>{if('letterSpacing' in x)x.letterSpacing=v;};
   const fit=(t,w)=>{if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…';};
-  // Paleta: stonowana, ciemna zieleń + przygaszone złoto (bez ostrego kontrastu)
-  const C={gold:'#c9a55e',text:'#dcd7ca',sub:'#929a92',card:'rgba(27,34,34,.90)',alt:'rgba(255,255,255,.028)',chip:'#3b4846',empty:'#c7766a',band:'#a3b59d',line:'rgba(160,180,150,.16)'};
+  const C={gold:'#c9a55e',text:'#e6e1d3',sub:'#8f988f',sheet:'rgba(11,16,15,.78)',empty:'#c7766a',rule:'rgba(230,225,211,.07)',curse:'#b9a8e3'};
   drawYggBg(x,W,H,titleH);
-  // nagłówek: emblemat + nazwa gildii + nazwa rajdu
-  drawYggEmblem(x,pad+34,titleH/2,30);
-  x.textBaseline='middle';const SER='"Cinzel","Trajan Pro",Georgia,"Times New Roman",serif';
-  x.font=`700 31px ${SER}`;if('letterSpacing' in x)x.letterSpacing='6px';
-  const gG=x.createLinearGradient(0,18,0,52);gG.addColorStop(0,'#e3c78a');gG.addColorStop(1,'#a8823f');
-  x.shadowColor='rgba(201,165,94,.25)';x.shadowBlur=12;x.fillStyle=gG;x.fillText('YGGDRASIL',pad+80,36);x.shadowBlur=0;
-  if('letterSpacing' in x)x.letterSpacing='0px';
-  x.font=`600 17px ${F}`;x.fillStyle=C.text;x.globalAlpha=.85;x.fillText(fit(title,W-pad*2-90),pad+82,68);x.globalAlpha=1;
-  // ozdobna linia pod nagłówkiem
-  const ly=titleH-12,lg=x.createLinearGradient(pad,0,W-pad,0);lg.addColorStop(0,'rgba(201,165,94,0)');lg.addColorStop(.5,'rgba(201,165,94,.45)');lg.addColorStop(1,'rgba(201,165,94,0)');
-  x.fillStyle=lg;x.fillRect(pad,ly,W-pad*2,1.5);
-  x.save();x.translate(W/2,ly+.75);x.rotate(Math.PI/4);x.fillStyle='rgba(201,165,94,.7)';x.fillRect(-4,-4,8,8);x.restore();
+  // nagłówek: emblemat, nazwa rajdu dużymi literami, pod spodem gildia · data · liczba graczy
+  const m=String(title).match(/^(.*?)\s+[—–]\s+(\d{4})-(\d\d)-(\d\d)$/),raidName=m?m[1]:String(title);
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const people=new Set(bands.flatMap(b=>b.sections.filter(s=>s.title!=='RESERVE').flatMap(s=>s.rows.filter(r=>!r.empty&&r.name).map(r=>r.name)))).size;
+  const meta=['Yggdrasil',m?`${+m[4]} ${MON[+m[3]-1]} ${m[2]}`:'',people?people+' players':''].filter(Boolean).join('   ·   ');
+  drawYggEmblem(x,pad+30,titleH/2-4,30);
+  x.textBaseline='alphabetic';x.fillStyle=C.text;x.font=`700 46px ${FC}`;ls('1px');x.fillText(fit(raidName.toUpperCase(),W-pad*2-90),pad+78,titleH/2+6);
+  x.font=`500 15px ${F}`;ls('0.5px');x.fillStyle=C.gold;x.fillText(meta,pad+80,titleH/2+30);ls('0px');
+  x.textBaseline='middle';
   let by=titleH;
   for(const {bd,cols,h} of laid){
-   if(bd.title){x.fillStyle=C.band;x.font=`800 17px ${F}`;x.fillText(bd.title,pad,by+bandH/2-2);x.fillStyle=C.line;x.fillRect(pad+x.measureText(bd.title).width+12,by+bandH/2-3,W-pad*2-x.measureText(bd.title).width-12,2);}
+   if(bd.title){x.font=`700 24px ${FC}`;ls('2px');x.fillStyle=C.text;x.fillText(bd.title,pad,by+bandH/2-4);const tw=x.measureText(bd.title).width;ls('0px');
+     x.fillStyle='rgba(201,165,94,.35)';x.fillRect(pad+tw+16,by+bandH/2-4,W-pad*2-tw-16,1);}
    const top=by+(bd.title?bandH:0);
    cols.forEach((c,ci)=>{const X=pad+ci*(colW+gap);
-    for(const {s,y} of c.items){const Y=top+y;x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=10;x.shadowOffsetY=3;rr(X,Y,colW,secH(s),10,C.card);x.restore();
-      x.strokeStyle='rgba(201,165,94,.14)';x.lineWidth=1;x.beginPath();x.roundRect?x.roundRect(X+.5,Y+.5,colW-1,secH(s)-1,10):x.rect(X,Y,colW,secH(s));x.stroke();
-      x.fillStyle='rgba(201,165,94,.08)';x.fillRect(X+12,Y+headH-2,colW-24,1);
-      x.fillStyle=C.gold;x.font=`800 15px ${F}`;x.fillText(fit(s.title,colW-24),X+12,Y+headH/2+2);
-      let ryy=Y+headH;s.rows.forEach((r,i)=>{const ry=ryy;ryy+=rH(r);if(i%2)rr(X+6,ry,colW-12,rH(r),6,C.alt);
-        // Wiersz: plakietka PSP (jeśli jest) + nick, pod spodem samo SP
-        let cx=X+12;
-        // plakietka: PSP w kolorze albo nazwa pozycji (Break Armor, Lever…); zwykłe „Damage Dealer” pomijamy, żeby nie zaśmiecać
-        const psChip=r.chip&&r.chipColor&&r.chipColor!=='#4a5168',roleChip=r.chip&&!psChip&&r.chip!=='Damage Dealer';
-        if(psChip||roleChip){x.font=`700 12px ${F}`;const cw=Math.min(130,x.measureText(r.chip).width+14);x.globalAlpha=psChip?.85:1;rr(cx,ry+8,cw,20,5,psChip?r.chipColor:C.chip);x.globalAlpha=1;
-          x.fillStyle=psChip?'#141a19':C.text;x.fillText(fit(r.chip,cw-12),cx+7,ry+18);cx+=cw+8;}
-        x.font=`700 15px ${F}`;x.fillStyle=r.empty?C.empty:C.text;x.fillText(fit(r.empty?'— empty —':r.name,X+colW-12-cx),cx,ry+18);
-        // druga linia: SP (kropka w kolorze żywiołu) + zadanie [L1]/[BA] + PSP do zabrania
-        let lx=X+12;x.font=`12px ${F}`;
-        if(r.sp){x.beginPath();x.arc(lx+5,ry+35,4.5,0,7);x.fillStyle=EL_COL[r.el]||'#888';x.globalAlpha=.85;x.fill();x.globalAlpha=1;x.fillStyle=C.sub;const t=fit(r.sp,170);x.fillText(t,lx+14,ry+35);lx+=14+x.measureText(t).width+10;}
-        const extra=[r.task?'['+r.task+']':'',r.note].filter(Boolean).join('  ');
-        if(extra){x.font=`700 12px ${F}`;x.fillStyle=C.gold;x.fillText(fit(extra,X+colW-12-lx),lx,ry+35);}
-        if(r.curse){x.font=`700 12px ${F}`;x.fillStyle='#b8a6e0';x.fillText(fit('✦ '+r.curse,colW-38),X+26,ry+52);}
-      });}
+    for(const {s,y} of c.items){const Y=top+y,sh=secH(s);
+      x.fillStyle=C.sheet;x.fillRect(X,Y,colW,sh);x.fillStyle=C.gold;x.fillRect(X,Y,colW,2);
+      // tytuł sekcji + liczba osób po prawej
+      x.font=`700 19px ${FC}`;ls('1.5px');x.fillStyle=C.gold;const st=s.title.replace(/\s+★\d+$/,'');x.fillText(fit(st,colW-80),X+16,Y+headH/2+2);ls('0px');
+      const cnt=s.rows.filter(r=>!r.empty).length,starM=s.title.match(/★(\d+)$/);
+      x.font=`500 13px ${F}`;x.fillStyle=C.sub;x.textAlign='right';x.fillText((starM?'★'+starM[1]+'   ':'')+cnt,X+colW-16,Y+headH/2+2);x.textAlign='left';
+      let ry=Y+headH;
+      // etykiety w kolumnie roli; gdy w całej sekcji jest ta sama rola (CURSES, LEVERS), kolumnę pomijamy
+      const labOf=r=>{const p=r.chipColor&&r.chipColor!=='#4a5168'?r.chip:'',nP=!p&&/^PSP /.test(r.note||'')?r.note.slice(4):'';
+        return {t:p||nP||(r.chip&&r.chip!=='Damage Dealer'?r.chip:''),c:p?r.chipColor:nP?(r.noteColor||C.gold):C.sub};};
+      const labs=s.rows.map(labOf),same=labs.every(l=>!labs[0].t||l.t===labs[0].t)&&labs[0].c===C.sub;
+      x.font=`600 14px ${FC}`;ls('0.6px');
+      const LW=same?0:Math.min(180,Math.max(0,...labs.map(l=>l.t?x.measureText(l.t.toUpperCase()).width+22:0)));ls('0px');
+      s.rows.forEach((r,i)=>{const h=rH(r),mid=ry+rowH/2;
+        if(i)x.fillStyle=C.rule,x.fillRect(X+16,ry,colW-32,1);
+        // pasek żywiołu przy krawędzi
+        if(r.sp){x.fillStyle=EL_COL[r.el]||'#888';x.globalAlpha=.9;x.fillRect(X,ry+8,3,h-16);x.globalAlpha=1;}
+        // kolumna roli: PSP w swoim kolorze, rola (Lever, Curse…) szaro; w liście TEAM: PSP, które gracz przynosi
+        const lbl=LW?labs[i].t:'',lc=labs[i].c;
+        if(lbl){x.font=`600 14px ${FC}`;ls('0.6px');x.fillStyle=lc;x.fillText(fit(lbl.toUpperCase(),LW-12),X+16,mid);ls('0px');}
+        // zadanie po prawej (L1, START, Voke…)
+        let right=X+colW-16;
+        if(r._t&&!r._tl&&r._t.toLowerCase()!==(labs[i].t||'').toLowerCase()){x.font=`700 14px ${FC}`;ls('0.6px');x.fillStyle=C.gold;x.textAlign='right';const t=fit(r._t.toUpperCase(),150);x.fillText(t,right,mid);right-=x.measureText(t).width+14;x.textAlign='left';ls('0px');}
+        // SP (szare) przed zadaniem
+        if(r.sp){x.font=`400 14px ${F}`;x.fillStyle=C.sub;x.textAlign='right';const t=fit(r.sp,Math.min(170,right-X-16-LW-90));x.fillText(t,right,mid);right-=x.measureText(t).width+14;x.textAlign='left';}
+        const nx=X+16+LW;
+        if(r.empty){x.font=`italic 500 15px ${F}`;x.fillStyle=C.empty;x.fillText('empty',nx,mid);}
+        else{x.font=`600 16px ${F}`;x.fillStyle=C.text;x.fillText(fit(r.name,right-nx),nx,mid);}
+        let ly=ry+rowH+4;
+        if(r._tl){x.font=`700 14px ${FC}`;ls('0.4px');x.fillStyle=C.gold;const tt=r._t.toUpperCase();x.fillText(fit(tt,X+colW-16-nx),nx,ly);ls('0px');ly+=22;}
+        if(r.curse){x.font=`500 15px ${FC}`;x.fillStyle=C.curse;x.fillText(fit(r.curse,X+colW-16-nx),nx,ly);}
+        ry+=h;});
+    }
    });
    by+=h;}
-  // legenda klątw (#1 / #2)
-  {const lg=curseLegend(bands.flatMap(b=>b.sections.flatMap(s=>s.rows.map(r=>r.task||''))));
-   if(lg){x.font=`600 12px ${F}`;x.fillStyle=C.gold;x.globalAlpha=.85;x.fillText(fit(lg,W-pad*2),pad,H-footH+12);x.globalAlpha=1;}}
-  // stopka
-  x.font=`600 12px ${F}`;x.fillStyle=C.sub;x.globalAlpha=.7;x.textAlign='center';if('letterSpacing' in x)x.letterSpacing='3px';
-  x.fillText('✦  YGGDRASIL  ✦',W/2,H-16);x.textAlign='left';if('letterSpacing' in x)x.letterSpacing='0px';x.globalAlpha=1;
+  if(legend){x.font=`500 13px ${F}`;x.fillStyle=C.sub;x.fillText(fit(legend,W-pad*2),pad,H-footH/2-2);}
   return cv;
 }
 // --- Tło grafiki: drzewo świata Yggdrasil (rysowane kodem, zawsze takie samo dzięki stałemu ziarnu) ---
@@ -1838,38 +1876,27 @@ function drawYggTree(x,cx,base,size,col,leafCol,seed){
 function drawYggBg(x,W,H,titleH){
   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#172022');g.addColorStop(.5,'#141b1c');g.addColorStop(1,'#101516');
   x.fillStyle=g;x.fillRect(0,0,W,H);
-  // delikatna poświata za drzewem
-  const R=Math.max(W,H),gl=x.createRadialGradient(W/2,H*.45,0,W/2,H*.45,R*.6);gl.addColorStop(0,'rgba(120,160,110,.10)');gl.addColorStop(1,'rgba(120,160,110,0)');
-  x.fillStyle=gl;x.fillRect(0,0,W,H);
   const size=Math.min(W*.85,H*1.1);
-  x.globalAlpha=.075;drawYggTree(x,W/2,H*.52+size*.27,size,'#a7c49a','#a7c49a',7);x.globalAlpha=1;
-  // runiczny pierścień w tle
-  x.save();x.globalAlpha=.05;x.strokeStyle='#c9a55e';x.lineWidth=2;x.beginPath();x.arc(W/2,H*.45,size*.42,0,7);x.stroke();x.lineWidth=1;x.beginPath();x.arc(W/2,H*.45,size*.44,0,7);x.stroke();x.restore();
-  // winieta
-  const v=x.createRadialGradient(W/2,H/2,R*.3,W/2,H/2,R*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.35)');x.fillStyle=v;x.fillRect(0,0,W,H);
+  x.globalAlpha=.06;drawYggTree(x,W/2,H*.52+size*.27,size,'#a7c49a','#a7c49a',7);x.globalAlpha=1;
 }
 function drawYggEmblem(x,cx,cy,r){
-  x.save();
-  const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,'rgba(70,95,75,.55)');g.addColorStop(1,'rgba(30,40,36,.55)');
-  x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();
-  x.strokeStyle='rgba(201,165,94,.65)';x.lineWidth=1.6;x.beginPath();x.arc(cx,cy,r,0,7);x.stroke();
-  x.strokeStyle='rgba(201,165,94,.3)';x.lineWidth=1;x.beginPath();x.arc(cx,cy,r-4,0,7);x.stroke();
-  x.beginPath();x.arc(cx,cy,r-5,0,7);x.clip();
-  drawYggTree(x,cx,cy+r*.62,r*1.75,'rgba(214,188,125,.85)','rgba(214,188,125,.35)',3);
+  x.save();x.strokeStyle='rgba(201,165,94,.7)';x.lineWidth=1.5;x.beginPath();x.arc(cx,cy,r,0,7);x.stroke();
+  x.beginPath();x.arc(cx,cy,r-3,0,7);x.clip();
+  drawYggTree(x,cx,cy+r*.62,r*1.75,'rgba(214,188,125,.9)','rgba(214,188,125,.35)',3);
   x.restore();
 }
-function rosterFile(title,sections){return new Promise(ok=>drawRoster(title,sections).toBlob(b=>ok(b),'image/png'));}
+async function rosterFile(title,sections){await fontsReady();return new Promise(ok=>drawRoster(title,sections).toBlob(b=>ok(b),'image/png'));}
 async function downloadRoster(title,sections){const b=await rosterFile(title,sections);const a=document.createElement('a');a.href=URL.createObjectURL(b);
   a.download=('sklad-'+title).replace(/[^\wąćęłńóśźż\- ]/gi,'').trim().replace(/\s+/g,'-').toLowerCase()+'.png';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000);}
 async function copyRoster(title,sections){
-  try{await navigator.clipboard.write([new ClipboardItem({'image/png':rosterFile(title,sections)})]);alert('Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).');}
-  catch(e){alert('Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.');}
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':rosterFile(title,sections)})]);alert('Grafika skopiowana – wklej ją na Discordzie (Ctrl+V).');}
+  catch(e){alert('Przeglądarka nie pozwoliła skopiować obrazka – użyj „Pobierz grafikę”.');}
 }
 let lastImg=null;
 let liveSwap=null,liveMsg={},liveOcr={};
 const grpOf=(comp,sl)=>comp.roles[sl.ri]?.team||'';
 function compStars(comp,g){return comp.slots.filter(s=>s.pid&&grpOf(comp,s)===g).reduce((a,s)=>a+starsOf(S.players.find(p=>p.id===s.pid)||{sps:[]}),0);}
-// możliwe zamiany gracza ze slotu ia z kimś z grupy g: SP/żywioł muszą pasować w obie strony; PSP: ✔ ten sam / 🔁 do zmiany / ✖ brak
+// możliwe zamiany gracza ze slotu ia z kimś z grupy g: SP/żywioł muszą pasować w obie strony; PSP: ✔ ten sam / do zmiany / ✖ brak
 // Debuffery, których nie ruszamy przy zamianach (Kolejność: Destroyer, Crusader, Berserker, Wild Keeper, Holy Mage, DG;
 // opcjonalne: Renegade, Dragon Knight). Reszta = DD / niewidka (dźwignia).
 const DBF_CORE=['destroyer','crusader','berserker','wild-keeper','holy-mage','dark-gunner'];
@@ -1908,38 +1935,38 @@ function swapOptions(comp,ia,g){
 }
 function compHtml(se,comp){
   const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];const sub=groups.some(Boolean);
-  let h=`<details style="margin-top:8px" ${sub?'open':''}><summary class="small"><b>Aktualny skład</b>${sub?' — zamiany między teamami (🔄)':''}</summary><table style="width:auto">`;
+  let h=`<details style="margin-top:8px" ${sub?'open':''}><summary class="small"><b>Aktualny skład</b>${sub?' – zamiany między teamami (🔄)':''}</summary><table style="width:auto">`;
   for(const g of groups){
-    if(sub)h+=`<tr><td colspan="5" style="padding-top:10px;font-weight:800;color:var(--acc)">${esc(g||'SKŁAD')} — ★${compStars(comp,g)}</td></tr>`;
+    if(sub)h+=`<tr><td colspan="5" style="padding-top:10px;font-weight:800;color:var(--acc)">${esc(g||'SKŁAD')} – ★${compStars(comp,g)}</td></tr>`;
     comp.slots.forEach((sl,i)=>{if(grpOf(comp,sl)!==g)return;const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);
       const c=p&&eligibleSp(p,r)||(p&&eligibleSpCore(p,r));
       h+=`<tr><td><span class="tag">${esc(r.name)}</span>${r.psp&&r.psp!=='+extra'?pspBadge(r.psp):''}</td><td><b>${p?esc(p.name):'<span class="empty">— brak —</span>'}</b></td>
         <td class="small">${c?.sp?esc(c.sp.name)+' '+elBadge(c.sp.el):''}</td><td>${p?starsSelect(p,`data-lstars="${p.id}"`):''}</td>
-        <td>${p&&sub?(isDebuff(p)?`<span class="small" title="Debuffer — nie ruszamy go przy zamianach">🔒</span>`:`<button class="g" data-swap="${i}" title="Zamień z kimś z innego teamu">🔄</button>`):''}</td></tr>`;});
+        <td>${p&&sub?(isDebuff(p)?`<span class="small" title="Debuffer – nie ruszamy go przy zamianach">🔒</span>`:`<button class="g" data-swap="${i}" title="Zamień z kimś z innego teamu">🔄</button>`):''}</td></tr>`;});
   }
   h+='</table>';
   if(liveSwap&&liveSwap.se===se.id){const sl=comp.slots[liveSwap.i],A=S.players.find(p=>p.id===sl.pid),gA=grpOf(comp,sl);const aLockedWarn=isDebuff(A)?A.name:'';
-    h+=`<div class="warn" style="margin-top:8px"><b>🔄 Zamiana: ${esc(A?.name)}</b> (${esc(gA)}) → do którego teamu? ${groups.filter(g=>g!==gA).map(g=>`<button class="g" data-swapto="${esc(g)}" ${liveSwap.g===g?'style="border-color:var(--acc)"':''}>${esc(g)} ★${compStars(comp,g)}</button>`).join(' ')} <button class="x" data-swapcancel title="Anuluj">×</button>`;
-    if(aLockedWarn){h+=`<div class="small" style="color:var(--bad);margin-top:4px">🔒 ${esc(aLockedWarn)} jest debufferem — nie ruszamy go przy zamianach.</div>`;}
+    h+=`<div class="warn" style="margin-top:8px"><b>Zamiana: ${esc(A?.name)}</b> (${esc(gA)}) → do którego teamu? ${groups.filter(g=>g!==gA).map(g=>`<button class="g" data-swapto="${esc(g)}" ${liveSwap.g===g?'style="border-color:var(--acc)"':''}>${esc(g)} ★${compStars(comp,g)}</button>`).join(' ')} <button class="x" data-swapcancel title="Anuluj">×</button>`;
+    if(aLockedWarn){h+=`<div class="small" style="color:var(--bad);margin-top:4px">🔒 ${esc(aLockedWarn)} jest debufferem – nie ruszamy go przy zamianach.</div>`;}
     if(liveSwap.g){const opts=swapOptions(comp,liveSwap.i,liveSwap.g);
       const needPsp=opts.filter(o=>o.level>0);
       if(needPsp.length)h+=`<div class="warn small" style="margin-top:6px">⚠ <b>Te zamiany wymagają zmiany PSP:</b> `+
         [...new Set(needPsp.flatMap(o=>[[o.A.name,o.needA,o.hasA],[o.B.name,o.needB,o.hasB]]).filter(([,n,has])=>n&&!has).map(([nm,n])=>`${esc(nm)} → ${esc(PSP[n]?.label||n)}`))].join(', ')+
         `</div>`;
       h+=opts.length?`<table style="width:auto;margin-top:6px">${opts.map(o=>`<tr><td>${o.pspOk?['✔','🔁','✖'][o.level]:'✖'}</td><td><b>${esc(o.B.name)}</b> ${starsHtml(o.B)} <span class="small mut">${esc(o.cB.sp?.name||'')}</span></td>
-          <td class="small">${!o.pspOk?`<span style="color:var(--bad)"><b>niepokryte PSP:</b> ${o.missing.map(m=>esc(m.grp)+' '+esc(PSP[m.psp]?.label||m.psp)+' (brak '+m.ubylo+')').join(', ')}</span>`:(o.level===0?'ten sam PSP — zamiana od razu':`zmiana PSP: ${esc(A.name)} → ${esc(PSP[o.needA]?.label||'—')}, ${esc(o.B.name)} → ${esc(PSP[o.needB]?.label||'—')}`)}</td>
+          <td class="small">${!o.pspOk?`<span style="color:var(--bad)"><b>niepokryte PSP:</b> ${o.missing.map(m=>esc(m.grp)+' '+esc(PSP[m.psp]?.label||m.psp)+' (brak '+m.ubylo+')').join(', ')}</span>`:(o.level===0?'ten sam PSP – zamiana od razu':`zmiana PSP: ${esc(A.name)} → ${esc(PSP[o.needA]?.label||'—')}, ${esc(o.B.name)} → ${esc(PSP[o.needB]?.label||'—')}`)}</td>
           <td class="small mut">${esc(o.gA)} ★${o.before[0]}→${o.after[0]} · ${esc(o.g)} ★${o.before[1]}→${o.after[1]}</td><td>${o.pspOk?`<button class="b" data-doswap="${o.ib}">Zamień</button>`:`<button class="x" disabled title="Zamiana zostawiłaby PSP bez pokrycia">✖</button>`}</td></tr>`).join('')}</table>`
-        :`<div class="small" style="margin-top:6px">Nikt z ${esc(liveSwap.g)} nie może się zamienić z ${esc(A?.name)} — brak pasujących SP w obu żywiołach.</div>`;}
+        :`<div class="small" style="margin-top:6px">Nikt z ${esc(liveSwap.g)} nie może się zamienić z ${esc(A?.name)} – brak pasujących SP w obu żywiołach.</div>`;}
     h+='</div>';}
   if(liveMsg[se.id])h+=`<div class="row" style="margin-top:8px"><span class="small" style="color:var(--ok)">${esc(liveMsg[se.id].pl)}</span><button class="g" data-copyswap>Kopiuj zmianę na Discorda</button></div>`;
-  h+=`<div class="row" style="margin-top:6px"><button class="g" data-copycomp>Kopiuj aktualny skład na Discorda</button><button class="g" data-imgdl>🖼 Pobierz grafikę</button><button class="g" data-imgcp>📋 Kopiuj grafikę</button></div></details>`;
+  h+=`<div class="row" style="margin-top:6px"><button class="g" data-copycomp>Kopiuj aktualny skład na Discorda</button><button class="g" data-imgdl>Pobierz grafikę</button><button class="g" data-imgcp>Kopiuj grafikę</button></div></details>`;
   return h;
 }
 function compText(se,comp){
-  const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];let t=`**${se.raid} — current team**\n`;
+  const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];let t=`**${se.raid} – current team**\n`;
   for(const g of groups){if(g)t+=`\n**${en(g)}** (★${compStars(comp,g)})\n`;
     comp.slots.forEach(sl=>{if(grpOf(comp,sl)!==g||!sl.pid)return;const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);const c=eligibleSp(p,r)||eligibleSpCore(p,r);
-      t+=`[${en(r.name)}] ${p.name} — ${c?.sp?.name||'?'}${r.task?' **['+r.task+']**':''}\n`;});}
+      t+=`[${en(r.name)}] ${p.name} – ${c?.sp?.name||'?'}${r.task?' **['+r.task+']**':''}\n`;});}
   return t;
 }
 async function liveMeter(seId,file){
@@ -1948,7 +1975,7 @@ async function liveMeter(seId,file){
   try{const r=await readMeter(file,st);const miss=[];
     const ids=r.rows.map(x=>{if(!x)return '';const p=matchName(x.name);if(p&&se.team.includes(p.id))return p.id;miss.push(x.name);return '';});
     S.live.picks[seId]=ids.filter(Boolean).length?ids:[];liveOcr[seId]={ids:ids.slice(),dmg:r.rows.map(x=>x?.dmg??null),pct:r.rows.map(x=>x?.pct??null)};
-    liveMsg['ocr'+seId]=(ids.filter(Boolean).length===3?'Odczytano top 3 — sprawdź i zatwierdź.':'Odczytano '+ids.filter(Boolean).length+' z 3 — popraw klikając nicki.')+(miss.length?' Spoza składu / nieznane: '+miss.join(', '):'');
+    liveMsg['ocr'+seId]=(ids.filter(Boolean).length===3?'Odczytano top 3 – sprawdź i zatwierdź.':'Odczytano '+ids.filter(Boolean).length+' z 3 – popraw klikając nicki.')+(miss.length?' Spoza składu / nieznane: '+miss.join(', '):'');
     save();renderLive();
   }catch(e){st('Błąd odczytu: '+(e.message||e));}
 }
@@ -1960,7 +1987,7 @@ function confirmRun(se){
   delete liveOcr[se.id];se.runs.push(run);S.live.picks[se.id]=[];delete liveMsg['ocr'+se.id];return true;
 }
 /* ===================== TRYB AUTOMATYCZNY: przechwytywanie ekranu (jak stream) ===================== */
-// Tylko piksele z udostępnionego okna/monitora (getDisplayMedia) — bez logów i pamięci gry.
+// Tylko piksele z udostępnionego okna/monitora (getDisplayMedia) – bez logów i pamięci gry.
 // Koniec rajdu = okienko Damage Meter nie zmienia się przez AUTO_CFG.stableMs (po bossie ~20 s zbierania dropu).
 const AUTO_CFG={tickMs:2000,stableMs:12000,diff:0.004,gone:0.3};   // gone = tyle pikseli musi się zmienić, by uznać, że okienko zniknęło (wyjście z rajdu)   // diff = odsetek pikseli, które wyraźnie się zmieniły
 let auto=null;   // {se,stream,video,timer,lastSig,since,doneSig,lastTop,busy}
@@ -1998,15 +2025,15 @@ async function autoTick(){
     if(auto.pending){const p=auto.pending,se=S.history.find(x=>x.id===p.se);auto.pending=null;
       if(sigDiff(sig,p.sig)>AUTO_CFG.gone&&se&&S.live){S.live.picks[se.id]=p.ids;liveOcr[se.id]=p.ocr;confirmRun(se);
         liveMsg['ocr'+se.id]=`🔔 Zapisano automatycznie rajd #${se.runs.length}: ${p.names}`;save();renderLive();}
-      else if(se){liveMsg['ocr'+se.id]='🎥 Rajd trwał dalej — poprzedni odczyt odrzucony.';auto.doneSig=null;renderLive();}}
-    auto.lastSig=sig;auto.since=now;autoStatus('🎥 Rajd w toku — okienko się zmienia…');return;}
+      else if(se){liveMsg['ocr'+se.id]='🎥 Rajd trwał dalej – poprzedni odczyt odrzucony.';auto.doneSig=null;renderLive();}}
+    auto.lastSig=sig;auto.since=now;autoStatus('🎥 Rajd w toku – okienko się zmienia…');return;}
   const st=now-auto.since;
   if(st<AUTO_CFG.stableMs){autoStatus(`🎥 Okienko stoi od ${Math.round(st/1000)} s…`);return;}
-  if(sigDiff(sig,auto.doneSig)<=AUTO_CFG.diff){autoStatus(auto.zero?'🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) — czekam…':'🎥 Czekam na kolejny rajd…');return;}   // ten stan już odczytany
+  if(sigDiff(sig,auto.doneSig)<=AUTO_CFG.diff){autoStatus(auto.zero?'🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) – czekam…':'🎥 Czekam na kolejny rajd…');return;}   // ten stan już odczytany
   // wszyscy mają 0 (np. przejście do boss roomu): paski prawie puste względem tego, co było w walce -> to nie koniec rajdu
-  if(sig.bars<Math.max(0.01,0.35*(auto.peak||0))){auto.doneSig=sig;auto.zero=true;autoStatus('🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) — czekam…');return;}
+  if(sig.bars<Math.max(0.01,0.35*(auto.peak||0))){auto.doneSig=sig;auto.zero=true;autoStatus('🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) – czekam…');return;}
   auto.zero=false;
-  auto.busy=true;auto.doneSig=sig;autoStatus('🎥 Okienko stoi — odczytuję wynik…');
+  auto.busy=true;auto.doneSig=sig;autoStatus('🎥 Okienko stoi – odczytuję wynik…');
   try{
     const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));const file=new File([blob],'auto.png',{type:'image/png'});
     const se=S.history.find(x=>x.id===auto.se);const r=await readMeter(file);
@@ -2015,10 +2042,10 @@ async function autoTick(){
       auto.peak=0;S.live.picks[se.id]=ids;liveOcr[se.id]={ids:ids.slice(),dmg:r.rows.map(x=>x?.dmg??null),pct:r.rows.map(x=>x?.pct??null)};
       const names=ids.filter(Boolean).map(pname).join(' / ');
       if(S.autoConfirm){auto.pending={se:se.id,sig,ids:ids.slice(),ocr:liveOcr[se.id],names};   // zapis dopiero po zamknięciu okienka (wyjście z rajdu)
-        liveMsg['ocr'+se.id]=`🔔 Wynik: ${names} — zapiszę sam po wyjściu z rajdu (gdy okienko zniknie).`;}
-      else liveMsg['ocr'+se.id]=`🔔 Wykryto koniec rajdu: ${names} — sprawdź i zatwierdź.`;
+        liveMsg['ocr'+se.id]=`🔔 Wynik: ${names} – zapiszę sam po wyjściu z rajdu (gdy okienko zniknie).`;}
+      else liveMsg['ocr'+se.id]=`🔔 Wykryto koniec rajdu: ${names} – sprawdź i zatwierdź.`;
       save();renderLive();
-      autoStatus('🎥 Odczytano wynik — czekam na kolejny rajd…');
+      autoStatus('🎥 Odczytano wynik – czekam na kolejny rajd…');
     }else autoStatus('🎥 Czekam na kolejny rajd…');
   }catch(e){autoStatus('🎥 Błąd odczytu: '+(e.message||e));}
   auto.busy=false;
@@ -2050,11 +2077,11 @@ function renderLive(){
   if(!ses.length){S.live=null;save();return renderLive();}
   $('#live').innerHTML=ses.map(se=>{const pk=S.live.picks[se.id]||[];
     return `<div class="card livecard" data-live="${se.id}">
-      <h2 style="display:flex;justify-content:space-between"><span>🔴 Maraton trwa — ${esc(se.raid)}${se.teamNo?' — Drużyna '+se.teamNo:''}</span><span>Rajd #${se.runs.length+1}</span></h2>
+      <h2 style="display:flex;justify-content:space-between"><span>Maraton trwa – ${esc(se.raid)}${se.teamNo?' – Drużyna '+se.teamNo:''}</span><span>Rajd #${se.runs.length+1}</span></h2>
       <div class="dropzone" data-livezone="${se.id}" style="padding:8px;justify-content:flex-start">
-        <div class="pastebox" contenteditable="true" spellcheck="false" data-ph="📷 Wklej screen top 3 (Ctrl+V)" data-ph2="✔ Teraz wciśnij Ctrl+V" style="min-width:220px;padding:8px 12px"></div>
-        <button class="g" data-clip>📋 Wklej ze schowka</button>
-        ${auto&&auto.se===se.id?`<button class="g" data-autostop>⏹ Zatrzymaj tryb auto</button><button class="g" data-autoregion>Zmień obszar</button>`:`<button class="g" data-autostart title="Udostępniasz okno gry jak na streamie; strona sama wykrywa koniec rajdu (okienko Damage Meter stoi ~12 s) i odczytuje top 3">🎥 Tryb automatyczny (beta)</button>`}
+        <div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Wklej screen top 3 (Ctrl+V)" data-ph2="✔ Teraz wciśnij Ctrl+V" style="min-width:220px;padding:8px 12px"></div>
+        <button class="g" data-clip>Wklej ze schowka</button>
+        ${auto&&auto.se===se.id?`<button class="g" data-autostop>Zatrzymaj tryb auto</button><button class="g" data-autoregion>Zmień obszar</button>`:`<button class="g" data-autostart title="Udostępniasz okno gry jak na streamie; strona sama wykrywa koniec rajdu (okienko Damage Meter stoi ~12 s) i odczytuje top 3">🎥 Tryb automatyczny (beta)</button>`}
         <label class="small"><input type="checkbox" data-autoconfirm ${S.autoConfirm?'checked':''}> zatwierdzaj sam</label>
         <span class="small" style="color:var(--acc)" data-autostatus>${auto&&auto.se===se.id?esc(auto.status||''):''}</span>
         <span class="small mut" data-livestatus>${esc(liveMsg['ocr'+se.id]||'')}</span></div>
@@ -2066,7 +2093,7 @@ function renderLive(){
         <span class="mut small">Zapisane rajdy: ${se.runs.length}</span></div>
       ${se.runs.length?`<details style="margin-top:8px" open><summary class="small">Wyniki na bieżąco</summary>${statTable(sessionStats([se]).filter(r=>r.pts))}</details>`:''}
       ${S.live.comp?.[se.id]?compHtml(se,S.live.comp[se.id]):''}
-    </div>`;}).join('')+`<div class="row"><button class="b" id="liveEnd" style="background:var(--bad);color:#fff">⏹ Koniec maratonu</button></div>`;
+    </div>`;}).join('')+`<div class="row"><button class="b" id="liveEnd" style="background:var(--bad);color:#fff">Koniec maratonu</button></div>`;
   document.querySelectorAll('[data-livezone]').forEach(z=>setupPasteZone(z,f=>liveMeter(z.dataset.livezone,f)));
 }
 $('#live').addEventListener('change',e=>{if(e.target.hasAttribute('data-autoconfirm')){S.autoConfirm=e.target.checked;save();return;}const id=e.target.dataset.lstars;if(!id)return;const p=S.players.find(x=>x.id===id);if(!p)return;
@@ -2089,16 +2116,16 @@ $('#live').addEventListener('click',e=>{
   else if(b.dataset.swapto!==undefined){if(liveSwap)liveSwap.g=b.dataset.swapto;}
   else if(b.hasAttribute('data-swapcancel'))liveSwap=null;
   else if(b.dataset.doswap!==undefined){const comp=S.live.comp[se.id];const o=swapOptions(comp,liveSwap.i,liveSwap.g).find(x=>x.ib===+b.dataset.doswap);if(!o)return;
-    const L=PSP;const ins=[];if(o.level>=1){if(o.needA&&o.needA!==o.needB||o.level===2)ins.push(`• ${o.A.name}: ${o.hasA?'załóż PSP '+(L[o.needA]?.label||'—'):'nie ma PSP '+L[o.needA].label+' — tego debuffu zabraknie w '+o.g}`);
-      ins.push(`• ${o.B.name}: ${o.hasB?'załóż PSP '+(L[o.needB]?.label||'—'):'nie ma PSP '+L[o.needB].label+' — tego debuffu zabraknie w '+o.gA}`);}
+    const L=PSP;const ins=[];if(o.level>=1){if(o.needA&&o.needA!==o.needB||o.level===2)ins.push(`• ${o.A.name}: ${o.hasA?'załóż PSP '+(L[o.needA]?.label||'—'):'nie ma PSP '+L[o.needA].label+' – tego debuffu zabraknie w '+o.g}`);
+      ins.push(`• ${o.B.name}: ${o.hasB?'załóż PSP '+(L[o.needB]?.label||'—'):'nie ma PSP '+L[o.needB].label+' – tego debuffu zabraknie w '+o.gA}`);}
     if(ins.length&&!confirm('Żeby ta zamiana działała:\n'+ins.join('\n')+'\n\nZamienić?'))return;
     const sa=comp.slots[liveSwap.i],sb=comp.slots[o.ib];[sa.pid,sb.pid]=[sb.pid,sa.pid];if(S.live.img)delete S.live.img[se.id];   // po zamianie grafika ze składu
     const pP=(k,has)=>k?(has?' (PSP '+L[k].label+')':' (brak PSP '+L[k].label+'!)'):'',pE=(k,has)=>k?(has?' (PSP: '+L[k].label+')':' (missing PSP '+L[k].label+'!)'):'';
     const pl=`Zamiana: ${o.A.name} → ${o.g}${pP(o.needA,o.hasA)}, ${o.B.name} → ${o.gA}${pP(o.needB,o.hasB)}`;
-    const enT=`🔄 Swap: **${o.A.name}** ${en(o.gA)} → ${en(o.g)}${pE(o.needA,o.hasA)} ↔ **${o.B.name}** ${en(o.g)} → ${en(o.gA)}${pE(o.needB,o.hasB)}`;
+    const enT=`Swap: **${o.A.name}** ${en(o.gA)} → ${en(o.g)}${pE(o.needA,o.hasA)} ↔ **${o.B.name}** ${en(o.g)} → ${en(o.gA)}${pE(o.needB,o.hasB)}`;
     liveMsg[se.id]={pl,en:enT};liveSwap=null;}
   else if(b.hasAttribute('data-copyswap')){navigator.clipboard.writeText(liveMsg[se.id]?.en||'').then(()=>alert('Skopiowano!'));return;}
-  else if(b.hasAttribute('data-imgdl')||b.hasAttribute('data-imgcp')){const t=`${se.raid} — ${new Date().toISOString().slice(0,10)}`,sec=S.live.img?.[se.id]||sectionsFromComp(S.live.comp[se.id]);
+  else if(b.hasAttribute('data-imgdl')||b.hasAttribute('data-imgcp')){const t=`${se.raid} – ${new Date().toISOString().slice(0,10)}`,sec=S.live.img?.[se.id]||sectionsFromComp(S.live.comp[se.id]);
     b.hasAttribute('data-imgdl')?downloadRoster(t,sec):copyRoster(t,sec);return;}
   else if(b.hasAttribute('data-copycomp')){navigator.clipboard.writeText(compText(se,S.live.comp[se.id])).then(()=>alert('Skopiowano!'));return;}
   else if(b.hasAttribute('data-clear'))S.live.picks[se.id]=[];
@@ -2116,9 +2143,9 @@ function endMarathon(silent){
   if(silent||!done.length){S.lastSummary=null;save();renderLive();renderHistory();return;}
   let html='<div class="card livecard"><h2>🏁 Podsumowanie maratonu</h2>',txt='';
   for(const se of done){const rows=sessionStats([se]);
-    html+=`<h3>${esc(se.raid)}${se.teamNo?' — Drużyna '+se.teamNo:''} — ${se.runs.length} rajdów</h3>`+statTable(rows);
-    txt+=`**Marathon summary — ${se.raid}${se.teamNo?' — Team '+se.teamNo:''} (${se.runs.length} raids)**\n`+
-      rows.filter(r=>r.pts).map((r,i)=>`${i+1}. ${r.name} — ${r.pts} pts (🥇${r.t[0]} 🥈${r.t[1]} 🥉${r.t[2]})`).join('\n')+'\n\n';}
+    html+=`<h3>${esc(se.raid)}${se.teamNo?' – Drużyna '+se.teamNo:''} – ${se.runs.length} rajdów</h3>`+statTable(rows);
+    txt+=`**Marathon summary – ${se.raid}${se.teamNo?' – Team '+se.teamNo:''} (${se.runs.length} raids)**\n`+
+      rows.filter(r=>r.pts).map((r,i)=>`${i+1}. ${r.name} – ${r.pts} pts (🥇${r.t[0]} 🥈${r.t[1]} 🥉${r.t[2]})`).join('\n')+'\n\n';}
   html+=`<div class="row" style="margin-top:10px"><button class="b" id="sumCopy">Kopiuj podsumowanie na Discorda</button><button class="g" id="sumHist">Zobacz bazę graczy</button><button class="g" id="sumClose">Zamknij</button></div>
     <p class="mut small">Oceny 1–5 i notatki możesz dodać w zakładce Historia.</p></div>`;
   S.lastSummary=html;S.lastSummaryText=txt;save();renderLive();renderHistory();
@@ -2145,11 +2172,11 @@ function renderRaidEdit(){
    <div class="row"><span>PSP mile widziane (gracze z nimi mają pierwszeństwo):</span>${Object.keys(PSP).map(k=>`<label>${pspBadge(k)} <input type="checkbox" data-nice="${k}" ${(r.pspNice||[]).includes(k)?'checked':''}></label>`).join(' ')}</div>
    <div class="row"><label style="flex:1">Notatka <input data-r="note" value="${esc(r.note||'')}" style="width:100%"></label></div>
    <h3>Role</h3>
-   <p class="mut small"><b>Podgrupa</b> dzieli skład (np. FIRE / WATER TEAM). <b>Żywioł SP</b> = na tę pozycję tylko SP tego żywiołu. <b>Sekcja pusta = SKŁAD</b> (każda pozycja to osobna osoba, np. 12× DD). <b>Sekcja START / MID / BOSS…</b> = zadanie w tej fazie dla kogoś ze składu (te same osoby w każdej fazie). Gracz ma max 1 zadanie na fazę, a ponieważ <b>każdy bierze tylko 1 PSP na cały rajd</b>, dostanie najwyżej jedno zadanie z PSP (np. ELE na starcie → w midzie i na bossie już żadnego PSP). <b>Opcj.</b> = pozycja opcjonalna (np. dodatkowy debuff): obsadzana dopiero, gdy wszystkie wymagane (PRI/SEC/ELE/Jinn…) są pełne. PSP „dowolny dodatkowy” = każdy PSP oznaczony w bazie jako dodatkowy (Akhenaton, Shadowfall, Hip Swing…). <b>PSP w sekcji</b>: kto ma tę pozycję, bierze PSP tylko w podanej sekcji i ma tam pierwszeństwo (L1 → START: bije mini bossa z Berserkerem i DD, potem dźwignia; L2+PT, L3 → BOSS). <b>SP preferowane</b> = mają pierwszeństwo (np. Scout na L2+PT i L3 — skacze przez ściany; DG jako DD na START — mało AoE, na MID mało przydatny). <b>SP awaryjne</b> = używane tylko, gdy nie ma nikogo z SP podstawowym (np. dźwignie: tag „niewidka” = Scout, Fog Hunter, Assassin, Demon Warrior; awaryjnie Dark Gunner). <b>Zadanie</b> to np. dźwignia (L1, L2+PT, L3) albo BA — pokazuje się jako [L1]. Gracz pasuje do pozycji, gdy: ma <b>wymagany PSP</b> (jeśli ustawiony) <b>oraz</b> ma SP z listy „Konkretne SP” albo SP z jednym z tagów, albo sam ma ten tag (np. „zwiad”). Bez tagów i SP = dowolny SP. Np. START / PRI / Konkretne SP: Berserker / PSP: PRI.</p>
+   <p class="mut small"><b>Podgrupa</b> dzieli skład (np. FIRE / WATER TEAM). <b>Żywioł SP</b> = na tę pozycję tylko SP tego żywiołu. <b>Sekcja pusta = SKŁAD</b> (każda pozycja to osobna osoba, np. 12× DD). <b>Sekcja START / MID / BOSS…</b> = zadanie w tej fazie dla kogoś ze składu (te same osoby w każdej fazie). Gracz ma max 1 zadanie na fazę, a ponieważ <b>każdy bierze tylko 1 PSP na cały rajd</b>, dostanie najwyżej jedno zadanie z PSP (np. ELE na starcie → w midzie i na bossie już żadnego PSP). <b>Opcj.</b> = pozycja opcjonalna (np. dodatkowy debuff): obsadzana dopiero, gdy wszystkie wymagane (PRI/SEC/ELE/Jinn…) są pełne. PSP „dowolny dodatkowy” = każdy PSP oznaczony w bazie jako dodatkowy (Akhenaton, Shadowfall, Hip Swing…). <b>PSP w sekcji</b>: kto ma tę pozycję, bierze PSP tylko w podanej sekcji i ma tam pierwszeństwo (L1 → START: bije mini bossa z Berserkerem i DD, potem dźwignia; L2+PT, L3 → BOSS). <b>SP preferowane</b> = mają pierwszeństwo (np. Scout na L2+PT i L3 – skacze przez ściany; DG jako DD na START – mało AoE, na MID mało przydatny). <b>SP awaryjne</b> = używane tylko, gdy nie ma nikogo z SP podstawowym (np. dźwignie: tag „niewidka” = Scout, Fog Hunter, Assassin, Demon Warrior; awaryjnie Dark Gunner). <b>Zadanie</b> to np. dźwignia (L1, L2+PT, L3) albo BA – pokazuje się jako [L1]. Gracz pasuje do pozycji, gdy: ma <b>wymagany PSP</b> (jeśli ustawiony) <b>oraz</b> ma SP z listy „Konkretne SP” albo SP z jednym z tagów, albo sam ma ten tag (np. „zwiad”). Bez tagów i SP = dowolny SP. Np. START / PRI / Konkretne SP: Berserker / PSP: PRI.</p>
    <table><thead><tr><th>Sekcja</th><th>Podgrupa</th><th>Żywioł SP</th><th>Pozycja</th><th>Zadanie</th><th>Ilu</th><th>Wymagany PSP</th><th>Opcj.</th><th>PSP w sekcji</th><th>Tagi</th><th>Konkretne SP</th><th>SP preferowane</th><th>SP awaryjne</th><th></th></tr></thead><tbody>
    ${r.roles.map((ro,i)=>`<tr data-i="${i}">
      <td><input data-ro="group" value="${esc(ro.group||'')}" list="grouplist" style="width:90px"></td>
-     <td><input data-ro="team" value="${esc(ro.team||'')}" placeholder="—" style="width:90px" title="Np. FIRE TEAM — grupuje osoby w składzie"></td>
+     <td><input data-ro="team" value="${esc(ro.team||'')}" placeholder="—" style="width:90px" title="Np. FIRE TEAM – grupuje osoby w składzie"></td>
      <td><select data-ro="el"><option value="">dowolny</option>${Object.entries(ELS).filter(([k])=>k!=='none').map(([k,v])=>`<option value="${k}" ${ro.el===k?'selected':''}>${v}</option>`).join('')}</select></td>
      <td><input data-ro="name" value="${esc(ro.name)}" style="width:120px"></td>
      <td><input data-ro="task" value="${esc(ro.task||'')}" placeholder="np. L1" style="width:70px"></td>
@@ -2250,7 +2277,7 @@ $('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const mode=documen
   f.text().then(t=>{let d;try{d=JSON.parse(t);if(!d.sps||!d.raids)throw 0;}catch{alert('Zły plik.');return;}
     if(mode==='replace'){if(!confirm('Zastąpić wszystkie twoje dane danymi z pliku?'))return;S=migrate(d);S.history??=[];S.players??=[];save();renderAll();alert('Zaimportowano.');}
     else{d=migrate(JSON.parse(t));PSP=S.psp;const st=mergeData(d);save();renderAll();
-      $('#impMsg').innerHTML=`<span style="color:var(--ok)">Połączono: ${st.sessions} nowych maratonów${st.dupSessions?` (${st.dupSessions} już było — pominięte)`:''}, ${st.players} wspólnych graczy, ${st.newPlayers} nowych (w archiwum)${st.raids?`, ${st.raids} nowych rajdów`:''}.</span>`;}
+      $('#impMsg').innerHTML=`<span style="color:var(--ok)">Połączono: ${st.sessions} nowych maratonów${st.dupSessions?` (${st.dupSessions} już było – pominięte)`:''}, ${st.players} wspólnych graczy, ${st.newPlayers} nowych (w archiwum)${st.raids?`, ${st.raids} nowych rajdów`:''}.</span>`;}
     e.target.value='';});
 };
 $('#reset').onclick=()=>{if(!confirm('Przywrócić domyślną bazę SP, PSP i rajdy? Gracze zostaną.'))return;S.sps=clone(DEFAULT_SPS);S.raids=clone(DEFAULT_RAIDS);S.psp=clone(DEFAULT_PSP);save();renderAll();};
@@ -2295,11 +2322,11 @@ function renderHistory(){
   $('#rank').innerHTML=`<thead><tr>${cols.map(([k,l])=>`<th data-sort="${k}" style="cursor:pointer">${l}${rankSort===k?' ▾':''}</th>`).join('')}</tr></thead><tbody>`+
     (rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${r.sessions}</td><td>${r.runs}</td><td>${r.t1}</td><td>${r.t2}</td><td>${r.t3}</td><td><b>${r.pts}</b></td>
       <td>${r.runs?Math.round(r.share*100)+'%':'—'}</td><td>${r.avgPct!=null?r.avgPct.toFixed(1)+'%':'—'}</td><td title="${r.ratio!=null?'top 3: '+r.htop+' / oczekiwane '+r.exp.toFixed(1):''}">${r.sugg?'★'.repeat(r.sugg):'—'}</td><td>${r.obs||'—'}</td><td>${r.avg!=null?r.avg.toFixed(1):'—'}</td><td class="small mut">${esc(r.notes.slice(-3).join(' · '))}</td></tr>`).join('')
-     ||'<tr><td colspan="13" class="mut">Brak danych — ułóż skład i kliknij „Zapisz do historii”.</td></tr>')+'</tbody>';
+     ||'<tr><td colspan="13" class="mut">Brak danych – ułóż skład i kliknij „Zapisz do historii”.</td></tr>')+'</tbody>';
   $('#sessions').innerHTML=(S.history||[]).map(se=>{
     const opts=sel=>'<option value="">—</option>'+se.team.map(id=>`<option value="${id}" ${id===sel?'selected':''}>${esc(pname(id))}</option>`).join('');
     return `<div class="card" data-se="${se.id}">
-      <h2 style="display:flex;justify-content:space-between"><span>${esc(se.date)} — ${esc(se.raid)}${se.teamNo?' — Drużyna '+se.teamNo:''}${se.observed?' — 🔭 obserwowany':''} <span class="mut small">(${se.runs.length} rajdów)</span></span>
+      <h2 style="display:flex;justify-content:space-between"><span>${esc(se.date)} – ${esc(se.raid)}${se.teamNo?' – Drużyna '+se.teamNo:''}${se.observed?' – 🔭 obserwowany':''} <span class="mut small">(${se.runs.length} rajdów)</span></span>
         <button class="x" data-sedel title="Usuń sesję">🗑</button></h2>
       <div class="row"><input type="date" data-sf="date" value="${esc(se.date)}"><button class="b" data-run>+ Rajd (wpisz top 3)</button></div>
       ${se.runs.length?`<table style="width:auto"><thead><tr><th>#</th><th>🥇 1.</th><th>🥈 2.</th><th>🥉 3.</th><th></th></tr></thead><tbody>
@@ -2334,51 +2361,56 @@ function renderAll(){PSP=S.psp;if(!S.raids.find(r=>r.id===S.curRaid))S.curRaid=S
 renderAll();
 /* ===================== JĘZYK (PL / EN) ===================== */
 // Interfejs piszemy po polsku; w trybie EN tłumaczymy wyświetlany tekst (węzły tekstowe, placeholder/title, okienka).
-const EN_DICT={
+const EN_DICT={'Z Discorda:':'From Discord:','zaznacz zapisy od':'select the sign-ups from','do':'to',', skopiuj i wklej tutaj. Program odczyta z emoji nick, SP, PSP, żywioł i gwiazdki. Możesz wkleić całą listę naraz.':', copy and paste them here. The tool reads the nick, SPs, PSPs, element and stars from the emoji. You can paste the whole list at once.',
+ 'Ręcznie:':'By hand:','jeden gracz w linii, np.':'one player per line, e.g.','. Pierwsze SP to główne, kolejne zapasowe. Gracz bierze na rajd jedno PSP; jeśli ma kilka, wpisz wszystkie.':'. The first SP is the main one, the rest are backups. A player brings one PSP to a raid; if they have several, list them all.',
+ 'PSP wpiszesz grupą (':'Enter PSPs as a group (',') albo nazwą karty (':') or by card name (','). Literówki nie przeszkadzają. Dopisek':'). Typos are fine. Adding','zmienia żywioł gracza.':'changes the player\'s element.',
+ 'Wklej screen czatu z gry (':'Paste a screenshot of the game chat (','), przeciągnij go albo wybierz plik. Zapis wygląda np. tak:':'), drag it in or pick a file. A sign-up looks like',', gdzie 1 / 2 / 3 to PRI / SEC / ELE, a all to wszystkie PSP. Spam z czatu program pominie.':', where 1 / 2 / 3 are PRI / SEC / ELE and all means every PSP. The tool skips chat spam.',
+ 'Za pierwszym razem strona pobiera ok. 10 MB modułu do czytania tekstu. Potem trzyma go w przeglądarce.':'The first time, the page downloads a ~10 MB text-reading module. After that the browser keeps it.',
+ 
  '⚔ Maraton Raidów':'⚔ Raid Marathon','Maraton Raidów – NosTale':'Raid Marathon – NosTale',
  'Gracze':'Players','Skład':'Team','Rajdy':'Raids','Baza SP / PSP':'SP / PSP database','Historia':'History','Zapis / Import':'Save / Import',
  // szybkie dodawanie
  'Szybkie dodawanie':'Quick add','Jedna linia = jeden gracz. Format:':'One line = one player. Format:','Nick, SP główne, SP zapasowe..., psp: …':'Nick, main SP, backup SPs..., psp: …',
- 'Przykład:':'Example:','(pamiętaj: gracz bierze na rajd 1 PSP; jeśli ma kilka, wpisz wszystkie — program wybierze)':'(remember: a player brings 1 PSP per raid; if they have several, list them all — the tool will choose)',
+ 'Przykład:':'Example:','(pamiętaj: gracz bierze na rajd 1 PSP; jeśli ma kilka, wpisz wszystkie – program wybierze)':'(remember: a player brings 1 PSP per raid; if they have several, list them all – the tool will choose)',
  'PSP można wpisać jako grupę (':'PSP can be entered as a group (',', liczby':', numbers','= wszystkie) albo nazwą karty (np.':'= all of them) or by card name (e.g.',
  '). Wielkość liter i literówki nie szkodzą. Opcjonalnie':'). Letter case and typos are fine. Optionally','nadpisuje żywioł gracza.':'overrides the player\'s element.',
  'żywioł: cień':'el: shadow','Dodaj':'Add',
  // OCR
- '📷 Wklej screena wiadomości z gry':'📷 Paste a screenshot of an in-game message','Zrób screena wiadomości (np.':'Take a screenshot of the message (e.g.',
+ 'Wklej screena wiadomości z gry':'Paste a screenshot of an in-game message','Zrób screena wiadomości (np.':'Take a screenshot of the message (e.g.',
  ') i wklej go tutaj':') and paste it here',', przeciągnij plik albo wybierz go z dysku. Liczby':', drag the file in or pick it from disk. Numbers',
- '= wszystkie PSP. Na screenie może być cały czat — program wybierze tylko zapisy na rajd, a resztę (spam) pominie. Przy pierwszym użyciu strona pobiera moduł do odczytu tekstu (potrzebny internet, ~10 MB, potem z pamięci przeglądarki).':
-  '= all PSPs. The screenshot can show the whole chat — the tool picks only raid sign-ups and skips the rest (spam). On first use the page downloads the text-reading module (internet needed, ~10 MB, then cached by the browser).',
+ '= wszystkie PSP. Na screenie może być cały czat – program wybierze tylko zapisy na rajd, a resztę (spam) pominie. Przy pierwszym użyciu strona pobiera moduł do odczytu tekstu (potrzebny internet, ~10 MB, potem z pamięci przeglądarki).':
+  '= all PSPs. The screenshot can show the whole chat – the tool picks only raid sign-ups and skips the rest (spam). On first use the page downloads the text-reading module (internet needed, ~10 MB, then cached by the browser).',
  'Kliknij tu i wciśnij Ctrl+V':'Click here and press Ctrl+V','albo przeciągnij obrazek':'or drag an image in','Rozpoznaj graczy z tekstu':'Recognise players from text',
- 'Tu pojawi się odczytany tekst — popraw go, jeśli coś źle odczytało, i kliknij „Rozpoznaj”.':'The recognised text will appear here — fix any mistakes and click “Recognise”.',
+ 'Tu pojawi się odczytany tekst – popraw go, jeśli coś źle odczytało, i kliknij „Rozpoznaj”.':'The recognised text will appear here – fix any mistakes and click “Recognise”.',
  'Wczytuję moduł OCR…':'Loading the OCR module…','Odczytuję tekst…':'Reading text…','Gotowe. Sprawdź tekst poniżej (popraw literówki, jeśli są) i zaznacz, kogo dodać.':'Done. Check the text below (fix typos if any) and tick who to add.',
  'Nie znalazłem w tekście żadnego zapisu (SP / PSP). Popraw tekst i kliknij „Rozpoznaj”.':'No sign-up (SP / PSP) found in the text. Fix the text and click “Recognise”.',
  'Nie udało się pobrać modułu OCR (brak internetu?)':'Could not download the OCR module (no internet?)','— możesz też przepisać wiadomość do pola poniżej.':'— you can also type the message into the box below.',
- 'Dodaj zaznaczonych':'Add selected','Nie rozpoznano':'Not recognised','(już jest — uzupełnię)':'(already listed — will update)','brak':'none','+ dodaj do listy':'+ add to list',
+ 'Dodaj zaznaczonych':'Add selected','Nie rozpoznano':'Not recognised','(już jest – uzupełnię)':'(already listed – will update)','brak':'none','+ dodaj do listy':'+ add to list',
  // gracze
  'Rajd, pod który zapisujesz:':'Raid you are signing up for:','Wszyscy obecni':'Everyone present','Nikt obecny':'Nobody present','+ Pusty gracz':'+ Empty player',
- '🧹 Wyczyść listę (nowy rajd)':'🧹 Clear list (new raid)','pokaż archiwum (':'show archive (','Wyciągnij SP z nicków':'Extract SPs from nicknames','Szukaj...':'Search...',
+ 'Wyczyść listę (nowy rajd)':'Clear list (new raid)','pokaż archiwum (':'show archive (','Wyciągnij SP z nicków':'Extract SPs from nicknames','Szukaj...':'Search...',
  'Obecny':'Present','Nick':'Nick','Klasa':'Class','SP główne':'Main SP','SP drugie':'Second SP','Żywioł':'Element','PSP debuffy':'PSP debuffs','Pasuje na (w tym rajdzie)':'Fits (in this raid)',
- 'Tagi gracza':'Player tags','opcjonalnie':'optional','nic — brak pasującego SP/PSP':'nothing — no matching SP/PSP','Brak graczy — dodaj kogoś wyżej.':'No players — add someone above.',
+ 'Tagi gracza':'Player tags','opcjonalnie':'optional','nic – brak pasującego SP/PSP':'nothing – no matching SP/PSP','Brak graczy – dodaj kogoś wyżej.':'No players – add someone above.',
  'Nowy rajd: czyści listę. Gracze idą do archiwum (historia zostaje), a po ponownym zapisie wracają z SP/PSP.':'New raid: clears the list. Players go to the archive (history is kept) and come back with their SP/PSP when they sign up again.',
- 'Np. „Yarisu serk pri” → nick Yarisu, SP Berserker':'E.g. “Yarisu serk pri” → nick Yarisu, SP Berserker','SP z różnych klas — to na pewno ta sama postać?':'SPs from different classes — is this really the same character?',
+ 'Np. „Yarisu serk pri” → nick Yarisu, SP Berserker':'E.g. “Yarisu serk pri” → nick Yarisu, SP Berserker','SP z różnych klas – to na pewno ta sama postać?':'SPs from different classes – is this really the same character?',
  'Przywróć na listę':'Restore to list','Ustaw jako główne':'Set as main','główne':'main','zapasowe':'backup',
  'Wojownik':'Swordsman','Łucznik':'Archer','Mag':'Mage','Mistrz Walki':'Martial Artist',
  'Ogień':'Fire','Woda':'Water','Światło':'Light','Cień':'Shadow','Brak':'None','dowolny':'any','dowolny dodatkowy':'any extra','+ SP…':'+ SP…',
  'Akhenaton (pies)':'Akhenaton (dog)','Akhenaton / Nasus (pies)':'Akhenaton / Nasus (dog)',
  // skład
  'Rajd:':'Raid:','Liczba drużyn:':'Number of teams:','auto (ile się da z obecnych)':'auto (as many as possible)','Ułóż skład':'Build team','Kopiuj na Discorda':'Copy for Discord',
- '▶ Start maratonu':'▶ Start marathon','pierwszeństwo wg historii':'priority by history',
+ 'Start maratonu':'Start marathon','pierwszeństwo wg historii':'priority by history',
  'Gracze z lepszymi wynikami (top 3, oceny) mają pierwszeństwo, gdy chętnych jest więcej niż miejsc':'Players with better results (top 3, ratings) get priority when there are more players than slots',
  'SKŁAD':'TEAM','DŹWIGNIE':'LEVERS','POZOSTALI':'OTHERS','Dźwignia':'Lever','Dźwignia L1':'Lever','Dźwignia L2':'Lever','Dźwignia L3':'Lever','Debuff dod.':'Extra debuff','dodatkowy':'extra','Zwiadowca':'Scout','Pozycja':'Position','Rola':'Role',
  '— brak —':'— empty —','— (opcjonalne, brak wolnej osoby) —':'— (optional, nobody free) —','(zap.)':'(backup)','(awaryjnie)':'(fallback)','(bez PSP)':'(no PSP)','cel:':'target:',
  'Skład pełny ✔':'Team full ✔','Fazy obsadzone ✔':'Phases filled ✔','Wszystkie pozycje obsadzone ✔':'All positions filled ✔',
  // live / podsumowanie
  'Kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.':'Click 3 players in the order shown in the damage window: first click = 🥇, second = 🥈, third = 🥉. Click again to unselect.',
- 'Wyczyść zaznaczenie':'Clear selection','⏹ Koniec maratonu':'⏹ End marathon','↶ Cofnij ostatni rajd':'↶ Undo last raid','Wyniki na bieżąco':'Live results','Punkty':'Points','Punkty ▾':'Points ▾',
+ 'Wyczyść zaznaczenie':'Clear selection','Koniec maratonu':'End marathon','↶ Cofnij ostatni rajd':'↶ Undo last raid','Wyniki na bieżąco':'Live results','Punkty':'Points','Punkty ▾':'Points ▾',
  '🏁 Podsumowanie maratonu':'🏁 Marathon summary','Kopiuj podsumowanie na Discorda':'Copy summary for Discord','Zobacz bazę graczy':'See player database','Zamknij':'Close',
  'Oceny 1–5 i notatki możesz dodać w zakładce Historia.':'You can add 1–5 ratings and notes in the History tab.',
  // rajdy (edytor)
- 'Składy domyślne to szablony do uzupełnienia — sprawdź na wiki Olympusa liczbę graczy, potrzebne role i żywioł bossa i popraw tutaj. Zapisuje się automatycznie.':'Default teams are templates — check the Olympus wiki for player count, roles and boss element and adjust here. Saved automatically.',
+ 'Składy domyślne to szablony do uzupełnienia – sprawdź na wiki Olympusa liczbę graczy, potrzebne role i żywioł bossa i popraw tutaj. Zapisuje się automatycznie.':'Default teams are templates – check the Olympus wiki for player count, roles and boss element and adjust here. Saved automatically.',
  '+ Nowy rajd':'+ New raid','Duplikuj':'Duplicate','Usuń rajd':'Delete raid','Nazwa':'Name','Żywioł bossa':'Boss element','Preferowany żywioł DD':'Preferred DD element','Preferuj SP z tagiem':'Prefer SPs with tag','np. debuff':'e.g. debuff',
  'PSP mile widziane (gracze z nimi mają pierwszeństwo):':'Welcome PSPs (players with them get priority):','Notatka':'Note','Role':'Roles','Podgrupa':'Subgroup','dzieli skład (np. FIRE / WATER TEAM).':'splits the team (e.g. FIRE / WATER TEAM).',
  'Żywioł SP':'SP element','= na tę pozycję tylko SP tego żywiołu.':'= only SPs of this element for this position.','Sekcja pusta = SKŁAD':'Empty section = TEAM','(każda pozycja to osobna osoba, np. 12× DD).':'(each position is a separate person, e.g. 12× DD).',
@@ -2388,17 +2420,17 @@ const EN_DICT={
   '= optional position (e.g. extra debuff): filled only once all required ones (PRI/SEC/ELE/Jinn…) are filled. PSP “any extra” = any PSP marked as extra in the database (Akhenaton, Shadowfall, Hip Swing…).',
  'PSP w sekcji':'PSP in section',': kto ma tę pozycję, bierze PSP tylko w podanej sekcji i ma tam pierwszeństwo (L1 → START: bije mini bossa z Berserkerem i DD, potem dźwignia; L2+PT, L3 → BOSS).':
   ': whoever has this position uses their PSP only in that section and gets priority there (L1 → START: fights the mini boss with the Berserker and DD, then the lever; L2+PT, L3 → BOSS).',
- 'SP preferowane':'Preferred SPs','= mają pierwszeństwo (np. Scout na L2+PT i L3 — skacze przez ściany; DG jako DD na START — mało AoE, na MID mało przydatny).':'= get priority (e.g. Scout on L2+PT and L3 — jumps over walls; DG as DD at START — little AoE, not much use at MID).',
+ 'SP preferowane':'Preferred SPs','= mają pierwszeństwo (np. Scout na L2+PT i L3 – skacze przez ściany; DG jako DD na START – mało AoE, na MID mało przydatny).':'= get priority (e.g. Scout on L2+PT and L3 – jumps over walls; DG as DD at START – little AoE, not much use at MID).',
  'SP awaryjne':'Fallback SPs','= używane tylko, gdy nie ma nikogo z SP podstawowym (np. dźwignie: tag „niewidka” = Scout, Fog Hunter, Assassin, Demon Warrior; awaryjnie Dark Gunner).':'= used only when nobody has a main SP (e.g. levers: tag “niewidka” (invisibility) = Scout, Fog Hunter, Assassin, Demon Warrior; fallback Dark Gunner).',
- 'Zadanie':'Task','to np. dźwignia (L1, L2+PT, L3) albo BA — pokazuje się jako [L1]. Gracz pasuje do pozycji, gdy: ma':'is e.g. a lever (L1, L2+PT, L3) or BA — shown as [L1]. A player fits a position when they have the',
+ 'Zadanie':'Task','to np. dźwignia (L1, L2+PT, L3) albo BA – pokazuje się jako [L1]. Gracz pasuje do pozycji, gdy: ma':'is e.g. a lever (L1, L2+PT, L3) or BA – shown as [L1]. A player fits a position when they have the',
  'wymagany PSP':'required PSP','(jeśli ustawiony)':'(if set)','oraz':'and',
  'ma SP z listy „Konkretne SP” albo SP z jednym z tagów, albo sam ma ten tag (np. „zwiad”). Bez tagów i SP = dowolny SP. Np. START / PRI / Konkretne SP: Berserker / PSP: PRI.':
   'have an SP from “Specific SPs” or an SP with one of the tags, or the player has the tag. No tags and SPs = any SP. E.g. START / PRI / Specific SPs: Berserker / PSP: PRI.',
  'Sekcja':'Section','Ilu':'Count','Wymagany PSP':'Required PSP','Tagi':'Tags','Konkretne SP':'Specific SPs','+ Rola':'+ Role','Wyżej':'Up','np. L1':'e.g. L1',
- 'Np. FIRE TEAM — grupuje osoby w składzie':'E.g. FIRE TEAM — groups people in the team','Opcjonalne: obsadzane dopiero, gdy wszystkie wymagane pozycje są pełne':'Optional: filled only when all required positions are filled',
+ 'Np. FIRE TEAM – grupuje osoby w składzie':'E.g. FIRE TEAM – groups people in the team','Opcjonalne: obsadzane dopiero, gdy wszystkie wymagane pozycje są pełne':'Optional: filled only when all required positions are filled',
  'Kto ma tę pozycję, używa swojego PSP tylko w tej sekcji (i ma tam pierwszeństwo)':'Whoever has this position uses their PSP only in this section (and gets priority there)',
  // baza SP / PSP
- 'Żywioły i role SP wpisane z pamięci — zweryfikuj z wiki Olympusa. Tagi ról (np.':'SP elements and roles were entered from memory — verify on the Olympus wiki. Role tags (e.g.',
+ 'Żywioły i role SP wpisane z pamięci – zweryfikuj z wiki Olympusa. Tagi ról (np.':'SP elements and roles were entered from memory – verify on the Olympus wiki. Role tags (e.g.',
  ') decydują, na jakie role w rajdzie dany SP się nadaje.':') decide which raid roles an SP fits.','PSP (karty partnera)':'PSP (partner cards)',
  'Jedna pozycja może grupować kilka kart o tym samym efekcie (jak ELE = Amon/Freya/Lucifer). Aliasy to słowa rozpoznawane przy szybkim dodawaniu.':'One entry can group several cards with the same effect (like ELE = Amon/Freya/Lucifer). Aliases are the words recognised in quick add.',
  'Dodatkowy':'Extra','Kolor':'Colour','Karty / skille (po przecinku)':'Cards / skills (comma separated)','Aliasy':'Aliases','Opis':'Description','+ Dodaj PSP':'+ Add PSP','+ Dodaj SP':'+ Add SP',
@@ -2407,10 +2439,10 @@ const EN_DICT={
  '25% szansy: +20% otrzymywanych obrażeń (magia/dystans/wręcz)':'25% chance: +20% damage taken (magic/ranged/melee)',
  'Curse of the Pharaoh: 100% szansy +10% otrzymywanych obrażeń z żywiołów, płaskie obrażenia żywiołów celu −10%, co 2 s HP −(poziom×8)':'Curse of the Pharaoh: 100% chance +10% elemental damage taken, target\'s flat elemental damage −10%, HP −(level×8) every 2 s',
  'Hip Swing: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +5% (Horned Club ma ten sam efekt)':'Hip Swing: non-elemental damage +10%, 100% chance: elemental damage +5% (Horned Club has the same effect)',
- 'Tylko MID — zbiera moby (nie jest debuffem)':'MID only — gathers mobs (not a debuff)','Shadowfall: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +10%':'Shadowfall: non-elemental damage +10%, 100% chance: elemental damage +10%',
+ 'Tylko MID – zbiera moby (nie jest debuffem)':'MID only – gathers mobs (not a debuff)','Shadowfall: obrażenia bez żywiołu +10%, 100% szansy: obrażenia z żywiołów +10%':'Shadowfall: non-elemental damage +10%, 100% chance: elemental damage +10%',
  // historia
- 'Baza graczy — kto jest naprawdę dobry':'Player database — who is really good','Punkty z top 3 (1. miejsce = 3 pkt, 2. = 2, 3. = 1). „% top 3” = w ilu rajdach gracz był w top 3. „🔭 Cudze” = miejsca w top 3 z rajdów, których nie hostowałeś (zakładka Top 3). „Śr. % dmg” = średni udział w obrażeniach z okienka Damage Meter (gdy gracz był w top 3). „💡 ★” = sugerowane gwiazdki po min. 3 rajdach: jak często gracz jest w top 3 w porównaniu z oczekiwaniami (w składzie 8 os. przeciętnie ~37%, w 20 os. ~15%). Kliknij nagłówek, by sortować.':'Points from top 3 (1st = 3 pts, 2nd = 2, 3rd = 1). “% top 3” = share of hosted raids where the player was in the top 3. “🔭 Others\'” = top-3 places from raids you did not host (Top 3 tab). “Avg % dmg” = average damage share from the Damage Meter window (when in the top 3). “💡 ★” = suggested stars after at least 3 raids: how often the player makes the top 3 compared with what is expected (about 37% in an 8-player team, about 15% in a 20-player one). Click a header to sort.',
- 'Gracz':'Player','Maratony':'Marathons','Ocena':'Rating','Notatki':'Notes','Brak danych — ułóż skład i kliknij „Zapisz do historii”.':'No data yet — build a team and start a marathon.',
+ 'Baza graczy – kto jest naprawdę dobry':'Player database – who is really good','Punkty z top 3 (1. miejsce = 3 pkt, 2. = 2, 3. = 1). „% top 3” = w ilu rajdach gracz był w top 3. „🔭 Cudze” = miejsca w top 3 z rajdów, których nie hostowałeś (zakładka Top 3). „Śr. % dmg” = średni udział w obrażeniach z okienka Damage Meter (gdy gracz był w top 3). „💡 ★” = sugerowane gwiazdki po min. 3 rajdach: jak często gracz jest w top 3 w porównaniu z oczekiwaniami (w składzie 8 os. przeciętnie ~37%, w 20 os. ~15%). Kliknij nagłówek, by sortować.':'Points from top 3 (1st = 3 pts, 2nd = 2, 3rd = 1). “% top 3” = share of hosted raids where the player was in the top 3. “🔭 Others\'” = top-3 places from raids you did not host (Top 3 tab). “Avg % dmg” = average damage share from the Damage Meter window (when in the top 3). “💡 ★” = suggested stars after at least 3 raids: how often the player makes the top 3 compared with what is expected (about 37% in an 8-player team, about 15% in a 20-player one). Click a header to sort.',
+ 'Gracz':'Player','Maratony':'Marathons','Ocena':'Rating','Notatki':'Notes','Brak danych – ułóż skład i kliknij „Zapisz do historii”.':'No data yet – build a team and start a marathon.',
  '+ Rajd (wpisz top 3)':'+ Raid (enter top 3)','Oceny i notatki (opcjonalnie)':'Ratings and notes (optional)','Usuń sesję':'Delete session','np. mocny DMG, zawalił L2':'e.g. strong DMG, messed up L2',
  'Po każdym rajdzie kliknij „+ Rajd” i wybierz top 3 z okienka obrażeń.':'After each raid click “+ Raid” and pick the top 3 from the damage window.',
  // zapis
@@ -2418,37 +2450,37 @@ const EN_DICT={
  'Eksportuj do pliku':'Export to file','Przywróć domyślne SP, PSP i rajdy':'Restore default SPs, PSPs and raids',
  // notatki rajdów
  'Uzupełnij z wiki (moduły na 70/40/20% HP).':'Fill in from the wiki (modules at 70/40/20% HP).','Drużyna 2–12 graczy.':'Party of 2–12 players.',
- '20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu — zawsze Start mobs.':
-  '20 players = 4 teams of 5 (Fire/Water/Shadow/Light). Each team only uses SPs of its element, ideally with debuffs (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). SP debuffs depend on the comp — always Start mobs.',
+ '20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.':
+  '20 players = 4 teams of 5 (Fire/Water/Shadow/Light). Each team only uses SPs of its element, ideally with debuffs (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). SP debuffs depend on the comp – always Start mobs.',
  '15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.':
   '15 players. 9 SP debuffers (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DDs on light SPs. Each debuff 2×: room 1 + boss 2 or boss 1 + boss 3.',
- 'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — najlepiej SP wodne.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — water SPs preferred.',
- 'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD — dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD — any light SP.',
+ 'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD – najlepiej SP wodne.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD – water SPs preferred.',
+ 'Max 8 os. Stałe: Warrior (speed), Destroyer (dźwignia), Berserker (BA). Reszta DD – dowolne SP światła.':'Max 8 players. Fixed: Warrior (speed), Destroyer (lever), Berserker (BA). The rest DD – any light SP.',
  'Platform mini (drugi MA)':'Platform mini (second MA)','Start mini / Platform mini / Phase 2 (2× MA: jeden Start mini, drugi Platform mini)':'Start mini / Platform mini / Phase 2 (2× MA: one Start mini, the other Platform mini)',
  // okienka
- 'Najpierw ułóż skład.':'Build a team first.','📋 Wklej ze schowka':'📋 Paste from clipboard','🎥 Tryb automatyczny (beta)':'🎥 Auto mode (beta)','⏹ Zatrzymaj tryb auto':'⏹ Stop auto mode','Zmień obszar':'Change area','zatwierdzaj sam':'confirm automatically',
+ 'Najpierw ułóż skład.':'Build a team first.','Wklej ze schowka':'Paste from clipboard','🎥 Tryb automatyczny (beta)':'🎥 Auto mode (beta)','Zatrzymaj tryb auto':'Stop auto mode','Zmień obszar':'Change area','zatwierdzaj sam':'confirm automatically',
  'Udostępniasz okno gry jak na streamie; strona sama wykrywa koniec rajdu (okienko Damage Meter stoi ~12 s) i odczytuje top 3':'You share the game window like a stream; the page detects the end of the raid (Damage Meter window unchanged for ~12 s) and reads the top 3',
- '🎥 Obserwuję okienko Damage Meter…':'🎥 Watching the Damage Meter window…','🎥 Rajd w toku — okienko się zmienia…':'🎥 Raid in progress — window changing…','🎥 Czekam na kolejny rajd…':'🎥 Waiting for the next raid…','🎥 Rajd trwał dalej — poprzedni odczyt odrzucony.':'🎥 The raid continued — previous reading discarded.','🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) — czekam…':'🎥 Counters reset (break / moving between rooms) — waiting…','🎥 Okienko stoi — odczytuję wynik…':'🎥 Window unchanged — reading the result…',
- '🎥 Odczytano wynik — czekam na kolejny rajd…':'🎥 Result read — waiting for the next raid…','Gotowe':'Done','Zaznacz prostokąt z okienkiem Damage Meter.':'Select a rectangle around the Damage Meter window.',
+ '🎥 Obserwuję okienko Damage Meter…':'🎥 Watching the Damage Meter window…','🎥 Rajd w toku – okienko się zmienia…':'🎥 Raid in progress – window changing…','🎥 Czekam na kolejny rajd…':'🎥 Waiting for the next raid…','🎥 Rajd trwał dalej – poprzedni odczyt odrzucony.':'🎥 The raid continued – previous reading discarded.','🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) – czekam…':'🎥 Counters reset (break / moving between rooms) – waiting…','🎥 Okienko stoi – odczytuję wynik…':'🎥 Window unchanged – reading the result…',
+ '🎥 Odczytano wynik – czekam na kolejny rajd…':'🎥 Result read – waiting for the next raid…','Gotowe':'Done','Zaznacz prostokąt z okienkiem Damage Meter.':'Select a rectangle around the Damage Meter window.',
  'Zaznacz myszką okienko':'Drag a rectangle around the','(przeciągnij prostokąt), potem „Gotowe”.':'window, then click “Done”.','Ta przeglądarka nie obsługuje udostępniania ekranu.':'This browser does not support screen sharing.','kto pierwszy, ten lepszy':'first come, first served','Kolejność zapisu':'Sign-up order',
- 'Przy nadmiarze chętnych wchodzą wcześniej zapisani — o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)':'When there are too many players, earlier sign-ups get in — as long as they fit (SP/element/PSP fit comes first)',
- 'Śr. % dmg':'Avg % dmg','🖼 Pobierz grafikę':'🖼 Download image','Debuffy:':'Debuffs:','Klątwy (od 13.12.2026)':'Curses (since 13.12.2026)','Stare debuffy SP':'Old SP debuffs','📋 Kopiuj grafikę':'📋 Copy image',
- 'Grafika skopiowana — wklej ją na Discordzie (Ctrl+V).':'Image copied — paste it on Discord (Ctrl+V).','Przeglądarka nie pozwoliła skopiować obrazka — użyj „Pobierz grafikę”.':'The browser did not allow copying the image — use “Download image”.','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
- 'Anuluj':'Cancel','ten sam PSP — zamiana od razu':'same PSP — swap right away','Zamień':'Swap','Kopiuj zmianę na Discorda':'Copy the change for Discord','Kopiuj aktualny skład na Discorda':'Copy current team for Discord',
- '📷 Wklej screen top 3 (Ctrl+V)':'📷 Paste top 3 screenshot (Ctrl+V)','…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.':'…or click 3 players in the order shown in the damage window: first click = 🥇, second = 🥈, third = 🥉. Click again to unselect.',
- 'Odczytano top 3 — sprawdź i zatwierdź.':'Top 3 read — check and confirm.','Damage ★ (auto = wg SP)':'Damage ★ (auto = by SP)','Damage (ustawione)':'Damage (set)','Damage (auto wg SP)':'Damage (auto by SP)',
+ 'Przy nadmiarze chętnych wchodzą wcześniej zapisani – o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)':'When there are too many players, earlier sign-ups get in – as long as they fit (SP/element/PSP fit comes first)',
+ 'Śr. % dmg':'Avg % dmg','Pobierz grafikę':'Download image','Debuffy:':'Debuffs:','Klątwy (od 13.12.2026)':'Curses (since 13.12.2026)','Stare debuffy SP':'Old SP debuffs','Kopiuj grafikę':'Copy image',
+ 'Grafika skopiowana – wklej ją na Discordzie (Ctrl+V).':'Image copied – paste it on Discord (Ctrl+V).','Przeglądarka nie pozwoliła skopiować obrazka – użyj „Pobierz grafikę”.':'The browser did not allow copying the image – use “Download image”.','Zapisz':'Save','(albo Enter). Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'(or press Enter). Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.','Aktualny skład':'Current team','— zamiany między teamami (🔄)':'— swaps between teams (🔄)','Zamień z kimś z innego teamu':'Swap with someone from another team',
+ 'Anuluj':'Cancel','ten sam PSP – zamiana od razu':'same PSP – swap right away','Zamień':'Swap','Kopiuj zmianę na Discorda':'Copy the change for Discord','Kopiuj aktualny skład na Discorda':'Copy current team for Discord',
+ 'Wklej screen top 3 (Ctrl+V)':'Paste top 3 screenshot (Ctrl+V)','…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.':'…or click 3 players in the order shown in the damage window: first click = 🥇, second = 🥈, third = 🥉. Click again to unselect.',
+ 'Odczytano top 3 – sprawdź i zatwierdź.':'Top 3 read – check and confirm.','Damage ★ (auto = wg SP)':'Damage ★ (auto = by SP)','Damage (ustawione)':'Damage (set)','Damage (auto wg SP)':'Damage (auto by SP)',
  'Żeby ta zamiana działała:':'For this swap to work:','Zamienić?':'Swap?','Preferowany żywioł (z Discorda)':'Preferred element (from Discord)','Po przypisaniu kliknij „Dodaj” jeszcze raz.':'After assigning, click “Add” again.','Damage z zapisu':'Damage from sign-up','Zapisy z Discorda:':'Discord sign-ups:','zaznacz wpisy na Discordzie (od':'select the entries on Discord (from','do':'to',
- '), Ctrl+C i wklej tutaj — program odczyta nick, SP i PSP z emoji, preferowany żywioł i gwiazdki damage. Można wkleić całą listę naraz.':'), Ctrl+C and paste here — the tool reads the nick, SPs and PSPs from the emoji, the preferred element and damage stars. You can paste the whole list at once.',
- '— wybierz —':'— choose —','(pominąć — to nie SP/PSP)':'(skip — not an SP/PSP)','(pomiń — to nie SP/PSP)':'(skip — not an SP/PSP)','Nieznane emoji z Discorda':'Unknown Discord emoji',
+ '), Ctrl+C i wklej tutaj – program odczyta nick, SP i PSP z emoji, preferowany żywioł i gwiazdki damage. Można wkleić całą listę naraz.':'), Ctrl+C and paste here – the tool reads the nick, SPs and PSPs from the emoji, the preferred element and damage stars. You can paste the whole list at once.',
+ '— wybierz —':'— choose —','(pominąć – to nie SP/PSP)':'(skip – not an SP/PSP)','(pomiń – to nie SP/PSP)':'(skip – not an SP/PSP)','Nieznane emoji z Discorda':'Unknown Discord emoji',
  '— wybierz, czym są (program zapamięta), a potem kliknij „Dodaj” jeszcze raz:':'— choose what they are (the tool will remember), then click “Add” again:','Preferowany żywioł / damage (z Discorda)':'Preferred element / damage (from Discord)','✔ Teraz wciśnij Ctrl+V':'✔ Now press Ctrl+V','albo przeciągnij obrazek / wybierz plik:':'or drag an image / pick a file:',
  'W schowku nie ma obrazka.':'There is no image in the clipboard.','W schowku nie ma obrazka. Zrób wycinek (Win+Shift+S) i spróbuj jeszcze raz.':'There is no image in the clipboard. Take a snip (Win+Shift+S) and try again.',
- 'Przeglądarka nie pozwoliła odczytać schowka. Kliknij w pole obok i wciśnij Ctrl+V albo przeciągnij plik.':'The browser did not allow reading the clipboard. Click the box next to it and press Ctrl+V, or drag the file in.','Top 3':'Top 3','📷 Top 3 z rajdu (gdy nie hostujesz)':'📷 Raid top 3 (when you are not hosting)',
+ 'Przeglądarka nie pozwoliła odczytać schowka. Kliknij w pole obok i wciśnij Ctrl+V albo przeciągnij plik.':'The browser did not allow reading the clipboard. Click the box next to it and press Ctrl+V, or drag the file in.','Top 3':'Top 3','Top 3 z rajdu (gdy nie hostujesz)':'Raid top 3 (when you are not hosting)',
  'Po rajdzie zrób wycinek okienka z obrażeniami (Win+Shift+S) i wklej tutaj':'After the raid take a snip of the damage window (Win+Shift+S) and paste it here',
- 'albo przeciągnij plik. Program odczyta 3 nicki — sprawdź je i kliknij':'or drag the file in. The tool reads 3 nicknames — check them and click','(albo Enter).':'(or press Enter).',
+ 'albo przeciągnij plik. Program odczyta 3 nicki – sprawdź je i kliknij':'or drag the file in. The tool reads 3 nicknames – check them and click','(albo Enter).':'(or press Enter).',
  'Wyniki trafiają do bazy graczy (zakładka Historia): liczą się do medali i punktów, ale nie zmieniają „% top 3”, bo nie wiadomo, kto jeszcze był w rajdzie.':'Results go to the player database (History tab): they count towards medals and points but don\'t change “% top 3”, since we don\'t know who else was in the raid.',
- 'Data:':'Date:','✔ Zapisz':'✔ Save','Wyczyść':'Clear','Zapisane wyniki':'Saved results','Brak — wklej pierwszy screen powyżej.':'Nothing yet — paste the first screenshot above.',
- '(nowy gracz)':'(new player)','Sprawdź nicki i kliknij „Zapisz” (Enter).':'Check the nicknames and click “Save” (Enter).','Odczytałem tylko część nicków — uzupełnij brakujące i kliknij „Zapisz”.':'Only some nicknames were read — fill in the missing ones and click “Save”.','Nie odczytałem nicków — wpisz je ręcznie.':'Could not read nicknames — type them in.',
- '— wpisz nicki ręcznie.':'— type the nicknames in.','Zapisano ✔ — wklej kolejny screen.':'Saved ✔ — paste the next screenshot.','Wpisz co najmniej jeden nick.':'Enter at least one nickname.',
+ 'Data:':'Date:','✔ Zapisz':'✔ Save','Wyczyść':'Clear','Zapisane wyniki':'Saved results','Brak – wklej pierwszy screen powyżej.':'Nothing yet – paste the first screenshot above.',
+ '(nowy gracz)':'(new player)','Sprawdź nicki i kliknij „Zapisz” (Enter).':'Check the nicknames and click “Save” (Enter).','Odczytałem tylko część nicków – uzupełnij brakujące i kliknij „Zapisz”.':'Only some nicknames were read – fill in the missing ones and click “Save”.','Nie odczytałem nicków – wpisz je ręcznie.':'Could not read nicknames – type them in.',
+ '— wpisz nicki ręcznie.':'— type the nicknames in.','Zapisano ✔ – wklej kolejny screen.':'Saved ✔ – paste the next screenshot.','Wpisz co najmniej jeden nick.':'Enter at least one nickname.',
  'Ten sam gracz jest wpisany dwa razy.':'The same player is entered twice.','Usunąć ten wynik?':'Delete this result?','🔭 Cudze':'🔭 Others\'','🔭 obserwowany':'🔭 observed','Wklej':'Paste',
  '„🔭 Cudze” = miejsca w top 3 z rajdów, których nie hostowałeś (zakładka Top 3). Kliknij nagłówek, by sortować.':'“🔭 Others\'” = top-3 places from raids you did not host (Top 3 tab). Click a header to sort.','Import':'Import','Połącz z moimi danymi':'Merge with my data','Zastąp wszystko':'Replace everything',
  '— historia się sumuje (np. plik od kogoś z gildii), gracze łączeni po nicku, twoje rajdy i bazy zostają. Ten sam plik dwa razy nie podwoi wyników.':'— history is added up (e.g. a file from a guild mate), players are matched by nick, your raids and databases stay. Importing the same file twice won\'t double the results.',
@@ -2463,38 +2495,38 @@ const EN_RE=[
  [/^Dodano (\d+), zaktualizowano (\d+)\.$/,'Added $1, updated $2.'],[/^Dodano (\d+), uzupełniono (\d+)\.$/,'Added $1, updated $2.'],[/^(.+): nie rozpoznano (.+)$/,'$1: not recognised $2'],
  [/^auto \((.+)\)$/,(m,a)=>'auto ('+trEN(a)+')'],
  [/^Obecnych: (\d+), drużyn: (\d+), miejsc w składzie: (\d+)\.$/,'Present: $1, teams: $2, team slots: $3.'],[/^Puste miejsca w składzie: (\d+)\.$/,'Empty team slots: $1.'],
- [/^Nieobsadzone zadania w fazach: (\d+) \(brak wolnej osoby z tym PSP\/SP — każdy ma tylko 1 PSP na rajd\)\.$/,'Unfilled phase tasks: $1 (nobody free with this PSP/SP — everyone has only 1 PSP per raid).'],
+ [/^Nieobsadzone zadania w fazach: (\d+) \(brak wolnej osoby z tym PSP\/SP – każdy ma tylko 1 PSP na rajd\)\.$/,'Unfilled phase tasks: $1 (nobody free with this PSP/SP – everyone has only 1 PSP per raid).'],
  [/^Miejsca bez wymaganego PSP: (\d+)\.$/,'Slots without the required PSP: $1.'],[/^Drużyna (\d+)$/,'Team $1'],[/^Rezerwa \((\d+)\)$/,'Reserve ($1)'],
  [/^Bez przypisanego SP \(nie trafią na pozycje wymagające SP\): (.+)\. Dodaj im SP w zakładce Gracze\.$/,'No SP assigned (they won\'t get positions that need an SP): $1. Add their SPs in the Players tab.'],
- [/^🔴 Maraton trwa$/,'🔴 Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
+ [/^Maraton trwa$/,'Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
  [/^(\d+) rajdów$/,(m,n)=>n+(n==='1'?' raid':' raids')],[/^\((\d+) rajdów\)$/,(m,n)=>'('+n+(n==='1'?' raid)':' raids)')],[/^Pominięte linijki \(nie wyglądają na zapis\): (\d+)$/,'Skipped lines (not sign-ups): $1'],
  [/^PSP: (.+)$/,(m,a)=>'PSP: '+trEN(a)],[/^Usunąć rajd (.+)\?$/,'Delete raid $1?'],[/^Usunąć SP (.+)\?$/,'Delete SP $1?'],[/^Usunąć PSP (.+)\?$/,'Delete PSP $1?'],[/^Usunąć (.+)\?$/,'Delete $1?'],
- [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^🔔 Wynik: (.+) — zapiszę sam po wyjściu z rajdu \(gdy okienko zniknie\)\.$/,'🔔 Result: $1 — will be saved automatically after leaving the raid (when the window disappears).'],[/^🎥 Okienko stoi od (\d+) s…$/,'🎥 Window unchanged for $1 s…'],[/^🎥 Błąd odczytu: (.+)$/,'🎥 Read error: $1'],
- [/^🔔 Wykryto koniec rajdu: (.+) — sprawdź i zatwierdź\.$/,'🔔 End of raid detected: $1 — check and confirm.'],[/^🔔 Zapisano automatycznie rajd #(\d+): (.+)$/,'🔔 Raid #$1 saved automatically: $2'],
+ [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^🔔 Wynik: (.+) – zapiszę sam po wyjściu z rajdu \(gdy okienko zniknie\)\.$/,'🔔 Result: $1 – will be saved automatically after leaving the raid (when the window disappears).'],[/^🎥 Okienko stoi od (\d+) s…$/,'🎥 Window unchanged for $1 s…'],[/^🎥 Błąd odczytu: (.+)$/,'🎥 Read error: $1'],
+ [/^🔔 Wykryto koniec rajdu: (.+) – sprawdź i zatwierdź\.$/,'🔔 End of raid detected: $1 – check and confirm.'],[/^🔔 Zapisano automatycznie rajd #(\d+): (.+)$/,'🔔 Raid #$1 saved automatically: $2'],
  [/^Nie udało się włączyć trybu automatycznego: (.+)$/,'Could not start auto mode: $1'],[/^top 3: (\d+) \/ oczekiwane ([\d.]+)$/,'top 3: $1 / expected $2'],
  [/^Sugerowane z historii: top 3 (\d+)× w (\d+) rajdach \(oczekiwane ([\d.]+)\)(?:, śr\. ([\d.]+)% dmg)?$/,(m,a,b,c,d)=>`Suggested from history: top 3 ${a}× in ${b} raids (expected ${c})`+(d?`, avg ${d}% dmg`:'')],
- [/^auto (★+)$/,'auto $1'],[/^🔄 Zamiana: (.+)$/,'🔄 Swap: $1'],[/^\((.+)\) → do którego teamu\?$/,'($1) → to which team?'],
+ [/^auto (★+)$/,'auto $1'],[/^Zamiana: (.+)$/,'Swap: $1'],[/^\((.+)\) → do którego teamu\?$/,'($1) → to which team?'],
  [/^zmiana PSP: (.+) → (.+), (.+) → (.+)$/,'PSP change: $1 → $2, $3 → $4'],[/^(.+?) nie ma (.+?)(?:, (.+?) nie ma (.+))?$/,(m,a,b,c,d)=>`${a} has no ${b}`+(c?`, ${c} has no ${d}`:'')],
- [/^Nikt z (.+) nie może się zamienić z (.+) — brak pasujących SP w obu żywiołach\.$/,'Nobody from $1 can swap with $2 — no matching SPs in both elements.'],
- [/^Odczytano (\d) z 3 — popraw klikając nicki\.(?: Spoza składu \/ nieznane: (.+))?$/,(m,n,x)=>`Read ${n} of 3 — fix by clicking nicknames.`+(x?` Not in team / unknown: ${x}`:'')],
- [/^Odczytano top 3 — sprawdź i zatwierdź\. Spoza składu \/ nieznane: (.+)$/,'Top 3 read — check and confirm. Not in team / unknown: $1'],[/^Błąd odczytu: (.+)$/,'Read error: $1'],
- [/^• (.+?): załóż PSP (.+)$/,'• $1: switch PSP to $2'],[/^• (.+?): nie ma PSP (.+?) — tego debuffu zabraknie w (.+)$/,'• $1: has no PSP $2 — $3 will be missing this debuff'],
+ [/^Nikt z (.+) nie może się zamienić z (.+) – brak pasujących SP w obu żywiołach\.$/,'Nobody from $1 can swap with $2 – no matching SPs in both elements.'],
+ [/^Odczytano (\d) z 3 – popraw klikając nicki\.(?: Spoza składu \/ nieznane: (.+))?$/,(m,n,x)=>`Read ${n} of 3 – fix by clicking nicknames.`+(x?` Not in team / unknown: ${x}`:'')],
+ [/^Odczytano top 3 – sprawdź i zatwierdź\. Spoza składu \/ nieznane: (.+)$/,'Top 3 read – check and confirm. Not in team / unknown: $1'],[/^Błąd odczytu: (.+)$/,'Read error: $1'],
+ [/^• (.+?): załóż PSP (.+)$/,'• $1: switch PSP to $2'],[/^• (.+?): nie ma PSP (.+?) – tego debuffu zabraknie w (.+)$/,'• $1: has no PSP $2 – $3 will be missing this debuff'],
  [/^Zamiana: (.+)$/,(m,a)=>'Swap: '+a.replace(/\(brak PSP (.+?)!\)/g,'(missing PSP $1!)')],[/^Pominięto nieznane emoji: (\d+) \(opcjonalnie: przypisz je do SP\/PSP\)$/,'Skipped unknown emoji: $1 (optional: assign them to SP/PSP)'],[/^Discord: dodano (\d+), zaktualizowano (\d+)\.$/,'Discord: added $1, updated $2.'],[/^(.+): brak rozpoznanych SP$/,'$1: no SP recognised'],[/^✔ (:.+:) zapamiętane$/,'✔ $1 remembered'],
- [/^Połączono: (\d+) nowych maratonów(?: \((\d+) już było — pominięte\))?, (\d+) wspólnych graczy, (\d+) nowych \(w archiwum\)(?:, (\d+) nowych rajdów)?\.$/,(m,a,b,c,d,e)=>`Merged: ${a} new marathons${b?` (${b} already present — skipped)`:''}, ${c} shared players, ${d} new (in archive)${e?`, ${e} new raids`:''}.`],[/^Nie rozpoznano SP u: (.+) — dodaj SP z listy „\+ SP…”\.$/,'No SP recognised for: $1 — add the SP from the “+ SP…” list.'],
+ [/^Połączono: (\d+) nowych maratonów(?: \((\d+) już było – pominięte\))?, (\d+) wspólnych graczy, (\d+) nowych \(w archiwum\)(?:, (\d+) nowych rajdów)?\.$/,(m,a,b,c,d,e)=>`Merged: ${a} new marathons${b?` (${b} already present – skipped)`:''}, ${c} shared players, ${d} new (in archive)${e?`, ${e} new raids`:''}.`],[/^Nie rozpoznano SP u: (.+) – dodaj SP z listy „\+ SP…”\.$/,'No SP recognised for: $1 – add the SP from the “+ SP…” list.'],
  [/^Wyczyścić listę \((\d+) graczy\)\?$/,'Clear the list ($1 players)?'],
  [/^Gracze trafią do archiwum: historia i ranking zostają, a gdy ktoś znowu się zapisze tym samym nickiem, wróci ze swoimi SP i PSP\.$/,'Players go to the archive: history and ranking are kept, and anyone signing up again with the same nick comes back with their SPs and PSPs.'],
 ];
 function trEN(k){
   if(k in EN_DICT)return EN_DICT[k];
   for(const [re,rep] of EN_RE)if(re.test(k))return k.replace(re,rep);
-  // złożenia: "X ★", "SEKCJA: X", "a — b — c", "Mag/Łucznik", wiele linii (okienka)
+  // złożenia: "X ★", "SEKCJA: X", "a – b – c", "Mag/Łucznik", wiele linii (okienka)
   if(k.includes('\n'))return k.split('\n').map(x=>x.trim()?trEN(x.trim()):x).join('\n');
   let m;
   if((m=k.match(/^(.+) ★$/)))return trEN(m[1])+' ★';
   if((m=k.match(/^([A-ZĄĆĘŁŃÓŚŹŻ][A-ZĄĆĘŁŃÓŚŹŻ0-9 ]+): (.+)$/)))return trEN(m[1])+': '+trEN(m[2]);
-  if(k.includes(' — ')){const parts=k.split(' — ');
-    for(let i=1;i<parts.length;i++){const right=parts.slice(i).join(' — ');if(right in EN_DICT)return parts.slice(0,i).map(trEN).join(' — ')+' — '+EN_DICT[right];}  // opis z myślnikiem w środku
-    const t=parts.map(trEN);if(t.some((x,i)=>x!==parts[i]))return t.join(' — ');}
+  if(k.includes(' – ')){const parts=k.split(' – ');
+    for(let i=1;i<parts.length;i++){const right=parts.slice(i).join(' – ');if(right in EN_DICT)return parts.slice(0,i).map(trEN).join(' – ')+' – '+EN_DICT[right];}  // opis z myślnikiem w środku
+    const t=parts.map(trEN);if(t.some((x,i)=>x!==parts[i]))return t.join(' – ');}
   if(/^[^\s/]+(\/[^\s/]+)+$/.test(k)){const parts=k.split('/');const t=parts.map(trEN);if(t.some((x,i)=>x!==parts[i]))return t.join('/');}
   return k;
 }
@@ -2520,6 +2552,8 @@ function setLang(l){
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
 trObs.observe(document.body,{childList:true,subtree:true});
 setLang(LANG);
+{const c=document.getElementById('logo');if(c){const x=c.getContext('2d');drawYggEmblem(x,34,34,32);}}
+fontsReady();
 </script>
 </body>
 </html>
