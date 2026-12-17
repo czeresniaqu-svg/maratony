@@ -438,7 +438,7 @@ const DIM_ROW=(team,el,extra)=>({group:'',team,el,name:'Damage Dealer',count:1,t
 const dimRoles=()=>[
   DIM_ROW('FIRE TEAM','fire',{spsPref:['warrior'],warVoke:true,dmgPri:true}),
   DIM_ROW('FIRE TEAM','fire',{count:3,spsPref:['gladiator','destroyer'],dmgPri:true}),
-  DIM_ROW('WATER TEAM','water',{count:6,spsPref:['mystic-arts'],dmgPri:true}),
+  DIM_ROW('WATER TEAM','water',{count:6,spsPref:['mystic-arts'],dmgPri:true,critPref:true}),
   DIM_ROW('SHADOW TEAM','shadow',{count:3,spsPref:CURSE_SPS}),
   DIM_ROW('LIGHT TEAM','light',{sps:['holy-mage'],tagsFallback:['dd','debuff','support','tank']}),
   DIM_ROW('LIGHT TEAM','light',{count:2,spsPref:CURSE_SPS}),
@@ -1121,7 +1121,7 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   if(!noEl&&role.elPref&&cand.sp?.el===role.elPref)s+=25;
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;
   if((role.clsPref||[]).length&&role.clsPref.includes(p.cls||spById(p.sps[0])?.cls))s+=4;   // np. Jinn → Mag (Dr Dimensio)
-  if(role.dmgPri)s+=(starsOf(p)-3)*1.5;                                                     // Dr Dimensio: mocniejsi do Water i Fire
+  if(role.dmgPri)s+=(starsOf(p)-3)*1.5;
   if((role.vokeWar||role.warVoke)&&cand.sp?.id==='warrior')s+=15;   // jeden Warrior na voke – ważniejszy niż gwiazdki
   if((role.spsAvoid||[]).includes(cand.sp?.id))s-=40;   // np. Scout na L1 (ma robić L2/L3) – tylko gdy nie ma nikogo innego   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
@@ -1475,6 +1475,15 @@ function assign(raid,teams){
     const l1=q=>slotsOf(q).some(k=>R[pSlots[k].ri].pspIn===r.group)?0:1;
     c.sort((a,b)=>l1(a)-l1(b)||(+starsOf(b))-(+starsOf(a)));const Y=c[0];if(!Y)return;
     fits.get(Y.id)[sl.ri]=eligibleSp(Y,r)||{sp:spById(Y.sps[0])||null,idx:0};ph[si]=Y;carry.set(Y.id,r.psp);});
+  // ---- 3f) Dr Dimensio, Water: DD z krytykiem (każda klasa poza Magiem) mają pierwszeństwo – Mag bez zadania z PSP ustępuje miejsca
+  //          graczowi z rezerwy z SP wody innej klasy, o ile ten ma co najmniej tyle gwiazdek (Mag z większym dmg zostaje).
+  if(memRi.some(ri=>R[ri].critPref)){
+    const mages=mSlots.map((sl,i)=>i).filter(i=>R[mSlots[i].ri].critPref&&owner[i]&&fits.get(owner[i].id)[mSlots[i].ri]?.sp?.cls==='Mag'&&!ph.includes(owner[i])&&!carry.has(owner[i].id))
+      .sort((a,b)=>(+starsOf(owner[a]))-(+starsOf(owner[b])));
+    for(const i of mages){const X=owner[i],ri=mSlots[i].ri;
+      const B=players.filter(q=>!at.has(q.id)&&(()=>{const f=fits.get(q.id)[ri];return f&&!f.fallback&&f.sp&&f.sp.cls!=='Mag';})()&&(+starsOf(q))>=(+starsOf(X)))
+        .sort((a,b)=>(+starsOf(b))-(+starsOf(a))||(a.signedAt??1e9)-(b.signedAt??1e9))[0];
+      if(B){owner[i]=B;at.set(B.id,i);at.delete(X.id);}}}
   // ---- wynik
   const groups=[...new Set(phRi.map(i=>R[i].group))];
   const res=[...Array(teams)].map(()=>({mem:memRi.map(ri=>({role:R[ri],list:[]})),phases:groups.map(g=>({g,items:phRi.filter(i=>R[i].group===g).map(ri=>({role:R[ri],ri,list:[]}))}))}));
