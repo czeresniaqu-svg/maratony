@@ -401,7 +401,7 @@ const armaRolesC=()=>armaRoles().map(x=>x.task==='BA'?{...x,name:x.psp?x.name:'C
 const NZ={elPref:'light',tagsFallback:['dd'],spsNot:['warrior']};   // brak SP z klątwą → zwykły DD (awaryjnie); Warrior tylko jeden — na voke
 const nezaRolesC=()=>[
   curseRow('N','',W1,NZ),curseRow('N','',W2,NZ),
-  {...curseRow('E','',W1,{elPref:'light',tagsFallback:['dd'],vokeWar:true}),sps:['warrior'],spsFallback:CURSES.E.sps.filter(x=>x!=='warrior')},curseRow('E','',W2,NZ),
+  curseRow('E','',W1,{...NZ,spsNot:[],spsPref:['warrior'],vokeWar:true}),curseRow('E','',W2,NZ),
   curseRow('S','',W1,NZ),curseRow('S','',W2,NZ),
   curseRow('W','',W1,NZ),curseRow('W','',W2,NZ),
   {group:'',name:'Damage Dealer',count:7,tags:['dd'],sps:[],psp:'',spsNot:['warrior']},
@@ -417,7 +417,7 @@ const smallRaidC=el=>[
 const elemRolesC=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:CURSE_SPS,psp,pspSoft:true,task}))),
   ...ELEM_SPDEB.filter(x=>x[0]==='Warrior').map(([name,sps,task,taskSolo])=>({group:'VOKE',name,count:1,tags:[],sps,psp:'',task:task.split(' · ')[0],taskSolo:taskSolo.split(' · ')[0],optional:true}))];
-const CURSE_V=9;
+const CURSE_V=10;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,armaCurse:true,note:'PSP na bossie + BA Berserkera (= Curse of the East), Berserker na START. Inne klątwy tylko z SP mroku, opcjonalnie.'},
   'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. PSP na bossie + BA Berserkera (= Curse of the East). Inne klątwy tylko z SP mroku, opcjonalnie.'},
@@ -1091,6 +1091,7 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   // rola woli konkretny żywioł SP (np. DD na Armę -> mrok): mocno ponad kolejność zapisu i gwiazdki
   if(!noEl&&role.elPref&&cand.sp?.el===role.elPref)s+=25;
   if((role.spsPref||[]).includes(cand.sp?.id))s+=5;
+  if(role.vokeWar&&cand.sp?.id==='warrior')s+=15;   // jeden Warrior na voke — ważniejszy niż gwiazdki
   if((role.spsAvoid||[]).includes(cand.sp?.id))s-=40;   // np. Scout na L1 (ma robić L2/L3) — tylko gdy nie ma nikogo innego   // np. Scout na L2/L3 (skacze przez ściany)                    // SP awaryjne (np. DG na dźwigni) tylko gdy nie ma nikogo lepszego
   const el=cand.sp?.el||playerEl(p);
   // mocny bonus za SP tego samego żywiołu (mrok na Arma DD) — musi przebić różnicę kolejności zapisu i gwiazdek,
@@ -1117,13 +1118,15 @@ function assign(raid,teams){
   // najlepsze SP gracza do pozycji: najpierw największa premia żywiołu na tego bossa (DD i klątwy), potem SP preferowane przez pozycję
   // (np. w teamie żywiołu SP z klątwą: Tide Lord zamiast Blue Mage'a; na Armie Berserker z klątwą zamiast Seera przy tym samym ×3)
   const bestFit=(p,r)=>{const c=eligibleSp(p,r);if(!c)return c;
+    if(r.vokeWar){const i=p.sps.indexOf('warrior');if(i>=0)return {...c,sp:spById('warrior'),idx:i,fallback:false};}   // Nezarun: na tej pozycji Warrior (voke), jeśli gracz go ma
     const useEl=!!raid.bossEl&&raid.bossEl!=='none'&&((r.tags||[]).includes('dd')||!!r.curse),pref=r.spsPref||[];
     if(!useEl&&!pref.length&&!raid.prefEl&&!r.elPref)return c;
     const mlt=sp=>useEl?((EL_DMG[sp?.el]||{})[raid.bossEl]||1):1;
     const ok=sp=>!!sp&&(!r.el||sp.el===r.el)&&((r.sps||[]).includes(sp.id)||(r.tags||[]).some(t=>sp.tags.includes(t))||(!(r.sps||[]).length&&!(r.tags||[]).length));
     const pe=sp=>sp?.el&&sp.el===(r.elPref||raid.prefEl)?1:0;   // przy równym mnożniku: żywioł zalecany (np. Nezarun → światło zamiast Volcano)
     let best=c,bm=mlt(c.sp),be=pe(c.sp),bp=pref.includes(c.sp?.id)?1:0;
-    const okF=sp=>c.fallback?!!sp&&(!r.el||sp.el===r.el)&&(r.tagsFallback||[]).some(t=>sp.tags.includes(t)):ok(sp);   // awaryjnie (np. DD zamiast klątwy) — też najlepsze SP
+    const fbSp=c.fallback&&(r.spsFallback||[]).includes(c.sp?.id);
+    const okF=sp=>c.fallback?!!sp&&(!r.el||sp.el===r.el)&&(fbSp?(r.spsFallback||[]).includes(sp.id):(r.tagsFallback||[]).some(t=>sp.tags.includes(t))):ok(sp);   // awaryjnie (np. DD zamiast klątwy) — też najlepsze SP
     for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(!okF(sp)||(r.spsNot||[]).includes(sp.id))continue;const m=mlt(sp),e=pe(sp),pp=pref.includes(sp.id)?1:0;
       if(m>bm||(m===bm&&(e>be||(e===be&&pp>bp)))){best={...c,sp,idx:i,fallback:!!c.fallback};bm=m;be=e;bp=pp;}}
     return best;};
@@ -1385,6 +1388,24 @@ function assign(raid,teams){
     for(let j=0;j<mSlots.length;j++){const rj=R[mSlots[j].ri],Y=owner[j];if(!Y||rj.curse||!(rj.tags||[]).includes('dd')||mSlots[j].team!==mSlots[i].team)continue;
       const fy=fits.get(Y.id)[ri];if(!fy||fy.fallback||lPin?.has?.(Y.id))continue;if(X&&!fits.get(X.id)[mSlots[j].ri])continue;
       owner[i]=Y;at.set(Y.id,i);owner[j]=X;if(X)at.set(X.id,j);break;}}
+  // ---- 3c'v) Nezarun: Warrior na pozycję z voke — jeśli ktoś w składzie ma Warriora, a voke dostał ktoś inny, zamieniają się miejscami
+  {const vi=mSlots.findIndex(sl=>R[sl.ri].vokeWar);if(vi>=0){const X=owner[vi];
+    if(!(X&&fits.get(X.id)[mSlots[vi].ri]?.sp?.id==='warrior'))for(const strict of [true,false]){let done=false;
+      for(let j=0;j<mSlots.length;j++){const Y=owner[j];if(!Y||j===vi||!Y.sps.includes('warrior')||mSlots[j].team!==mSlots[vi].team)continue;   // ta sama drużyna — PSP z faz zostają bez zmian
+        const ok=(p,k)=>{const f=fits.get(p.id)[mSlots[k].ri];return f&&!(strict&&f.fallback);};
+        if(!X||ok(X,j)){owner[vi]=Y;at.set(Y.id,vi);owner[j]=X;if(X)at.set(X.id,j);done=true;break;}
+        // łańcuch: dotychczasowy gracz z voke idzie na miejsce k, a gracz z k — na zwolnione miejsce Warriora
+        const k=mSlots.findIndex((_,k)=>k!==vi&&k!==j&&owner[k]&&mSlots[k].team===mSlots[vi].team&&ok(X,k)&&ok(owner[k],j));
+        if(k>=0){const Z=owner[k];owner[vi]=Y;at.set(Y.id,vi);owner[k]=X;at.set(X.id,k);owner[j]=Z;at.set(Z.id,j);done=true;break;}}
+      if(done)break;}}}
+  // ---- 3c''') klątwy w składzie (Nezarun): klątwę rzuca słabszy — gracz z DD, który ma SP z tą klątwą i mniej gwiazdek, zamienia się z rzucającym
+  if(memRi.some(ri=>R[ri].curse))for(let it=0;it<20;it++){let sw=false;
+    for(let i=0;i<mSlots.length&&!sw;i++){const ri=mSlots[i].ri,X=owner[i];if(!R[ri].curse||!X||(R[ri].vokeWar&&fits.get(X.id)[ri]?.sp?.id==='warrior'))continue;const fx=fits.get(X.id)[ri];if(!fx||!CURSE_OF[fx.sp?.id])continue;
+      for(let j=0;j<mSlots.length&&!sw;j++){const rj=mSlots[j].ri,Y=owner[j];if(!Y||R[rj].curse||!(R[rj].tags||[]).includes('dd')||mSlots[j].team!==mSlots[i].team)continue;
+        const fy=fits.get(Y.id)[ri],fxd=fits.get(X.id)[rj];if(!fy||fy.fallback||!fxd||fxd.fallback||CURSE_OF[fy.sp?.id]!==CURSE_OF[fx.sp?.id])continue;
+        if(+starsOf(Y)>=+starsOf(X))continue;
+        owner[i]=Y;at.set(Y.id,i);owner[j]=X;at.set(X.id,j);sw=true;}}
+    if(!sw)break;}
   // ---- 3c'') Nezarun (klątwy w składzie): ktoś z rezerwy, kto wcześniej się zapisał i pasuje tylko na konkretną pozycję (np. sam Warrior),
   //           wchodzi na nią; dotychczasowy gracz przechodzi na inne miejsce, z którego wypada osoba zapisana później
   if(memRi.some(ri=>R[ri].curse)){const sig=p=>p.signedAt??1e9;
