@@ -33,6 +33,7 @@ main{padding:24px;max-width:1320px;margin:auto}
 .rnt{margin-top:10px;font-size:13px}.rnt td,.rnt th{padding:3px 10px;text-align:right}.rnt td:first-child,.rnt th:first-child{text-align:left}.rncost{line-height:1.8}
 .rv-ok{border-left-color:var(--ok)}.rv-ok>b{color:var(--ok)}.rv-mid{border-left-color:var(--acc)}.rv-mid>b{color:var(--acc)}.rv-bad{border-left-color:var(--bad)}.rv-bad>b{color:var(--bad)}
 [data-rnkind].on,[data-dmmode].on{border-color:var(--acc);color:var(--acc)}
+.dmdeb{display:flex;flex-wrap:wrap;gap:4px 14px;width:100%;margin-top:4px}
 
 .card{background:var(--pan);border:1px solid var(--line);border-top:2px solid var(--acc);padding:16px 18px;margin-bottom:18px}
 h2{font:700 19px/1.2 var(--fc);letter-spacing:1px;text-transform:uppercase;color:var(--acc);margin:0 0 12px}
@@ -261,10 +262,13 @@ tr.off td{opacity:.4}
 <section id="dmg" class="tab">
   <div class="card">
     <h2>Obrażenia: co da Ci najwięcej</h2>
-    <p class="mut small">Wpisz swoje staty z okna postaci (P), a policzę, ile % obrażeń da każde ulepszenie na bossach aktu 9/10. Wzór NosTale z forum Gameforge (przez kalkulator hatz2/nostale-dmg-calculator), staty bossów z wiki Olympus. To szacunek: Olympus ma swoje dodatki, których wzór nie opisuje.</p>
-    <h3>Twoja postać</h3><div class="row" id="dmMe"></div>
+    <p class="mut small">Wklej screena okna postaci (P) z opisami broni i biżuterii albo wpisz staty ręcznie, a policzę, ile % obrażeń da każde ulepszenie na bossach aktu 9/10. Wzór NosTale z forum Gameforge (przez kalkulator hatz2/nostale-dmg-calculator), staty bossów z wiki Olympus. To szacunek: Olympus ma swoje dodatki, których wzór nie opisuje.</p>
+    <h3>Twoja postać</h3>
+    <div id="dmDropEq" class="dropzone"><div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Wklej screena: okno P + opisy broni i biżuterii (Ctrl+V)" data-ph2="✔ Teraz Ctrl+V"></div><button class="g" data-clip>Wklej ze schowka</button> <input type="file" id="dmFileEq" accept="image/*"></div>
+    <div id="dmEqStatus" class="small mut"></div><details><summary class="small mut">odczytany tekst</summary><pre id="dmEqText" class="small mut" style="white-space:pre-wrap"></pre></details>
+    <div class="row" id="dmMe" style="margin-top:6px"></div>
     <h3>Twoja broń (żeby dało się ją podmienić)</h3><div class="row" id="dmWpn"></div>
-    <h3>Cel</h3><div class="row" id="dmTgt"></div><div id="dmTgtInfo"></div>
+    <h3>Cel i debuffy rajdu</h3><div class="row" id="dmTgt"></div><div id="dmTgtInfo"></div>
     <div id="dmOut" style="margin-top:12px"></div>
     <h3>Co da najwięcej</h3><div id="dmGain"></div>
   </div>
@@ -2773,106 +2777,170 @@ if($('#rnDrop'))setupPasteZone($('#rnDrop'),f=>runeOcr(f));
 
 /* ===================== OBRAŻENIA: kalkulator + porównywarka przedmiotów ===================== */
 // Wzór NosTale (PvE) z kalkulatora hatz2/nostale-dmg-calculator (MIT), opisany na forum Gameforge:
-//  atak  A = atak bez broni + broń × (1 + bonus ulepszenia[ulep. broni − ulep. pancerza]) + 15
-//  fiz.    = A − obrona celu × (1 + bonus[ulep. pancerza − ulep. broni]);  krytyk × (1 + obr. kryt. %);  soft: A × (1 + soft %)
+//  atak  A = (atak z okna P − atak broni) + atak broni × (1 + bonus ulepszenia) + 15
+//            okno P pokazuje broń bez bonusu ulepszenia: różnica P − broń jest stała dla min i max
+//  fiz.    = A − obrona celu;  krytyk × (1 + (obr. kryt. − redukcja bossa) %);  soft: A × (1 + soft %)
 //  żywioł  = (moc żywiołu + (A + 100) × wróżka %) × (1 − odporność %) × (1 + przewaga żywiołu)
 //  morale  = poziom − poziom celu;   całość × (1 + suma % obrażeń)
-// Bossy aktu 9/10 z danych wiki Olympus: [rajd, nazwa, poziom, żywioł 0-4, poz. żywiołu, obr. wręcz, dystans, magia, odp. ogień, woda, światło, cień, id]
-const DMG_MONS=[["Nezarun", "Nezarun", 98, 4, 400, 3119, 2755, 2872, 170, 170, 165, 200, 1619], ["CrusherNezarun", "Crusher Nezarun", 98, 0, 0, 2299, 3434, 3731, 165, 165, 165, 165, 1620], ["DrDimensio", "Dr Dimensio", 98, 1, 400, 2731, 3147, 2874, 200, 170, 175, 175, 1695], ["GiantArma", "Giant Arma", 100, 3, 380, 1958, 2129, 1378, 160, 150, 165, 155, 1542]];
+// Bossy aktu 9/10 z danych wiki Olympus: [rajd, nazwa, poziom, żywioł 0-4, poz. żywiołu, obr. wręcz, dystans, magia, odp. ogień, woda, światło, cień, id, redukcja obr. kryt. %]
+// Wszyscy są rasy „High-Level” (race 1). Stałe redukcje obrażeń bossów (np. −65% z magii) działają tak samo na każdy przedmiot, więc pomijam je w %.
+const DMG_MONS=[["Nezarun", "Nezarun", 98, 4, 400, 3119, 2755, 2872, 170, 170, 165, 200, 1619, 180], ["CrusherNezarun", "Crusher Nezarun", 98, 0, 0, 2299, 3434, 3731, 165, 165, 165, 165, 1620, 180], ["DrDimensio", "Dr Dimensio", 98, 1, 400, 2731, 3147, 2874, 200, 170, 175, 175, 1695, 180], ["GiantArma", "Giant Arma", 100, 3, 380, 1958, 2129, 1378, 160, 150, 165, 155, 1542, 115]];
 const DMG_UP=[0,0.1,0.15,0.22,0.32,0.43,0.54,0.65,0.9,1.2,2.0];
 const DMG_EL=['brak','ogień','woda','światło','cień'];
 const DMG_ELB=[[0.3,0,0,0,0],[0.3,0,1,0,0.5],[0.3,1,0,0.5,0],[0.3,0.5,0,0,2],[0.3,0,0.5,2,0]];   // [mój żywioł][żywioł celu]
+// debuffy rajdu: [klucz, opis, −odporność, +szansa na krytyka %, +% obrażeń bez żywiołu, +% obrażeń z żywiołu]
+// klątwy (wiki, buff 1225–1228): obrona −3 poziomy, odporności −6, +10% szansy na otrzymanie krytyka; każda kierunkowa to osobny debuff, więc się sumują
+const DMG_DEB=[['ele','ELE (Amon / Freya / Lucifer): odporności −20',20,0,0,0],
+  ['cN','Curse North: odporności −6, +10% kryt.',6,10,0,0],['cE','Curse East: odporności −6, +10% kryt.',6,10,0,0],
+  ['cS','Curse South: odporności −6, +10% kryt.',6,10,0,0],['cW','Curse West: odporności −6, +10% kryt.',6,10,0,0],
+  ['pri','PRI: +20% otrzymywanych obrażeń',0,0,20,20],['sec','SEC: 25% szansy na +20% (średnio +5%)',0,0,5,5],
+  ['akh','Akhenaton / Nasus: +10% obrażeń z żywiołów',0,0,0,10],['hip','Lucy / Cheongbi: +10% bez żywiołu, +5% z żywiołu',0,0,10,5],
+  ['shf','Ragnar / Nezarun: +10% bez żywiołu, +10% z żywiołu',0,0,10,10]];
 const DMG_KEY='nt-dmg-v1';
 let DS=(()=>{try{return JSON.parse(localStorage.getItem(DMG_KEY))||{};}catch(e){return {};}})();
 DS.me??={lvl:99,atkMin:0,atkMax:0,type:0,critCh:0,critDmg:0,softCh:0,softDmg:0,el:1,fairy:0,elPow:0,resDown:0,aap:0,pve:0,pvp:0,flat:0,morale:0};
-DS.wpn??={min:0,max:0,up:0,critCh:0,critDmg:0,softCh:0,softDmg:0,elPow:0,resDown:0};
-DS.tgt??={mode:'pve',raid:'Nezarun',mon:1619,debuff:0,pvpDef:2000,pvpRes:60,pvpUp:10,pvpLvl:99,pvpEl:0};
+DS.wpn??={min:0,max:0,up:0};
+DS.tgt??={mode:'pve',mon:1619,debuff:0,pvpDef:2000,pvpRes:60,pvpUp:10,pvpLvl:99,pvpEl:0};
+DS.tgt.deb??={};
 DS.cmp??={old:null,neu:null,price:''};
 const dsave=()=>localStorage.setItem(DMG_KEY,JSON.stringify(DS));
 const dMon=id=>DMG_MONS.find(m=>m[12]===+id);
-// cel → {def, res (na mój żywioł), up, lvl, el}
+function dmgRaidDeb(){const d=DS.tgt.deb||{},o={res:0,crit:0,phys:0,el:0};
+  for(const [k,,r,c,p,e] of DMG_DEB)if(d[k]!==false){o.res+=r;o.crit+=c;o.phys+=p;o.el+=e;}return o;}
+// cel → {def, res (na mój żywioł), lvl, el, …}
 function dmgTarget(me,mode){const t=DS.tgt;
-  if((mode||t.mode)==='pvp')return {def:+t.pvpDef||0,res:(+t.pvpRes||0)-(+me.resDown||0),up:+t.pvpUp||0,lvl:+t.pvpLvl||0,el:+t.pvpEl||0,pvp:true};
-  const m=dMon(t.mon)||DMG_MONS[0];return {def:m[5+(+me.type||0)],res:(me.el?m[7+me.el]:0)-(+t.debuff||0)-(+me.resDown||0),up:0,lvl:m[2],el:m[3],name:m[1].replace(/\^/g,' ')};}
+  if((mode||t.mode)==='pvp')return {def:(+t.pvpDef||0)*(1-(+me.pvpDefDown||0)/100),res:(+t.pvpRes||0)-(+me.resDown||0)-(+me.pvpResDown||0),up:+t.pvpUp||0,lvl:+t.pvpLvl||0,el:+t.pvpEl||0,pvp:true,critAdd:0,critRed:0,mulP:1,mulE:1};
+  const m=dMon(t.mon)||DMG_MONS[0],rd=dmgRaidDeb(),own=m[7+(+me.el||0)]||0;
+  return {def:m[5+(+me.type||0)],own,raid:rd.res,res:(me.el?own:0)-rd.res-(+t.debuff||0)-(+me.resDown||0),up:0,lvl:m[2],el:m[3],name:m[1],
+    critAdd:rd.crit,critRed:m[13],mulP:1+rd.phys/100,mulE:1+rd.el/100};}
+// bonus ulepszenia broni: z opisu („Attack: … (+220%)”), a bez niego z tabeli do +10
+function dmgUpMult(w,tg){const up=+w.up||0;
+  if(tg.pvp){const d=Math.min(10,Math.max(0,up-tg.up));return 1+(w.upPct&&!tg.up?+w.upPct/100:DMG_UP[d]);}
+  return 1+(w.upPct!==undefined&&w.upPct!==''?+w.upPct/100:DMG_UP[Math.min(10,Math.max(0,up))]);}
 // średnie obrażenia na trafienie (+ rozbicie)
 function dmgCalc(me,w,tg){
-  const up=Math.min(10,Math.max(0,+w.up||0)),uw=1+DMG_UP[Math.max(0,up-tg.up)],ud=1+DMG_UP[Math.min(10,Math.max(0,tg.up-up))];
-  const base=x=>x;const D=tg.def*ud;
-  const pc=Math.min(1,(+me.critCh||0)/100),ps=Math.min(1,(+me.softCh||0)/100),cm=1+(+me.critDmg||0)/100,sm=1+(+me.softDmg||0)/100;
+  const uw=dmgUpMult(w,tg),ud=tg.pvp?1+DMG_UP[Math.min(10,Math.max(0,tg.up-(+w.up||0)))]:1;const D=tg.def*ud;
+  const pc=Math.min(1,((+me.critCh||0)+(+me.critCh>0||+me.critDmg>0?tg.critAdd:0))/100),ps=Math.min(1,(+me.softCh||0)/100);
+  const cm=1+Math.max(0,(+me.critDmg||0)-(tg.critRed||0))/100,sm=1+(+me.softDmg||0)/100;
   const fairy=(+me.fairy||0)/100,res=Math.max(0,1-tg.res/100),eb=1+DMG_ELB[+me.el||0][tg.el||0],hasEl=(+me.el||0)>0&&fairy>0;
-  const pct=1+((+me.aap||0)+(tg.pvp?(+me.pvp||0):(+me.pve||0)))/100,mor=(+me.lvl||0)+(+me.morale||0)-tg.lvl;
-  const one=A=>{const As=A*sm;const ph=v=>Math.max(0,v);
-    const el=v=>hasEl?((+me.elPow||0)+(v+100)*fairy)*res*eb:0;
+  const pct=1+((+me.aap||0)+(tg.pvp?(+me.pvp||0):(+me.pve||0)+(+me.race||0)))/100,mor=(+me.lvl||0)+(+me.morale||0)-tg.lvl;
+  const one=A=>{const As=A*sm;const ph=v=>Math.max(0,v)*tg.mulP;
+    const el=v=>hasEl?((+me.elPow||0)+(v+100)*fairy)*res*eb*tg.mulE:0;
     const N=(ph(A-D)+el(A)+mor)*pct,C=(ph(A-D)*cm+el(A)+mor)*pct,S=(ph(As-D)+el(As)+mor)*pct,H=(ph(As-D)*cm+el(As)+mor)*pct;
     return {N,C,S,H,E:(1-pc)*(1-ps)*N+pc*(1-ps)*C+(1-pc)*ps*S+pc*ps*H,phys:ph(A-D)*pct,elem:el(A)*pct};};
-  const wpMin=(+w.min||0)*uw,wpMax=(+w.max||0)*uw;
-  const baseMin=(+me.atkMin||0)-(+DS.wpn.min||0)*(1+DMG_UP[Math.min(10,+DS.wpn.up||0)]),baseMax=(+me.atkMax||0)-(+DS.wpn.max||0)*(1+DMG_UP[Math.min(10,+DS.wpn.up||0)]);
-  const lo=one(baseMin+(+me.flat||0)+wpMin+15),hi=one(baseMax+(+me.flat||0)+wpMax+15);
+  const baseMin=(+me.atkMin||0)-(+DS.wpn.min||0),baseMax=(+me.atkMax||0)-(+DS.wpn.max||0);
+  const lo=one(baseMin+(+me.flat||0)+(+w.min||0)*uw+15),hi=one(baseMax+(+me.flat||0)+(+w.max||0)*uw+15);
   const avg=k=>(lo[k]+hi[k])/2;
-  return {E:avg('E'),N:[lo.N,hi.N],C:[lo.C,hi.C],phys:avg('phys'),elem:avg('elem'),res:tg.res,D};}
+  return {E:avg('E'),N:[lo.N,hi.N],C:[lo.C,hi.C],phys:avg('phys'),elem:avg('elem'),res:tg.res,D,pc,cm};}
 // staty z wymienioną bronią / dodanym bonusem
 function dmgWith(me,w,delta){const m2={...me},w2={...w};
-  for(const [k,v] of Object.entries(delta||{})){if(k in w2&&['min','max','up'].includes(k))w2[k]=(+w2[k]||0)+v;else m2[k]=(+m2[k]||0)+v;}return [m2,w2];}
-const DMG_STEPS=[['flat',100,'+100 ataku (shell, runa All Attacks)'],['aap',5,'+5% do wszystkich ataków'],['pve',5,'+5% obrażeń PvE / PvP'],['critCh',5,'+5% szansy na krytyka'],
-  ['critDmg',20,'+20% obrażeń krytycznych'],['elPow',100,'+100 mocy żywiołu'],['fairy',10,'+10% wróżki (żywioł)'],['resDown',10,'−10 odporności celu (debuff, Stygian)'],
+  for(const [k,v] of Object.entries(delta||{})){if(['min','max','up'].includes(k))w2[k]=(+w2[k]||0)+v;else m2[k]=(+m2[k]||0)+v;}return [m2,w2];}
+const DMG_STEPS=[['flat',100,'+100 ataku (shell Enhanced Attack, biżuteria)'],['aap',5,'+5% Overall Attack (shell)'],['pve',5,'+5% obrażeń PvE / PvP'],['critCh',5,'+5% szansy na krytyka'],
+  ['critDmg',20,'+20% obrażeń krytycznych'],['elPow',100,'+100 mocy żywiołu (shell)'],['fairy',10,'+10% wróżki'],['resDown',10,'−10 odporności celu (runa, Stygian)'],
   ['softCh',5,'+5% szansy na soft damage'],['softDmg',10,'+10% soft damage'],['up',1,'+1 ulepszenia broni'],['morale',10,'+10 morale']];
 function dmgGain(delta,mode){const me=DS.me,w=DS.wpn,tg=dmgTarget(me,mode),b=dmgCalc(me,w,tg).E;
   const d={...delta};if(mode==='pvp'&&'pve' in d){d.pvp=d.pve;delete d.pve;}
-  const [m2,w2]=dmgWith(me,w,d);if(+w2.up>10)return null;const a=dmgCalc(m2,w2,dmgTarget(m2,mode)).E;return b>0?(a/b-1)*100:null;}
-// odczyt tooltipa przedmiotu (wiki/gra): Attack: 1350~1550, „22% Chance of 360% Critical”, efekty
-function dmgParse(text){const t=text.replace(/[|\[\]]/g,' ').replace(/\s*\n\s*/g,'\n'),low=t.toLowerCase(),o={};
-  let m=low.match(/attack\s*:?\s*(\d+)\s*[~\-–]\s*(\d+)/);if(m){o.min=+m[1];o.max=+m[2];}
-  m=t.match(/\+\s?(\d{1,2})\b/);if(m&&+m[1]<=10&&o.min)o.up=+m[1];
-  m=low.match(/(\d+)\s*%\s*chance\s*of\s*(\d+)\s*%\s*critical/);if(m){o.critCh=+m[1];o.critDmg=+m[2];}
-  const flat=low.replace(/\n/g,' ');
+  if('up' in d&&(+w.up+d.up>10||(w.upPct!==undefined&&w.upPct!=='')))return null;   // bonusów Olympus powyżej +10 nie znam
+  const [m2,w2]=dmgWith(me,w,d);const a=dmgCalc(m2,w2,dmgTarget(m2,mode)).E;return b>0?(a/b-1)*100:null;}
+// odczyt opisu przedmiotu (broń z shellem, biżuteria). Biżuteria i shell w opisie: sumuję wszystkie wystąpienia.
+const DMG_ELN={fire:1,water:2,light:3,shadow:4,dark:4};
+function dmgParse(text){const t=text.replace(/[’‘`]/g,"'").replace(/[|\[\]{}]/g,' ').replace(/\s*\n\s*/g,'\n'),low=t.toLowerCase(),o={};
+  const flat=low.replace(/\n/g,' ').replace(/\s+/g,' ');
+  const sum=(re,k)=>{let s=0,n=0;for(const m of flat.matchAll(re)){s+=+m[1];n++;}if(n)o[k]=(o[k]||0)+s;};
+  let m=flat.match(/attack\s*:\s*(\d{2,5})\s*[~\-–]\s*(\d{2,5})(?:\s*\(\s*\+?\s*(\d{1,4})\s*%\s*\))?/);
+  if(m){o.min=+m[1];o.max=+m[2];if(m[3])o.upPct=+m[3];
+    const n=t.split('\n').find(l=>/\+\s?\d{1,2}\s*$/.test(l)&&!/:\s*\d/.test(l));const u=n&&n.match(/\+\s?(\d{1,2})\s*$/);if(u&&+u[1]<=15)o.up=+u[1];}
+  m=flat.match(/(\d+)\s*%\s*chance\s*of\s*(\d+)\s*%?\s*critical/);if(m){o.critCh=+m[1];o.critDmg=+m[2];}
   m=flat.match(/soft damage with a probability of (\d+)\s*%\s*by\s*(\d+)\s*%/);if(m){o.softCh=+m[1];o.softDmg=+m[2];}
-  m=flat.match(/reduces the enemy'?s elemental resistances? by (\d+)/);if(m)o.resDown=+m[1];
-  m=flat.match(/all elements? (?:are|is) increased by (\d+)/);if(m)o.elPow=+m[1];
-  m=flat.match(/all attacks? (?:are|is) increased by (\d+)\s*%/);if(m)o.aap=+m[1];
-  m=flat.match(/all attacks? (?:are|is) increased by (\d+)(?!\s*%)/);if(m)o.flat=+m[1];
-  m=flat.match(/damage dealt in pve is increased by (\d+)/);if(m)o.pve=+m[1];
-  m=flat.match(/damage dealt in pvp is increased by (\d+)/);if(m)o.pvp=+m[1];
-  m=flat.match(/critical damage dealt is increased by (\d+)/);if(m)o.critDmg=(o.critDmg||0)+ +m[1];
+  sum(/reduces the enemy'?s elemental resistances? by (\d+)/g,'resDown');
+  sum(/all elements? (?:are|is) increased by (\d+)/g,'elPow');
+  sum(/increase (?:fire|water|light|shadow|dark)\w* element\s*:?\s*(\d+)/g,'elPow');
+  sum(/all attacks? (?:are|is) increased by (\d+)\s*%/g,'aap');
+  sum(/overall attack\s*:?\s*(\d+)\s*%/g,'aap');
+  sum(/all attacks? (?:are|is) increased by (\d+)(?!\d|\s*%)/g,'flat');
+  sum(/enhanced attack\s*:?\s*(\d+)/g,'flat');
+  sum(/damage dealt in pve is increased by (\d+)/g,'pve');
+  sum(/damage dealt in pvp is increased by (\d+)/g,'pvp');
+  sum(/increase damage in pvp\s*:?\s*(\d+)/g,'pvp');
+  sum(/damage to high.?level races\s*:?\s*(\d+)/g,'race');
+  sum(/opponent'?s defen[cs]es in pvp\s*:?\s*(\d+)/g,'pvpDefDown');
+  sum(/resistances reduced in pvp\s*:?\s*(\d+)/g,'pvpResDown');
+  sum(/fairy'?s attribute level increases by (\d+)/g,'fairy');
+  const mage=/concentration|mage only/.test(flat);
+  for(const x of flat.matchAll(/(\(except sticks?\)\s*)?\w?-?\s*increased critical damage\s*:?\s*(\d+)/g))if(!(x[1]&&mage))o.critDmg=(o.critDmg||0)+ +x[2];
+  sum(/critical damage dealt is increased by (\d+)/g,'critDmg');
   return o;}
-const DMG_FIELDS=[['min','atak min'],['max','atak max'],['up','ulepszenie +'],['critCh','szansa kryt. %'],['critDmg','obr. kryt. %'],['softCh','szansa soft %'],['softDmg','soft %'],
-  ['elPow','moc żywiołu'],['resDown','−odporność celu'],['aap','wszystkie ataki %'],['pve','PvE %'],['pvp','PvP %'],['flat','atak +']];
+// cały ekran: okno postaci (P) + opisy broni i biżuterii
+function dmgParseEq(text){const low=text.replace(/[’‘`]/g,"'").toLowerCase().replace(/[|\[\]{}]/g,' '),flat=low.replace(/\s+/g,' ');const me={},wpn={};
+  let m=flat.match(/\((mage|swordsman|archer|martial artist)\)/);if(m)me.type={mage:2,archer:1}[m[1]]??0;
+  m=flat.match(/battle level\s*:?\s*(\d{1,3})/);if(m)me.lvl=+m[1];
+  m=flat.match(/(fire|water|light|shadow|dark)\s*\(\s*(\d{1,3})\s*%\s*\)/);if(m){me.el=DMG_ELN[m[1]];me.fairy=+m[2];}
+  m=flat.match(/attack\s*level\s*\+\s*(\d{1,2})/);if(m)wpn.up=+m[1];
+  const it=dmgParse(text);
+  // główna linia ataku z okna P, zaraz po pierwszym „AttackLevel +N”: „3534~3734 Concentration 206”. OCR gubi czasem tyldę („35343734”).
+  const al=flat.search(/attack\s*level/);
+  if(al>=0){let seg=flat.slice(al+11);const st=seg.search(/attack\s*level/);seg=st>0?seg.slice(0,st):seg.slice(0,160);
+    m=seg.match(/(\d{3,5})\s*[~\-–]\s*(\d{3,5})/);
+    if(m){me.atkMin=+m[1];me.atkMax=+m[2];}
+    else if(m=seg.match(/\b(\d{6,10})\b/)){const d=m[1],dw=it.min?it.max-it.min:null;let best=null;
+      for(let i=3;i<=d.length-3;i++){const a=+d.slice(0,i),b=+d.slice(i);if(b<a)continue;const sc=dw!=null?Math.abs(b-a-dw):Math.abs(i*2-d.length);if(!best||sc<best[0])best=[sc,a,b];}
+      if(best){me.atkMin=best[1];me.atkMax=best[2];}}
+    const c=seg.match(/(\d{1,3})\s*%\s*chance of critical\s*(\d{1,4})/);if(c){me.critCh=+c[1];me.critDmg=+c[2];}}
+  if(it.min){wpn.min=it.min;wpn.max=it.max;if(it.upPct!=null)wpn.upPct=it.upPct;if(it.up!=null)wpn.up=it.up;}
+  // % i moc żywiołu nie wchodzą do okna P; płaski atak i wróżka z biżuterii już tam są
+  for(const k of ['elPow','aap','pve','pvp','race','resDown','pvpDefDown','pvpResDown','softCh','softDmg'])if(it[k]!=null)me[k]=it[k];
+  if(it.critDmg!=null&&!it.critCh)me.critDmg=(me.critDmg||0)+it.critDmg;
+  return {me,wpn};}
+const DMG_FIELDS=[['min','atak min'],['max','atak max'],['up','ulepszenie +'],['upPct','bonus ulep. %'],['critCh','szansa kryt. %'],['critDmg','obr. kryt. %'],['softCh','szansa soft %'],['softDmg','soft %'],
+  ['elPow','moc żywiołu'],['fairy','wróżka %'],['resDown','−odporność celu'],['aap','ataki %'],['pve','PvE %'],['race','vs High-Level %'],['pvp','PvP %'],['flat','atak +'],['pvpDefDown','−obrona PvP %'],['pvpResDown','−odp. PvP']];
+const DMG_WK=['min','max','up','upPct'];
 // porównanie: zamień „stary” przedmiot na „nowy”
 function dmgCompare(mode){const o=DS.cmp.old||{},n=DS.cmp.neu||{};if(!Object.keys(n).length)return null;
-  const isW=('min' in n)||('min' in o);const me=DS.me,w=DS.wpn;const tg0=dmgTarget(me,mode),b=dmgCalc(me,w,tg0).E;
+  const isW=('min' in n)||('min' in o);const me=DS.me,w=DS.wpn;const b=dmgCalc(me,w,dmgTarget(me,mode)).E;
   const m2={...me},w2={...w};
-  for(const [k] of DMG_FIELDS){const dv=(+n[k]||0)-(+o[k]||0);if(!dv&&!['min','max','up'].includes(k))continue;
-    if(['min','max','up'].includes(k)){if(isW)w2[k]=+n[k]||0;continue;}
-    const kk=k==='pve'&&mode==='pvp'?null:k==='pvp'&&mode!=='pvp'?null:k;if(!kk)continue;m2[kk]=(+m2[kk]||0)+dv;}
-  if(isW){for(const k of ['critCh','critDmg','softCh','softDmg']){/* broń: jej krytyk i soft są już w polach wyżej jako różnica */}}
+  for(const [k] of DMG_FIELDS){
+    if(DMG_WK.includes(k)){if(isW&&n[k]!==undefined)w2[k]=+n[k]||0;else if(isW&&k==='upPct')delete w2.upPct;continue;}
+    const dv=(+n[k]||0)-(+o[k]||0);if(dv)m2[k]=(+m2[k]||0)+dv;}
   const a=dmgCalc(m2,w2,dmgTarget(m2,mode)).E;return b>0?(a/b-1)*100:null;}
-async function dmgOcr(file,which){if(!file)return;$('#dmStatus').textContent='Wczytuję moduł OCR…';
+async function dmgOcr(file,which){if(!file)return;const st=which==='eq'?$('#dmEqStatus'):$('#dmStatus');st.textContent='Wczytuję moduł OCR…';
   try{const url=URL.createObjectURL(file);const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=url;});
-    const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:'6'});$('#dmStatus').textContent='Odczytuję tekst…';
-    const {data}=await w.recognize(prepImage(img));const r=dmgParse(data.text);DS.cmp[which]=r;dsave();
-    $('#dmStatus').textContent=`Odczytano ${Object.keys(r).length} wartości (${which==='old'?'Twój przedmiot':'nowy przedmiot'}). Sprawdź i popraw poniżej.`;$('#dmText').textContent=data.text.trim();renderDmg();
-  }catch(e){$('#dmStatus').innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> – możesz wpisać wartości ręcznie.';}}
+    const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:which==='eq'?'3':'6'});st.textContent='Odczytuję tekst…';
+    const {data}=await w.recognize(prepImage(img));
+    if(which==='eq'){const r=dmgParseEq(data.text);Object.assign(DS.me,r.me);Object.assign(DS.wpn,r.wpn);dsave();
+      const miss=[];if(!r.me.atkMin)miss.push('ataku z okna P');if(!r.wpn.min)miss.push('opisu broni');
+      st.innerHTML=`Odczytano ${Object.keys(r.me).length+Object.keys(r.wpn).length} wartości.${miss.length?' <span style="color:var(--bad)">Nie znalazłem '+miss.join(' ani ')+'.</span>':''} Sprawdź pola poniżej. Runy, SP i pet dopisz ręcznie, bo nie ma ich w tych oknach.`;
+      $('#dmEqText').textContent=data.text.trim();}
+    else{const r=dmgParse(data.text);DS.cmp[which]=r;dsave();
+      st.textContent=`Odczytano ${Object.keys(r).length} wartości (${which==='old'?'Twój przedmiot':'nowy przedmiot'}). Sprawdź i popraw poniżej.`;$('#dmText').textContent=data.text.trim();}
+    renderDmg();
+  }catch(e){st.innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> – możesz wpisać wartości ręcznie.';}}
 function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;
   const inp=(obj,k,lab,wd)=>`<label class="small">${lab} <input data-dm="${obj}.${k}" value="${obj==='me'?(me[k]??''):obj==='wpn'?(w[k]??''):(t[k]??'')}" style="width:${wd||70}px"></label>`;
   $('#dmMe').innerHTML=[inp('me','lvl','Poziom',50),inp('me','atkMin','Atak (okno P) min',70),inp('me','atkMax','max',70),
     `<label class="small">Typ ataku <select data-dm="me.type">${['wręcz','dystans','magia'].map((n,i)=>`<option value="${i}"${+me.type===i?' selected':''}>${n}</option>`).join('')}</select></label>`,
     inp('me','critCh','Szansa na krytyka %',50),inp('me','critDmg','Obrażenia kryt. %',60),inp('me','softCh','Szansa soft %',50),inp('me','softDmg','Soft %',50),
     `<label class="small">Żywioł <select data-dm="me.el">${DMG_EL.map((n,i)=>`<option value="${i}"${+me.el===i?' selected':''}>${n}</option>`).join('')}</select></label>`,
-    inp('me','fairy','Wróżka % (z punktami SP)',55),inp('me','elPow','Moc żywiołu',60),inp('me','resDown','Obniżenie odporności celu',50),
-    inp('me','aap','Wszystkie ataki %',50),inp('me','pve','PvE %',50),inp('me','pvp','PvP %',50),inp('me','flat','Dodatkowy atak',60),inp('me','morale','Morale',50)].join('');
-  $('#dmWpn').innerHTML=[inp('wpn','min','Atak broni min',70),inp('wpn','max','max',70),inp('wpn','up','Ulepszenie +',40)].join('');
-  
+    inp('me','fairy','Wróżka %',55),inp('me','elPow','Moc żywiołu (shell, runy)',60),inp('me','resDown','Obniżenie odporności celu (runa)',50),
+    inp('me','aap','Overall Attack %',50),inp('me','pve','PvE %',50),inp('me','race','vs High-Level %',50),inp('me','pvp','PvP %',50),
+    inp('me','pvpDefDown','−obrona w PvP %',50),inp('me','pvpResDown','−odporności w PvP',50),inp('me','flat','Atak spoza okna P',60),inp('me','morale','Morale',50)].join('');
+  $('#dmWpn').innerHTML=[inp('wpn','min','Atak broni min',70),inp('wpn','max','max',70),inp('wpn','up','Ulepszenie +',40),inp('wpn','upPct','Bonus ulepszenia % (z opisu)',55)].join('');
+  if(!dMon(t.mon)){t.mon=DMG_MONS[0][12];dsave();}
+  const rd=dmgRaidDeb();
   $('#dmTgt').innerHTML=`<button class="g${t.mode==='pve'?' on':''}" data-dmmode="pve">PvE</button><button class="g${t.mode==='pvp'?' on':''}" data-dmmode="pvp">PvP</button> `+(t.mode==='pve'?
     `<label class="small">Boss <select data-dm="tgt.mon">${DMG_MONS.map(m=>`<option value="${m[12]}"${m[12]===+t.mon?' selected':''}>${esc(m[1])}</option>`).join('')}</select></label>
-     ${inp('tgt','debuff','O ile w rajdzie zbijacie odporność (PSP, klątwy)',50)}`:
+     ${inp('tgt','debuff','Inne zbicie odporności',50)}
+     <div class="dmdeb">${DMG_DEB.map(([k,lab])=>`<label class="small"><input type="checkbox" data-dmdeb="${k}"${t.deb[k]!==false?' checked':''}> ${lab}</label>`).join('')}</div>`:
     [inp('tgt','pvpDef','Obrona przeciwnika',70),inp('tgt','pvpRes','Odporność %',50),inp('tgt','pvpUp','Ulepszenie zbroi +',40),inp('tgt','pvpLvl','Poziom',50),
      `<label class="small">Żywioł przeciwnika <select data-dm="tgt.pvpEl">${DMG_EL.map((n,i)=>`<option value="${i}"${+t.pvpEl===i?' selected':''}>${n}</option>`).join('')}</select></label>`].join(''));
-  if(!dMon(t.mon)){t.mon=DMG_MONS[0][12];dsave();}
   const tg=dmgTarget(me),r=dmgCalc(me,w,tg),f=v=>Math.round(v).toLocaleString('pl-PL');
   const m=t.mode==='pve'?dMon(t.mon):null;
-  $('#dmTgtInfo').innerHTML=m?`<span class="small mut">Lv ${m[2]} · żywioł ${DMG_EL[m[3]]}${m[4]?' '+m[4]+'%':''} · obrona ${m[5]} / ${m[6]} / ${m[7]} (wręcz / dystans / magia) · odporności ${m[8]} / ${m[9]} / ${m[10]} / ${m[11]}% (ogień / woda / światło / cień)</span>`:'';
-  const warn=[];if(!(+me.atkMax))warn.push('Wpisz atak z okna postaci (P).');
-  if(+me.el&&tg.res>=100)warn.push(`Odporność celu na Twój żywioł po debuffach: ${tg.res}% – żywioł nic nie zadaje. Bossy Olympus mają 150–200%, w rajdzie zbijają ją debuffy PSP i klątwy: wpisz ich sumę.`);
-  $('#dmOut').innerHTML=`<div class="rv"><b>~${f(r.E)} średnio na trafienie</b><div>zwykłe ${f(r.N[0])}–${f(r.N[1])} · krytyk ${f(r.C[0])}–${f(r.C[1])} · z tego fizyczne ~${f(r.phys)}, żywioł ~${f(r.elem)}${tg.name?' · cel: '+esc(tg.name):''}</div>
+  $('#dmTgtInfo').innerHTML=m?`<span class="small mut">Lv ${m[2]} · żywioł ${DMG_EL[m[3]]}${m[4]?' '+m[4]+'%':''} · obrona ${m[5]} / ${m[6]} / ${m[7]} (wręcz / dystans / magia) · odporności ${m[8]} / ${m[9]} / ${m[10]} / ${m[11]}% (ogień / woda / światło / cień) · obrażenia krytyczne −${m[13]}%</span>`+
+    (+me.el?`<div class="small">Odporność na Twój żywioł: ${tg.own} − ${rd.res} (rajd)${+t.debuff?' − '+(+t.debuff):''}${+me.resDown?' − '+(+me.resDown)+' (runa)':''} = <b>${tg.res}%</b></div>`:''):'';
+  const warn=[];if(!(+me.atkMax))warn.push('Wpisz atak z okna postaci (P) albo wklej screena.');
+  if(+me.el&&tg.res>=100)warn.push(`Przy odporności ${tg.res}% żywioł według wzoru nie zadaje nic, więc wróżka i moc żywiołu dają tu 0%. Każdy punkt zbicia poniżej 100 zaczyna się liczyć.`);
+  if(t.mode==='pve'&&+me.critDmg&&+me.critDmg<=tg.critRed)warn.push(`Boss zmniejsza obrażenia krytyczne o ${tg.critRed}%, a Ty masz ${me.critDmg}%: krytyk nic nie dodaje.`);
+  $('#dmOut').innerHTML=`<div class="rv"><b>~${f(r.E)} średnio na trafienie</b><div>zwykłe ${f(r.N[0])}–${f(r.N[1])} · krytyk ${f(r.C[0])}–${f(r.C[1])} (szansa ${Math.round(r.pc*100)}%) · z tego fizyczne ~${f(r.phys)}, żywioł ~${f(r.elem)}${tg.name?' · cel: '+esc(tg.name):''}</div>
+    <div class="small mut">Bez stałych redukcji bossa (np. −65% z magii), bo działają na każdy przedmiot tak samo. Liczy się procent, nie ta liczba.</div>
     ${warn.length?`<div class="small" style="color:var(--bad);margin-top:6px">${warn.join('<br>')}</div>`:''}</div>`;
   const rows=DMG_STEPS.map(([k,v,lab])=>({lab,pve:dmgGain({[k]:v},'pve'),pvp:dmgGain({[k]:v},'pvp')})).filter(x=>x.pve!==null||x.pvp!==null);
   const key=t.mode;rows.sort((a,b)=>(b[key]??-1)-(a[key]??-1));const pct=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(1).replace('.',',')+'%';
@@ -2881,21 +2949,23 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;
   const fl=(which)=>{const o=DS.cmp[which]||{};return DMG_FIELDS.map(([k,lab])=>`<label class="small">${lab} <input data-dmc="${which}.${k}" value="${o[k]??''}" style="width:60px"></label>`).join('');};
   $('#dmOld').innerHTML=fl('old');$('#dmNew').innerHTML=fl('neu');
   const cP=dmgCompare('pve'),cV=dmgCompare('pvp'),price=parsePrice(DS.cmp.price);
-  const per=DMG_MONS.map(m=>{const keep=t.mon;t.mon=m[12];const v=dmgCompare('pve');t.mon=keep;return `${esc(m[1].replace(/ \(.*\)/,''))} ${pct(v)}`;}).join(' · ');
+  const per=DMG_MONS.map(m=>{const keep=t.mon;t.mon=m[12];const v=dmgCompare('pve');t.mon=keep;return `${esc(m[1])} ${pct(v)}`;}).join(' · ');
   $('#dmCmp').innerHTML=cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
     `<div class="rv ${cP>0.5?'rv-ok':cP<-0.5?'rv-bad':''}"><b>${pct(cP)} obrażeń w PvE</b><div class="small mut">${per} · PvP ${pct(cV)}</div><div style="margin-top:4px">${price&&cP>0?`Za 1% obrażeń w PvE płacisz ~${fmtKK(price/cP)}.`:'Wpisz cenę, a policzę koszt za 1% obrażeń.'} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
   $('#dmPrice').value=DS.cmp.price||'';}
 $('#dmg')?.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.dm){const [o,k]=t.dataset.dm.split('.');const v=t.tagName==='SELECT'&&['raid'].includes(k)?t.value:(t.value===''?'':+String(t.value).replace(',','.'));(o==='me'?DS.me:o==='wpn'?DS.wpn:DS.tgt)[k]=v;}
+  if(t.dataset.dmdeb){DS.tgt.deb[t.dataset.dmdeb]=t.checked;}
+  else if(t.dataset.dm){const [o,k]=t.dataset.dm.split('.');const obj=o==='me'?DS.me:o==='wpn'?DS.wpn:DS.tgt;if(t.value==='')delete obj[k];else obj[k]=+String(t.value).replace(',','.')||0;}
   else if(t.dataset.dmc){const [o,k]=t.dataset.dmc.split('.');DS.cmp[o]??={};if(t.value==='')delete DS.cmp[o][k];else DS.cmp[o][k]=+String(t.value).replace(',','.');}
   else if(t.id==='dmPrice')DS.cmp.price=t.value;
-  else if(t.id==='dmFileOld'||t.id==='dmFileNew'){dmgOcr(t.files[0],t.id==='dmFileOld'?'old':'neu');t.value='';return;}
+  else if(t.id==='dmFileOld'||t.id==='dmFileNew'||t.id==='dmFileEq'){dmgOcr(t.files[0],t.id==='dmFileOld'?'old':t.id==='dmFileNew'?'neu':'eq');t.value='';return;}
   else return;dsave();renderDmg();});
 $('#dmg')?.addEventListener('click',e=>{const t=e.target;if(t.dataset.dmmode){DS.tgt.mode=t.dataset.dmmode;dsave();renderDmg();}
   if(t.dataset.dmclr){DS.cmp[t.dataset.dmclr]=null;dsave();renderDmg();}
-  if(t.id==='dmUseCur'){DS.cmp.old={min:DS.wpn.min,max:DS.wpn.max,up:DS.wpn.up};dsave();renderDmg();}});
+  if(t.id==='dmUseCur'){DS.cmp.old={min:DS.wpn.min,max:DS.wpn.max,up:DS.wpn.up};if(DS.wpn.upPct!=null)DS.cmp.old.upPct=DS.wpn.upPct;dsave();renderDmg();}});
 if($('#dmDropOld'))setupPasteZone($('#dmDropOld'),f=>dmgOcr(f,'old'));
 if($('#dmDropNew'))setupPasteZone($('#dmDropNew'),f=>dmgOcr(f,'neu'));
+if($('#dmDropEq'))setupPasteZone($('#dmDropEq'),f=>dmgOcr(f,'eq'));
 
 /* ===================== NAWIGACJA ===================== */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
