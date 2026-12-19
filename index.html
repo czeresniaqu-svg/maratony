@@ -30,6 +30,7 @@ main{padding:24px;max-width:1320px;margin:auto}
 .rnw.on{border-left-color:var(--acc);background:var(--pan2)}.rnw small{display:block;font-size:11px}
 .rncols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.rnrow{display:flex;gap:6px;margin:4px 0}
 .rv{padding:12px 16px;border-left:4px solid var(--line2);background:var(--pan2)}.rv>b{display:block;font:700 26px/1.1 var(--fc);letter-spacing:1px;margin-bottom:4px}
+.rnt{margin-top:10px;font-size:13px}.rnt td,.rnt th{padding:3px 10px;text-align:right}.rnt td:first-child,.rnt th:first-child{text-align:left}.rncost{line-height:1.8}
 .rv-ok{border-left-color:var(--ok)}.rv-ok>b{color:var(--ok)}.rv-mid{border-left-color:var(--acc)}.rv-mid>b{color:var(--acc)}.rv-bad{border-left-color:var(--bad)}.rv-bad>b{color:var(--bad)}
 [data-rnkind].on{border-color:var(--acc);color:var(--acc)}
 
@@ -231,7 +232,6 @@ tr.off td{opacity:.4}
     <h3>Efekty, które chcesz (co najmniej poziom)</h3><div id="rnWant" class="rngrid"></div>
     <h3>Moce (opcjonalnie)</h3><div id="rnPwant" class="rngrid"></div>
     <div id="rnWantInfo" class="small"></div>
-    <details style="margin-top:10px"><summary class="small">Ceny (do liczenia kosztów)</summary><div class="row" id="rnPrices" style="margin-top:6px"></div></details>
   </div>
   <div class="card">
     <h2>Twoja runa</h2>
@@ -246,6 +246,14 @@ tr.off td{opacity:.4}
     <div class="row" style="margin-top:8px"><label>Runa: <select id="rnL"></select></label><button class="g" id="rnNew">Nowa runa (+0)</button></div>
     <div class="rncols"><div><h3>Efekty</h3><div id="rnEff"></div></div><div><h3>Moce</h3><div id="rnPow"></div></div></div>
     <div class="row"><label>Ostatnio wbite: <select id="rnLast"></select></label><label><input type="checkbox" id="rnSolv"> ostatni carve był zaraz po solvencie</label></div>
+  </div>
+  <div class="card">
+    <h2>Koszt wbijania</h2>
+    <p class="mut small">Średnio, z pity. Wpisz aktualne ceny materiałów i scrolli, a policzę, ile wychodzi na wybrany zakres.</p>
+    <div class="row"><label>Od <select id="rnFrom"></select></label><label>do <select id="rnTo"></select></label>
+      <label>Ochrona: <select id="rnProt"><option value="auto">co taniej (scroll albo ryzyko kowadła)</option><option value="scroll">zawsze Fortune Scroll</option><option value="none">bez scrolla</option></select></label></div>
+    <div class="row" id="rnPrices" style="margin-top:6px"></div>
+    <div id="rnCost" style="margin-top:10px"></div>
   </div>
 </section>
 
@@ -2481,17 +2489,20 @@ const RUNE_KEY='nt-runy-v1';
 let RS=(()=>{try{return JSON.parse(localStorage.getItem(RUNE_KEY))||{};}catch(e){return {};}})();
 RS.kind??='weapon';RS.wand??=false;RS.goal??={weapon:21,armor:21};RS.want??={weapon:{},armor:{}};RS.pwant??={weapon:{},armor:{}};
 RS.cur??={weapon:{L:0,eff:[],pow:[]},armor:{L:0,eff:[],pow:[]}};RS.prev??={weapon:null,armor:null};RS.last??={weapon:'',armor:''};RS.solv??={weapon:true,armor:true};
-RS.price??={hammer:5e6,solvent:3e6,anvil:1e7,scroll:1e6,mats:{}};RS.event??=false;
+RS.price??={hammer:5e6,solvent:3e6,anvil:1e7,scroll:1e6,mats:{}};RS.event??=false;RS.prot??='auto';RS.range??={weapon:[0,10],armor:[0,10]};
 const rsave=()=>localStorage.setItem(RUNE_KEY,JSON.stringify(RS));
 const runeEffs=k=>RUNE_EFF[k].filter(e=>k!=='weapon'||(RS.wand?e[4]!=='nowand':e[4]!=='wand'));
 const runeEffName=id=>[...RUNE_EFF.weapon,...RUNE_EFF.armor].find(e=>e[0]===id)?.[1]||id;
 const fmtKK=v=>!Number.isFinite(v)?'∞':v>=1e9?(v/1e9).toFixed(v>=1e10?0:1)+'kkk':(v/1e6).toFixed(v>=1e8?0:1)+'kk';
 // średni koszt wbicia L → L+1 (z pity); scroll albo ryzyko uszkodzenia + kowadło – co taniej
 function runeCosts(k){return RUNE_STEPS[k].map(([fail,bad,pity,gold,mats])=>{
-  let succ=1e4-fail-bad;if(RS.event){const o=succ*0.3;succ=Math.min(1e4,succ+o);}
+  let succ=1e4-fail-bad;if(RS.event){const o=succ*0.3;succ=Math.min(1e4,succ+o);fail=Math.max(0,fail-o);}
   const p=succ/1e4,q=1-p,b=bad/1e4;let att=1,nonG=1;if(p<1){att=0;for(let i=0;i<=pity;i++)att+=q**i;nonG=att-q**pity;}
-  const base=gold+Object.entries(mats).reduce((a,[id,n])=>a+n*(+RS.price.mats[id]||0),0);
-  const prot=RS.price.scroll*att,risk=RS.price.anvil*b*nonG;return {c:base*att+Math.min(prot,risk),scroll:prot<risk&&b>0,att};});}
+  const matV=Object.entries(mats).reduce((a,[id,n])=>a+n*(+RS.price.mats[id]||0),0),base=gold+matV;
+  const prot=RS.price.scroll*att,risk=RS.price.anvil*b*nonG,mode=RS.prot||'auto';
+  const scroll=b>0&&(mode==='scroll'||(mode==='auto'&&prot<risk));
+  return {c:base*att+(b>0?(scroll?prot:risk):0),scroll,att,gold:gold*att,mats:Object.fromEntries(Object.entries(mats).map(([id,n])=>[id,n*att])),
+    scrolls:scroll?att:0,anvils:scroll?0:b*nonG,p,f:fail/1e4,b,pity};});}
 // silnik (ten sam kod chodzi w Web Workerze)
 function runeSolve(cfg){
   const {G,pool,cap,ppool,pcap,want,pwant,c,H,S}=cfg;
@@ -2607,29 +2618,31 @@ function runeCalc(){const box=$('#rnVerdict');if(!box)return;const m=runeModel()
   const cur=RS.cur[k],[cap,pcap]=RUNE_CAP[k];
   if(cur.eff.length>cap||cur.pow.length>pcap){box.innerHTML=`<div class="rv rv-bad"><b>Za dużo efektów</b><div>${k==='weapon'?'Broń':'Zbroja'} ma najwyżej ${cap} efektów i ${pcap} moce – popraw odczyt.</div></div>`;return;}
   box.innerHTML='<div class="rv"><b>Liczę…</b></div>';runeAsk({cfg:m.cfg,q:m.q});}
-// odczyt tekstu z tooltipa (OCR): poziom runy, efekty z wartościami → poziom, moce
-function runeParse(text,k){const out={L:null,eff:[],pow:[]},lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
-  const effs=runeEffs(k).slice().sort((a,b)=>b[1].length-a[1].length);
-  const KW={aa:/all\s*attack/,aap:/all\s*attack/,crit:/critical\s*dam|crit.*dmg/,eled:/element\w*\s*dam/,pve:/pve|monster/,pvp:/pvp|player/,hit:/hit\s*rate|accuracy/,hitp:/hit\s*rate|accuracy/,
-    conc:/concentra/,concp:/concentra/,mp:/mp\s*(usage|consum|cost)/,mate:/nosmate|mate\s*att|partner\s*att|pet\s*att/,fairy:/fairy/,spatk:/sp\s*att\w*\s*(skill\s*)?point|attack\s*(skill\s*)?point/,
-    spel:/sp\s*elem\w*\s*(skill\s*)?point|element\w*\s*(skill\s*)?point/,def:/defen[cs]e\s*power|all\s*defen/,defp:/defen[cs]e/,res:/resistan/,spdef:/sp\s*def\w*\s*(skill\s*)?point|defen[cs]e\s*(skill\s*)?point/,
-    hp:/max\w*\s*hp/,mpm:/max\w*\s*mp/,sphp:/sp\s*hp|hp\s*\/\s*mp\s*(skill\s*)?point/,edr:/element\w*\s*dam\w*\s*reduc/,cdt:/critical\s*dam\w*\s*taken|crit\w*\s*dam\w*\s*received/,
-    cct:/critical\s*(hit\s*)?chance\s*taken|crit\w*\s*chance/,dodge:/dodge/,dodgep:/dodge/,bei:/bad.?effect\s*immun|immun/};
-  const ORDER=['spatk','spel','spdef','sphp','edr','cdt','cct','bei','aap','aa','hitp','hit','concp','conc','dodgep','dodge','defp','def','crit','eled','pve','pvp','mp','mate','fairy','res','hp','mpm'];
-  const allowed=new Set(effs.map(e=>e[0]));
-  for(const raw of lines){const l=raw.toLowerCase().replace(/[|]/g,'l');
-    const mL=l.match(/run\w*[^+\d]{0,20}\+\s?(\d{1,2})\b/)||l.match(/^\+\s?(\d{1,2})\b.*run/);if(mL&&out.L===null){out.L=Math.min(21,+mL[1]);continue;}
-    const pw=RUNE_POW[k].find(n=>l.includes(n.toLowerCase().split(' ')[0]));
-    if(pw&&!out.pow.some(x=>x.id===pw)){const ml=l.match(/lv\.?\s*(\d)|level\s*(\d)/);out.pow.push({id:pw,lv:ml?Math.min(6,+(ml[1]||ml[2])):1});continue;}
-    const nums=[...l.matchAll(/(\d+(?:[.,]\d+)?)\s*(%?)/g)];if(!nums.length)continue;
-    const pc=nums.some(n=>n[2]);
-    for(const id of ORDER){if(!allowed.has(id)||!KW[id]||!KW[id].test(l))continue;const e=effs.find(x=>x[0]===id);
-      if(['aa','hit','conc','dodge','def'].includes(id)&&pc&&allowed.has(id+'p'))continue;
-      if(['aap','hitp','concp','dodgep','defp'].includes(id)&&!pc)continue;
-      const v=+nums[nums.length-1][1].replace(',','.');let lv=e[2].indexOf(v)+1;
-      if(!lv){const ml=l.match(/lv\.?\s*(\d)/);lv=ml?+ml[1]:0;}
-      if(!lv){let bd=1e9;e[2].forEach((x,i)=>{const d=Math.abs(x-v);if(d<bd){bd=d;lv=i+1;}});}
-      if(!out.eff.some(x=>x.id===id))out.eff.push({id,lv:Math.max(1,Math.min(6,lv))});break;}}
+// odczyt opisu runy z gry (okienko „Information”): „Carve Runes (20/21)”, sekcja Rune Skills (zdania), Rune Powers („… Power (Level N)”)
+const RUNE_PAT={
+ weapon:[['spatk',/attack skill point/],['spel',/element\w* skill point/],['crit',/critical/],['pve',/\bpve\b/],['pvp',/\bpvp\b/],
+  ['concp',/concentrat/,'%'],['conc',/concentrat/,''],['aap',/all attack/,'%'],['aa',/all attack/,''],['hitp',/hit rate|accuracy/,'%'],['hit',/hit rate|accuracy/,''],
+  ['mp',/\bmp\b|mana/],['mate',/nosmate|partner|\bmates?\b|\bpets?\b/],['fairy',/fairy/],['eled',/element/]],
+ armor:[['spdef',/defen[cs]e skill point/],['sphp',/hp.{0,4}mp skill point|hp and mp skill/],['cct',/probability.{0,30}critical|critical hits? (chance|probab)|chance.{0,20}critical hit/],
+  ['cdt',/critical/],['bei',/bad\W*\d?\W*effect|never getting a bad/],['dodgep',/dodge/,'%'],['dodge',/dodge/,''],['edr',/element\w*.{0,30}damage|damage.{0,30}element/],['res',/resistan/],
+  ['defp',/defen[cs]e/,'%'],['def',/defen[cs]e/,''],['hp',/\bhp\b/],['mpm',/\bmp\b/]]};
+function runeParse(text,k){const out={L:null,eff:[],pow:[],wand:null};
+  const t=text.replace(/[|\[\]{}“”"]/g,' ').replace(/[ \t]+/g,' ');
+  const mL=t.match(/carve\s*runes?\s*\(\s*(\d{1,2})\s*[\/7]\s*2[1lI]\s*\)/i)||t.match(/\(\s*(\d{1,2})\s*\/\s*21\s*\)/);if(mL)out.L=Math.min(21,+mL[1]);
+  const low=t.toLowerCase(),iS=low.search(/rune\s*skills?/),iP=low.search(/rune\s*powers?/);
+  const skills=low.slice(iS>=0?iS:0,iP>iS?iP:undefined).replace(/rune\s*skills?/,'').replace(/\s*\n\s*/g,' ');
+  const effs=runeEffs(k==='weapon'?'weapon':'armor'),all=RUNE_EFF[k];
+  for(const sen of skills.split(/\.(?=\s|$)/).map(x=>x.trim()).filter(x=>/\d/.test(x))){
+    const pcN=sen.match(/(\d+)\s*%/),byN=sen.match(/by\s*(\d+)/)||sen.match(/(\d+)(?!.*\d)/),pc=!!pcN;
+    for(const [id,re,unit] of RUNE_PAT[k]){if(!re.test(sen))continue;if(unit==='%'&&!pc)continue;if(unit===''&&pc)continue;
+      const e=all.find(x=>x[0]===id);const v=+((e[3]==='%'&&pcN?pcN:byN||pcN)||[])[1];let lv=e[2].indexOf(v)+1;
+      if(!lv&&v){let bd=1e9;e[2].forEach((x,i)=>{const d=Math.abs(x-v);if(d<bd){bd=d;lv=i+1;}});}
+      if(k==='weapon'&&/^conc/.test(id))out.wand=true;if(k==='weapon'&&/^hit/.test(id))out.wand=false;
+      if(!out.eff.some(x=>x.id===id))out.eff.push({id,lv:Math.max(1,Math.min(6,lv||1))});break;}}
+  if(iP>=0){const pw=low.slice(iP).replace(/\s*\n\s*/g,' ');let prev=0;
+    for(const m of pw.matchAll(/\(\s*level\s*(\d)\s*\)/g)){const seg=pw.slice(prev,m.index);prev=m.index+m[0].length;
+      let best=null,bi=-1;for(const n of RUNE_POW[k]){const i=seg.lastIndexOf(n.toLowerCase().split(' ')[0]);if(i>bi){bi=i;best=n;}}
+      if(best&&!out.pow.some(x=>x.id===best))out.pow.push({id:best,lv:Math.max(1,Math.min(6,+m[1]))});}}
   return out;}
 async function runeOcr(file){if(!file)return;const k=RS.kind;const url=URL.createObjectURL(file);$('#rnImg').src=url;$('#rnImg').style.display='';
   $('#rnStatus').textContent='Wczytuję moduł OCR…';
@@ -2637,8 +2650,11 @@ async function runeOcr(file){if(!file)return;const k=RS.kind;const url=URL.creat
     const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:'6'});$('#rnStatus').textContent='Odczytuję tekst…';
     const {data}=await w.recognize(prepImage(img));const r=runeParse(data.text,k);$('#rnText').textContent=data.text.trim();
     const old=RS.cur[k];RS.prev[k]=JSON.parse(JSON.stringify(old));
+    if(r.wand!==null&&k==='weapon')RS.wand=r.wand;
     RS.cur[k]={L:r.L??old.L,eff:r.eff.slice(0,RUNE_CAP[k][0]),pow:r.pow.slice(0,RUNE_CAP[k][1])};runeAutoLast();rsave();
-    $('#rnStatus').textContent=`Odczytano: runa +${RS.cur[k].L}, efekty ${RS.cur[k].eff.length}, moce ${RS.cur[k].pow.length}${r.L===null?' (nie znalazłem poziomu runy – ustaw go niżej)':''}. Sprawdź poniżej i popraw, jeśli coś się nie zgadza.`;
+    const C=RS.cur[k],eN=C.eff.reduce((a,x)=>a+x.lv,0),pN=C.pow.reduce((a,x)=>a+x.lv,0),pE=C.L-Math.floor(C.L/3),pP=Math.floor(C.L/3);
+    const chk=eN!==pE||pN!==pP?` Uwaga: suma poziomów się nie zgadza (efekty ${eN}, moce ${pN}, a na +${C.L} powinno być ${pE} i ${pP}) – coś jest źle odczytane.`:'';
+    $('#rnStatus').textContent=`Odczytano: runa +${RS.cur[k].L}, efekty ${RS.cur[k].eff.length}, moce ${RS.cur[k].pow.length}${r.L===null?' (nie znalazłem poziomu runy – ustaw go niżej)':''}. Sprawdź poniżej i popraw, jeśli coś się nie zgadza.`+chk;
     renderRunes();
   }catch(e){$('#rnStatus').innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> – możesz ustawić runę ręcznie poniżej.';}}
 // co wbiło się ostatnio: różnica względem poprzedniego screena
@@ -2647,6 +2663,19 @@ function runeAutoLast(){const k=RS.kind,c=RS.cur[k],p=RS.prev[k];RS.last[k]='';R
   cmp('e',c.eff,p.eff);cmp('p',c.pow,p.pow);
   if(c.L===p.L+1&&diff.length===1&&diff[0].d===1)RS.last[k]=diff[0].t+':'+diff[0].id;
   else if(c.L===p.L&&diff.length===2&&diff.some(x=>x.d===1)&&diff.some(x=>x.d===-1)){const u=diff.find(x=>x.d===1);RS.last[k]=u.t+':'+u.id;RS.solv[k]=false;}}
+function runeCostRender(cs,matIds){const k=RS.kind,[r0,r1]=RS.range[k],P=RS.price,el=$('#rnCost');if(!el)return;
+  const n=x=>x>=100?Math.round(x).toLocaleString('pl-PL'):x.toFixed(x<10?1:0).replace('.',',');
+  if(r1<=r0){el.innerHTML='<span class="mut small">Wybierz zakres od niższego do wyższego poziomu.</span>';return;}
+  const sl=cs.slice(r0,r1),sum=f=>sl.reduce((a,x)=>a+f(x),0);
+  const att=sum(x=>x.att),gold=sum(x=>x.gold),scr=sum(x=>x.scrolls),anv=sum(x=>x.anvils),tot=sum(x=>x.c);
+  const mats=matIds.map(id=>[id,sum(x=>x.mats[id]||0)]).filter(([,q])=>q>0);const priced=mats.every(([id])=>+P.mats[id]);
+  const items=[`<b>${n(att)}</b> prób`,`<b>${fmtKK(gold)}</b> złota`,...mats.map(([id,q])=>`${esc(RUNE_MATS[id]||id)} <b>×${n(q)}</b>${+P.mats[id]?` <span class="mut">(${fmtKK(q*P.mats[id])})</span>`:''}`)];
+  if(scr)items.push(`Fortune Scroll <b>×${n(scr)}</b> <span class="mut">(${fmtKK(scr*P.scroll)})</span>`);
+  if(anv>0.05)items.push(`kowadło <b>×${n(anv)}</b> <span class="mut">(${fmtKK(anv*P.anvil)})</span>`);
+  const rows=sl.map((x,i)=>{const L=r0+i;return `<tr><td>+${L+1}</td><td>${(x.p*100).toFixed(x.p<0.1?2:0).replace('.',',')}%</td><td>${(x.b*100).toFixed(0)}%</td><td>${x.pity||'—'}</td><td>${n(x.att)}</td><td>${x.b>0?(x.scroll?'scroll':'bez'):'—'}</td><td>${fmtKK(x.c)}</td><td>${fmtKK(cs.slice(r0,L+1).reduce((a,y)=>a+y.c,0))}</td></tr>`;}).join('');
+  el.innerHTML=`<div class="rv"><b>+${r0} → +${r1}: ~${fmtKK(tot)}</b><div class="rncost">${items.join(' · ')}</div>
+    ${priced?'':'<div class="small mut" style="margin-top:4px">Bez cen materiałów liczę tylko złoto, scrolle i kowadła – wpisz ceny wyżej, żeby suma była pełna.</div>'}</div>
+    <table class="rnt"><thead><tr><th>Poziom</th><th>Sukces</th><th>Uszkodzenie</th><th>Pity</th><th>Śr. prób</th><th>Ochrona</th><th>Koszt</th><th>Narastająco</th></tr></thead><tbody>${rows}</tbody></table>`;}
 function renderRunes(){const el=$('#runes');if(!el)return;const k=RS.kind,cur=RS.cur[k],[cap,pcap]=RUNE_CAP[k],effs=runeEffs(k);
   document.querySelectorAll('[data-rnkind]').forEach(b=>b.classList.toggle('on',b.dataset.rnkind===k));
   $('#rnWandL').style.display=k==='weapon'?'':'none';$('#rnWand').checked=RS.wand;$('#rnEvent').checked=RS.event;
@@ -2663,10 +2692,14 @@ function renderRunes(){const el=$('#runes');if(!el)return;const k=RS.kind,cur=RS
   const pow=cur.L%3===0&&cur.L>0,cands=pow?cur.pow.map(x=>'p:'+x.id):cur.eff.map(x=>'e:'+x.id);
   $('#rnLast').innerHTML=`<option value="">nie wiem</option>`+cands.map(v=>`<option value="${esc(v)}"${RS.last[k]===v?' selected':''}>${esc(v[0]==='e'?runeEffName(v.slice(2)):v.slice(2))}</option>`).join('');
   $('#rnSolv').checked=!RS.solv[k];
-  const P=RS.price,cs=runeCosts(k),from=cs.findIndex(x=>x.scroll);
-  $('#rnPrices').innerHTML=[['hammer','Rune Removal Hammer'],['solvent','Rune Solvent'],['anvil','Repair Rune Anvil'],['scroll','Rune of Fortune Scroll']].map(([id,n])=>`<label>${n} <input type="number" min="0" step="100000" data-rnprice="${id}" value="${+P[id]||0}" style="width:120px"></label>`).join('')
-    +`<div class="small mut" style="width:100%">Materiały (cena za sztukę, puste = nie liczę):</div>`+[...new Set(RUNE_STEPS[k].flatMap(s=>Object.keys(s[4])))].map(id=>`<label class="small">${esc(RUNE_MATS[id]||id)} <input type="number" min="0" data-rnmat="${id}" value="${+P.mats[id]||''}" style="width:100px"></label>`).join('')
-    +`<div class="small mut" style="width:100%">Fortune Scroll opłaca się od +${from>=0?from:'–'} → +${from>=0?from+1:'–'} (niżej taniej ryzykować kowadło).</div>`;
+  const P=RS.price,cs=runeCosts(k),[r0,r1]=RS.range[k];
+  $('#rnFrom').innerHTML=Array.from({length:21},(_,i)=>`<option value="${i}"${r0===i?' selected':''}>+${i}</option>`).join('');
+  $('#rnTo').innerHTML=Array.from({length:21},(_,i)=>`<option value="${i+1}"${r1===i+1?' selected':''}>+${i+1}</option>`).join('');
+  $('#rnProt').value=RS.prot;
+  const matIds=[...new Set(RUNE_STEPS[k].flatMap(s=>Object.keys(s[4])))];
+  $('#rnPrices').innerHTML=matIds.map(id=>`<label class="small">${esc(RUNE_MATS[id]||id)} <input type="number" min="0" data-rnmat="${id}" value="${+P.mats[id]||''}" placeholder="cena" style="width:100px"></label>`).join('')
+    +[['scroll','Rune of Fortune Scroll'],['anvil','Repair Rune Anvil'],['hammer','Rune Removal Hammer'],['solvent','Rune Solvent']].map(([id,n])=>`<label class="small">${n} <input type="number" min="0" step="100000" data-rnprice="${id}" value="${+P[id]||0}" style="width:110px"></label>`).join('');
+  runeCostRender(cs,matIds);
   runeCalc();}
 $('#runes')?.addEventListener('click',e=>{const t=e.target,k=RS.kind,cur=RS.cur[k];
   if(t.dataset.rnkind){RS.kind=t.dataset.rnkind;rsave();renderRunes();return;}
@@ -2682,6 +2715,9 @@ $('#runes')?.addEventListener('change',e=>{const t=e.target,d=t.dataset,k=RS.kin
   else if(d.rnprice)RS.price[d.rnprice]=+t.value||0;
   else if(d.rnmat)RS.price.mats[d.rnmat]=+t.value||0;
   else if(t.id==='rnGoal')RS.goal[k]=+t.value;
+  else if(t.id==='rnFrom')RS.range[k][0]=+t.value;
+  else if(t.id==='rnTo')RS.range[k][1]=+t.value;
+  else if(t.id==='rnProt')RS.prot=t.value;
   else if(t.id==='rnL')cur.L=+t.value;
   else if(t.id==='rnWand')RS.wand=t.checked;
   else if(t.id==='rnEvent')RS.event=t.checked;
