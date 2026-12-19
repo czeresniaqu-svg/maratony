@@ -1737,8 +1737,8 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   let html='<div class="grid">',txt='';
   let missing=0,missingPh=0,noPspN=0;
   const line=(role,x,showPsp,ed)=>{
-    const tk=x?.task??role.task;const task=tk?` <b style="color:var(--acc)">[${esc(tk)}]</b>`:'';
-    const rn=x?.c&&role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':role.name,bk0=showPsp&&x&&!role.psp?brings(x.p):'';
+    const tk=x?memTask(role,x):role.task;const task=tk?` <b style="color:var(--acc)">[${esc(tk)}]</b>`:'';
+    const rn=x?.c&&role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':x?.c&&!role.group&&role.curse?'Curse '+CURSES[CURSE_OF[x.c.sp.id]].name:role.name,bk0=showPsp&&x&&!role.psp?brings(x.p):'';
     const lab=role.psp?pspBadge(x&&role.psp==='+extra'?realPsp(x.p,role):role.psp):rn==='Damage Dealer'?(bk0?pspBadge(bk0):'<span class="mut small">DD</span>'):`<span class="tag">${esc(rn)}</span>`;
     if(!x&&role.optional)return {h:`<tr><td>${lab}</td><td class="mut small" colspan="2">— (opcjonalne, brak wolnej osoby) —${ed||''}</td></tr>`,t:''};
     if(!x)return {h:`<tr><td>${lab}</td><td class="empty" colspan="2">— brak —${task}${ed||''}</td></tr>`,t:`[${en(role.name)}] – *(empty)*${role.task?' **['+role.task+']**':''}\n`};
@@ -1747,7 +1747,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     const np=x.c.noPsp?' <span class="small" style="color:var(--bad)">(bez PSP)</span>':'';
     const stH=' '+starsHtml(x.p);
     return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}${ed||''}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp&&rn!=='Damage Dealer'?pspBadge(bk):''}</td></tr>`,
-            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':role.name)}] ${x.p.name} – ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}${tk?' **['+tk+']**':''}\n`};
+            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:rn)}] ${x.p.name} – ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${tk?' **['+tk+']**':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}\n`};
   };
   const head=(g)=>`<tr><td colspan="3" style="padding-top:12px;font-weight:800;color:var(--acc)">${esc(g)}</td></tr>`;
   res.forEach((team,ti)=>{
@@ -1788,9 +1788,11 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   html+='</div>';
   // ściąga: każdy gracz w jednej linii – drużyna/grupa, SP, PSP z fazami, klątwa, voke itd.
   res.forEach((tm,ti)=>{const who=new Map(),get=p=>{if(!who.has(p.id))who.set(p.id,{p,parts:[]});return who.get(p.id);};
-    tm.mem.forEach(m=>m.list.forEach(x=>{if(!x)return;const o=get(x.p);const tk=x.task??m.role.task;
+    tm.mem.forEach(m=>m.list.forEach(x=>{if(!x)return;const o=get(x.p);const tk=memTask(m.role,x);
       o.head=[m.role.team?en(m.role.team).replace(/ TEAM$/,''):'',x.c.sp?.name||''].filter(Boolean).join(' · ');
-      if(m.role.name!=='Damage Dealer'&&!m.role.psp)o.parts.push(en(m.role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':m.role.name)+(tk?' '+tk.replace(/\]\s*\[/g,' · '):''));
+      if(!m.role.group&&m.role.curse&&CURSE_OF[x.c.sp?.id])o.parts.push('Curse '+CURSES[CURSE_OF[x.c.sp.id]].name+' '+tk.replace(/^curse /,'').replace(/\]\s*\[/g,' · '));
+      else if(m.role.curse&&!CURSE_OF[x.c.sp?.id]){if(tk)o.parts.push(tk.replace(/\]\s*\[/g,' · '));}
+      else if(m.role.name!=='Damage Dealer'&&!m.role.psp)o.parts.push(en(m.role.name)+(tk?' '+tk.replace(/\]\s*\[/g,' · '):''));
       else if(tk)o.parts.push(tk.replace(/\]\s*\[/g,' · '));
       if(m.role.psp&&PSP[m.role.psp])o.parts.push(en(PSP[m.role.psp].label.replace(' (pies)',''))+(m.role.task?' '+m.role.task:''));}));
     tm.phases.forEach(g=>g.items.forEach(it=>it.list.forEach(x=>{if(!x)return;const o=get(x.p);if(!o.head)o.head=x.c.sp?.name||'';const tk=x.task??it.role.task??'';
@@ -1920,8 +1922,17 @@ function spNote(p){
   const bad=wrong.length?` · ⚠ ${wrong.length} SP z innej klasy (${wrong.slice(0,3).join(', ')}${wrong.length>3?'…':''})`:'';
   return ` <span class="small ${wrong.length?'':'mut'}" ${wrong.length?'style="color:var(--bad)"':''} title="${esc(t+bad)}">${esc(t)}${bad?` <b>${esc(bad)}</b>`:''}</span>`;
 }
+// zadanie gracza w składzie: na miejscu klątwy (Nezarun) czas dostaje dopisek „curse”; kto nie ma klątwy, nie dostaje jej czasu
+function memTask(role,x){const tk=x.task??role.task??'';if(role.group||!role.curse||!role.task)return tk;
+  const parts=tk.split('] [');if(!CURSE_OF[x.c?.sp?.id])return parts.filter(q=>q!==role.task).join('] [');
+  return parts.map(q=>q===role.task?'curse '+q:q).join('] [');}
 function rowFrom(role,p,c,opt){
   const k=role.psp==='+extra'&&p?realPsp(p,role):role.psp;
+  // Nezarun: wiersz klątwy w składzie – etykieta = klątwa (nie PSP, który gracz przynosi), czas z dopiskiem „Curse”
+  if(!role.group&&role.curse&&c&&CURSE_OF[c.sp?.id]){const r=rowFrom({...role,curse:'',name:'x'},p,c,opt);
+    return {...r,chip:'CURSE '+CURSES[CURSE_OF[c.sp.id]].name.toUpperCase(),chipColor:'#d9d2c0',note:'',task:r.task?'Curse '+r.task:r.task};}
+  // miejsce na klątwę zajęte przez kogoś bez klątwy: czas klątwy nic mu nie mówi – zostają tylko inne zadania (np. dźwignia)
+  if(!role.group&&role.curse&&p&&!CURSE_OF[c?.sp?.id]&&role.task){const parts=String(opt?.task??role.task).split('] [').filter(x=>x!==role.task);opt={...(opt||{}),task:parts.join('] [')};}
   const chip=k&&PSP[k]?PSP[k].label.replace(' (pies)',''):en(c&&role.curse&&!CURSE_OF[c.sp?.id]?'Damage Dealer':role.name);
   return {chip,chipColor:k&&PSP[k]?PSP[k].color:'#4a5168',name:p?p.name:'',sp:c?.sp?.name||'',el:c?.sp?.el||'none',stars:p?starsOf(p):0,
     ...(t=>{const i=t.indexOf(' · Curse: ');return i<0?{task:t,curse:''}:{task:t.slice(0,i),curse:t.slice(i+3)};})((opt?.task??role.task)||''),note:opt?.note||'',noteColor:opt?.noteColor||'',empty:!p,optional:!!role.optional};
