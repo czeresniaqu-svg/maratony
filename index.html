@@ -2866,7 +2866,7 @@ function dmgParse(text){const t=text.replace(/[’‘`]/g,"'").replace(/[|\[\]{}
   sum(/opponent'?s defen[cs]es in pvp\s*:?\s*(\d+)/g,'pvpDefDown');
   sum(/resistances reduced in pvp\s*:?\s*(\d+)/g,'pvpResDown');
   sum(/fairy'?s attribute level increases by (\d+)/g,'fairy');
-  const mage=/concentration|mage only/.test(flat);
+  const mage=/concentration|mage only|wand|staff/.test(flat)||+DS.me.type===2;
   for(const x of flat.matchAll(/(\(except sticks?\)\s*)?\w?-?\s*increased critical damage\s*:?\s*(\d+)/g))if(!(x[1]&&mage))o.critDmg=(o.critDmg||0)+ +x[2];
   sum(/critical damage dealt is increased by (\d+)/g,'critDmg');
   return o;}
@@ -2889,7 +2889,6 @@ function dmgParseEq(text){const low=text.replace(/[’‘`]/g,"'").toLowerCase()
   if(it.min){wpn.min=it.min;wpn.max=it.max;if(it.upPct!=null)wpn.upPct=it.upPct;if(it.up!=null)wpn.up=it.up;}
   // % i moc żywiołu nie wchodzą do okna P; płaski atak i wróżka z biżuterii już tam są
   for(const k of ['elPow','aap','pve','pvp','race','resDown','pvpDefDown','pvpResDown','softCh','softDmg'])if(it[k]!=null)me[k]=it[k];
-  if(it.critDmg!=null&&!it.critCh)me.critDmg=(me.critDmg||0)+it.critDmg;
   return {me,wpn};}
 const DMG_FIELDS=[['min','atak min'],['max','atak max'],['up','ulepszenie +'],['upPct','bonus ulep. %'],['critCh','szansa kryt. %'],['critDmg','obr. kryt. %'],['softCh','szansa soft %'],['softDmg','soft %'],
   ['elPow','moc żywiołu'],['fairy','wróżka %'],['resDown','−odporność celu'],['aap','ataki %'],['pve','PvE %'],['race','vs High-Level %'],['pvp','PvP %'],['flat','atak +'],['pvpDefDown','−obrona PvP %'],['pvpResDown','−odp. PvP']];
