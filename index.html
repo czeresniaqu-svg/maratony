@@ -2808,9 +2808,9 @@ const dMon=id=>DMG_MONS.find(m=>m[12]===+id);
 function dmgRaidDeb(){const d=DS.tgt.deb||{},o={res:0,crit:0,phys:0,el:0};
   for(const [k,,r,c,p,e] of DMG_DEB)if(d[k]!==false){o.res+=r;o.crit+=c;o.phys+=p;o.el+=e;}return o;}
 // cel → {def, res (na mój żywioł), lvl, el, …}
-function dmgTarget(me,mode){const t=DS.tgt;
+function dmgTarget(me,mode,mon){const t=DS.tgt;
   if((mode||t.mode)==='pvp')return {def:(+t.pvpDef||0)*(1-(+me.pvpDefDown||0)/100),res:(+t.pvpRes||0)-(+me.resDown||0)-(+me.pvpResDown||0),up:+t.pvpUp||0,lvl:+t.pvpLvl||0,el:+t.pvpEl||0,pvp:true,critAdd:0,critRed:0,mulP:1,mulE:1};
-  const m=dMon(t.mon)||DMG_MONS[0],rd=dmgRaidDeb(),own=m[7+(+me.el||0)]||0;
+  const m=dMon(mon??t.mon)||DMG_MONS[0],rd=dmgRaidDeb(),own=m[7+(+me.el||0)]||0;
   return {def:m[5+(+me.type||0)],own,raid:rd.res,res:(me.el?own:0)-rd.res-(+t.debuff||0)-(+me.resDown||0),up:0,lvl:m[2],el:m[3],name:m[1],
     critAdd:rd.crit,critRed:m[13],mulP:1+rd.phys/100,mulE:1+rd.el/100};}
 // bonus ulepszenia broni: z opisu („Attack: … (+220%)”), a bez niego z tabeli do +10
@@ -2818,14 +2818,18 @@ function dmgUpMult(w,tg){const up=+w.up||0;
   if(tg.pvp){const d=Math.min(10,Math.max(0,up-tg.up));return 1+(w.upPct&&!tg.up?+w.upPct/100:DMG_UP[d]);}
   return 1+(w.upPct!==undefined&&w.upPct!==''?+w.upPct/100:DMG_UP[Math.min(10,Math.max(0,up))]);}
 // średnie obrażenia na trafienie (+ rozbicie)
-function dmgCalc(me,w,tg){
+// kalibracja: SP, skille i punkty żywiołu z SP podbijają żywioł ponad wzór. Mnożnik dobieram tak, żeby udział żywiołu zgadzał się z podsumowaniem rajdu.
+let dmgKc=1;
+function dmgK(){const s=(+DS.me.elShare||0)/100;if(!(s>0&&s<1))return 1;
+  const r=dmgCalc(DS.me,DS.wpn,dmgTarget(DS.me,'pve',DS.me.calMon??DS.tgt.mon),1);if(!(r.elem>0&&r.phys>0))return 1;return s/(1-s)*r.phys/r.elem;}
+function dmgCalc(me,w,tg,k=dmgKc){
   const uw=dmgUpMult(w,tg),ud=tg.pvp?1+DMG_UP[Math.min(10,Math.max(0,tg.up-(+w.up||0)))]:1;const D=tg.def*ud;
   const pc=Math.min(1,((+me.critCh||0)+(+me.critCh>0||+me.critDmg>0?tg.critAdd:0))/100),ps=Math.min(1,(+me.softCh||0)/100);
   const cm=1+Math.max(0,(+me.critDmg||0)-(tg.critRed||0))/100,sm=1+(+me.softDmg||0)/100;
   const fairy=(+me.fairy||0)/100,res=Math.max(0,1-tg.res/100),eb=1+DMG_ELB[+me.el||0][tg.el||0],hasEl=(+me.el||0)>0&&fairy>0;
   const pct=1+((+me.aap||0)+(tg.pvp?(+me.pvp||0):(+me.pve||0)+(+me.race||0)))/100,mor=(+me.lvl||0)+(+me.morale||0)-tg.lvl;
   const one=A=>{const As=A*sm;const ph=v=>Math.max(0,v)*tg.mulP;
-    const el=v=>hasEl?((+me.elPow||0)+(v+100)*fairy)*res*eb*tg.mulE:0;
+    const el=v=>hasEl?((+me.elPow||0)+(v+100)*fairy)*res*eb*tg.mulE*k:0;
     const N=(ph(A-D)+el(A)+mor)*pct,C=(ph(A-D)*cm+el(A)+mor)*pct,S=(ph(As-D)+el(As)+mor)*pct,H=(ph(As-D)*cm+el(As)+mor)*pct;
     return {N,C,S,H,E:(1-pc)*(1-ps)*N+pc*(1-ps)*C+(1-pc)*ps*S+pc*ps*H,phys:ph(A-D)*pct,elem:el(A)*pct};};
   const baseMin=(+me.atkMin||0)-(+DS.wpn.min||0),baseMax=(+me.atkMax||0)-(+DS.wpn.max||0);
@@ -2913,7 +2917,7 @@ async function dmgOcr(file,which){if(!file)return;const st=which==='eq'?$('#dmEq
       st.textContent=`Odczytano ${Object.keys(r).length} wartości (${which==='old'?'Twój przedmiot':'nowy przedmiot'}). Sprawdź i popraw poniżej.`;$('#dmText').textContent=data.text.trim();}
     renderDmg();
   }catch(e){st.innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> – możesz wpisać wartości ręcznie.';}}
-function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;
+function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc=dmgK();
   const inp=(obj,k,lab,wd)=>`<label class="small">${lab} <input data-dm="${obj}.${k}" value="${obj==='me'?(me[k]??''):obj==='wpn'?(w[k]??''):(t[k]??'')}" style="width:${wd||70}px"></label>`;
   $('#dmMe').innerHTML=[inp('me','lvl','Poziom',50),inp('me','atkMin','Atak (okno P) min',70),inp('me','atkMax','max',70),
     `<label class="small">Typ ataku <select data-dm="me.type">${['wręcz','dystans','magia'].map((n,i)=>`<option value="${i}"${+me.type===i?' selected':''}>${n}</option>`).join('')}</select></label>`,
@@ -2927,14 +2931,14 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;
   const rd=dmgRaidDeb();
   $('#dmTgt').innerHTML=`<button class="g${t.mode==='pve'?' on':''}" data-dmmode="pve">PvE</button><button class="g${t.mode==='pvp'?' on':''}" data-dmmode="pvp">PvP</button> `+(t.mode==='pve'?
     `<label class="small">Boss <select data-dm="tgt.mon">${DMG_MONS.map(m=>`<option value="${m[12]}"${m[12]===+t.mon?' selected':''}>${esc(m[1])}</option>`).join('')}</select></label>
-     ${inp('tgt','debuff','Inne zbicie odporności',50)}
+     ${inp('tgt','debuff','Inne zbicie odporności',50)} ${inp('me','elShare','Żywioł w podsumowaniu rajdu %',50)}
      <div class="dmdeb">${DMG_DEB.map(([k,lab])=>`<label class="small"><input type="checkbox" data-dmdeb="${k}"${t.deb[k]!==false?' checked':''}> ${lab}</label>`).join('')}</div>`:
     [inp('tgt','pvpDef','Obrona przeciwnika',70),inp('tgt','pvpRes','Odporność %',50),inp('tgt','pvpUp','Ulepszenie zbroi +',40),inp('tgt','pvpLvl','Poziom',50),
      `<label class="small">Żywioł przeciwnika <select data-dm="tgt.pvpEl">${DMG_EL.map((n,i)=>`<option value="${i}"${+t.pvpEl===i?' selected':''}>${n}</option>`).join('')}</select></label>`].join(''));
   const tg=dmgTarget(me),r=dmgCalc(me,w,tg),f=v=>Math.round(v).toLocaleString('pl-PL');
   const m=t.mode==='pve'?dMon(t.mon):null;
   $('#dmTgtInfo').innerHTML=m?`<span class="small mut">Lv ${m[2]} · żywioł ${DMG_EL[m[3]]}${m[4]?' '+m[4]+'%':''} · obrona ${m[5]} / ${m[6]} / ${m[7]} (wręcz / dystans / magia) · odporności ${m[8]} / ${m[9]} / ${m[10]} / ${m[11]}% (ogień / woda / światło / cień) · obrażenia krytyczne −${m[13]}%</span>`+
-    (+me.el?`<div class="small">Odporność na Twój żywioł: ${tg.own} − ${rd.res} (rajd)${+t.debuff?' − '+(+t.debuff):''}${+me.resDown?' − '+(+me.resDown)+' (runa)':''} = <b>${tg.res}%</b></div>`:''):'';
+    (+me.elShare?`<div class="small">${dmgKc!==1?`Kalibracja: żywioł ×${dmgKc.toFixed(1).replace('.',',')} względem wzoru, żeby na bossie ${esc(dMon(me.calMon)?.[1]||'')} wyszło ${me.elShare}% żywiołu. To SP, skille i punkty żywiołu z SP. Mnożnik liczy się dla wszystkich bossów.`:'Kalibracja nie działa: przy tej odporności wzór nie daje żywiołu.'}</div>`:`<div class="small mut">Wpisz udział żywiołu z okna „Your results” po rajdzie (Elemental %). Wtedy dopasuję proporcje do SP i skilli, których wzór nie widzi.</div>`)+(+me.el?`<div class="small">Odporność na Twój żywioł: ${tg.own} − ${rd.res} (rajd)${+t.debuff?' − '+(+t.debuff):''}${+me.resDown?' − '+(+me.resDown)+' (runa)':''} = <b>${tg.res}%</b></div>`:''):'';
   const warn=[];if(!(+me.atkMax))warn.push('Wpisz atak z okna postaci (P) albo wklej screena.');
   if(+me.el&&tg.res>=100)warn.push(`Przy odporności ${tg.res}% żywioł według wzoru nie zadaje nic, więc wróżka i moc żywiołu dają tu 0%. Każdy punkt zbicia poniżej 100 zaczyna się liczyć.`);
   if(t.mode==='pve'&&+me.critDmg&&+me.critDmg<=tg.critRed)warn.push(`Boss zmniejsza obrażenia krytyczne o ${tg.critRed}%, a Ty masz ${me.critDmg}%: krytyk nic nie dodaje.`);
@@ -2954,7 +2958,7 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;
   $('#dmPrice').value=DS.cmp.price||'';}
 $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.dmdeb){DS.tgt.deb[t.dataset.dmdeb]=t.checked;}
-  else if(t.dataset.dm){const [o,k]=t.dataset.dm.split('.');const obj=o==='me'?DS.me:o==='wpn'?DS.wpn:DS.tgt;if(t.value==='')delete obj[k];else obj[k]=+String(t.value).replace(',','.')||0;}
+  else if(t.dataset.dm){const [o,k]=t.dataset.dm.split('.');if(k==='elShare')DS.me.calMon=+DS.tgt.mon;const obj=o==='me'?DS.me:o==='wpn'?DS.wpn:DS.tgt;if(t.value==='')delete obj[k];else obj[k]=+String(t.value).replace(',','.')||0;}
   else if(t.dataset.dmc){const [o,k]=t.dataset.dmc.split('.');DS.cmp[o]??={};if(t.value==='')delete DS.cmp[o][k];else DS.cmp[o][k]=+String(t.value).replace(',','.');}
   else if(t.id==='dmPrice')DS.cmp.price=t.value;
   else if(t.id==='dmFileOld'||t.id==='dmFileNew'||t.id==='dmFileEq'){dmgOcr(t.files[0],t.id==='dmFileOld'?'old':t.id==='dmFileNew'?'neu':'eq');t.value='';return;}
