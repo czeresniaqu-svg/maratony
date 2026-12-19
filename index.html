@@ -2493,6 +2493,9 @@ RS.price??={hammer:5e6,solvent:3e6,anvil:1e7,scroll:1e6,mats:{}};RS.event??=fals
 const rsave=()=>localStorage.setItem(RUNE_KEY,JSON.stringify(RS));
 const runeEffs=k=>RUNE_EFF[k].filter(e=>k!=='weapon'||(RS.wand?e[4]!=='nowand':e[4]!=='wand'));
 const runeEffName=id=>[...RUNE_EFF.weapon,...RUNE_EFF.armor].find(e=>e[0]===id)?.[1]||id;
+// ceny wpisywane jak na bazarze: 300k, 1.5kk, 2kkk, 300 000
+const parsePrice=v=>{const m=String(v||'').toLowerCase().replace(/\s/g,'').replace(',','.').match(/^(\d*\.?\d+)(k*)$/);return m?Math.round(+m[1]*1000**m[2].length):0;};
+const fmtPrice=v=>{v=+v||0;if(!v)return '';for(const [d,u] of [[1e9,'kkk'],[1e6,'kk'],[1e3,'k']])if(v>=d)return +(v/d).toFixed(2)+u;return String(v);};
 const fmtKK=v=>!Number.isFinite(v)?'∞':v>=1e9?(v/1e9).toFixed(v>=1e10?0:1)+'kkk':(v/1e6).toFixed(v>=1e8?0:1)+'kk';
 // średni koszt wbicia L → L+1 (z pity); scroll albo ryzyko uszkodzenia + kowadło – co taniej
 function runeCosts(k){return RUNE_STEPS[k].map(([fail,bad,pity,gold,mats])=>{
@@ -2680,13 +2683,14 @@ function renderRunes(){const el=$('#runes');if(!el)return;const k=RS.kind,cur=RS
   document.querySelectorAll('[data-rnkind]').forEach(b=>b.classList.toggle('on',b.dataset.rnkind===k));
   $('#rnWandL').style.display=k==='weapon'?'':'none';$('#rnWand').checked=RS.wand;$('#rnEvent').checked=RS.event;
   $('#rnGoal').innerHTML=Array.from({length:21},(_,i)=>`<option value="${i+1}"${RS.goal[k]===i+1?' selected':''}>+${i+1}</option>`).join('');
-  const lvSel=(attr,id,v,zero)=>`<select ${attr}="${esc(id)}">${zero?`<option value="0">${zero}</option>`:''}${[1,2,3,4,5,6].map(l=>`<option value="${l}"${+v===l?' selected':''}>Lv ${l}${zero?'+':''}</option>`).join('')}</select>`;
+  const effV=id=>{const e=RUNE_EFF[k].find(x=>x[0]===id);return e?l=>e[2][l-1]+e[3]:null;};
+  const lvSel=(attr,id,v,zero,lab)=>`<select ${attr}="${esc(id)}">${zero?`<option value="0">${zero}</option>`:''}${[1,2,3,4,5,6].map(l=>`<option value="${l}"${+v===l?' selected':''}>${lab?lab(l):'Lv '+l}${zero&&l<6?'+':''}</option>`).join('')}</select>`;
   const nW=Object.values(RS.want[k]).filter(v=>v>0).length,nP=Object.values(RS.pwant[k]).filter(v=>v>0).length;
-  $('#rnWant').innerHTML=effs.map(e=>`<label class="rnw${RS.want[k][e[0]]>0?' on':''}"><span>${esc(e[1])}<small class="mut"> ${e[2].join(' / ')}${e[3]}</small></span>${lvSel('data-rnwant',e[0],RS.want[k][e[0]]||0,'—')}</label>`).join('');
+  $('#rnWant').innerHTML=effs.map(e=>`<label class="rnw${RS.want[k][e[0]]>0?' on':''}"><span>${esc(e[1])}</span>${lvSel('data-rnwant',e[0],RS.want[k][e[0]]||0,'—',effV(e[0]))}</label>`).join('');
   $('#rnPwant').innerHTML=RUNE_POW[k].map(n=>`<label class="rnw${RS.pwant[k][n]>0?' on':''}"><span>${esc(n)}</span>${lvSel('data-rnpwant',n,RS.pwant[k][n]||0,'—')}</label>`).join('');
   $('#rnWantInfo').innerHTML=nW>cap?`<span style="color:var(--bad)">Zaznaczyłeś ${nW} efektów, a ${k==='weapon'?'broń':'zbroja'} ma miejsce na ${cap}.</span>`:nP>pcap?`<span style="color:var(--bad)">Zaznaczyłeś ${nP} moce, a miejsce jest na ${pcap}.</span>`:'';
   $('#rnL').innerHTML=Array.from({length:22},(_,i)=>`<option value="${i}"${cur.L===i?' selected':''}>+${i}</option>`).join('');
-  const row=(t,x,i,list)=>`<div class="rnrow"><select data-rnid="${t}${i}">${list.map(o=>`<option${o===x.id?' selected':''} value="${esc(o)}">${esc(t==='e'?runeEffName(o):o)}</option>`).join('')}</select>${lvSel('data-rnlv',t+i,x.lv)}<button class="g" data-rndel="${t}${i}" title="usuń">✕</button></div>`;
+  const row=(t,x,i,list)=>`<div class="rnrow"><select data-rnid="${t}${i}">${list.map(o=>`<option${o===x.id?' selected':''} value="${esc(o)}">${esc(t==='e'?runeEffName(o):o)}</option>`).join('')}</select>${lvSel('data-rnlv',t+i,x.lv,'',t==='e'?effV(x.id):null)}<button class="g" data-rndel="${t}${i}" title="usuń">✕</button></div>`;
   $('#rnEff').innerHTML=cur.eff.map((x,i)=>row('e',x,i,effs.map(e=>e[0]))).join('')+(cur.eff.length<cap?`<button class="g" data-rnadd="e">+ efekt</button>`:'');
   $('#rnPow').innerHTML=cur.pow.map((x,i)=>row('p',x,i,RUNE_POW[k])).join('')+(cur.pow.length<pcap?`<button class="g" data-rnadd="p">+ moc</button>`:'');
   const pow=cur.L%3===0&&cur.L>0,cands=pow?cur.pow.map(x=>'p:'+x.id):cur.eff.map(x=>'e:'+x.id);
@@ -2697,8 +2701,8 @@ function renderRunes(){const el=$('#runes');if(!el)return;const k=RS.kind,cur=RS
   $('#rnTo').innerHTML=Array.from({length:21},(_,i)=>`<option value="${i+1}"${r1===i+1?' selected':''}>+${i+1}</option>`).join('');
   $('#rnProt').value=RS.prot;
   const matIds=[...new Set(RUNE_STEPS[k].flatMap(s=>Object.keys(s[4])))];
-  $('#rnPrices').innerHTML=matIds.map(id=>`<label class="small">${esc(RUNE_MATS[id]||id)} <input type="number" min="0" data-rnmat="${id}" value="${+P.mats[id]||''}" placeholder="cena" style="width:100px"></label>`).join('')
-    +[['scroll','Rune of Fortune Scroll'],['anvil','Repair Rune Anvil'],['hammer','Rune Removal Hammer'],['solvent','Rune Solvent']].map(([id,n])=>`<label class="small">${n} <input type="number" min="0" step="100000" data-rnprice="${id}" value="${+P[id]||0}" style="width:110px"></label>`).join('');
+  $('#rnPrices').innerHTML=matIds.map(id=>`<label class="small">${esc(RUNE_MATS[id]||id)} <input data-rnmat="${id}" value="${fmtPrice(P.mats[id])}" placeholder="np. 300k" style="width:100px"></label>`).join('')
+    +[['scroll','Rune of Fortune Scroll'],['anvil','Repair Rune Anvil'],['hammer','Rune Removal Hammer'],['solvent','Rune Solvent']].map(([id,n])=>`<label class="small">${n} <input data-rnprice="${id}" value="${fmtPrice(P[id])}" style="width:110px"></label>`).join('');
   runeCostRender(cs,matIds);
   runeCalc();}
 $('#runes')?.addEventListener('click',e=>{const t=e.target,k=RS.kind,cur=RS.cur[k];
@@ -2712,8 +2716,8 @@ $('#runes')?.addEventListener('change',e=>{const t=e.target,d=t.dataset,k=RS.kin
   else if(d.rnpwant!==undefined)RS.pwant[k][d.rnpwant]=+t.value;
   else if(d.rnid){const arr=d.rnid[0]==='e'?cur.eff:cur.pow,i=+d.rnid.slice(1);if(arr.some((y,j)=>j!==i&&y.id===t.value)){alert('Ten efekt już jest na liście.');renderRunes();return;}arr[i].id=t.value;}
   else if(d.rnlv){const arr=d.rnlv[0]==='e'?cur.eff:cur.pow;arr[+d.rnlv.slice(1)].lv=+t.value;}
-  else if(d.rnprice)RS.price[d.rnprice]=+t.value||0;
-  else if(d.rnmat)RS.price.mats[d.rnmat]=+t.value||0;
+  else if(d.rnprice)RS.price[d.rnprice]=parsePrice(t.value);
+  else if(d.rnmat)RS.price.mats[d.rnmat]=parsePrice(t.value);
   else if(t.id==='rnGoal')RS.goal[k]=+t.value;
   else if(t.id==='rnFrom')RS.range[k][0]=+t.value;
   else if(t.id==='rnTo')RS.range[k][1]=+t.value;
