@@ -3075,8 +3075,9 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc
   const per=DMG_MONS.map(m=>{const keep=t.mon;t.mon=m[12];const v=dmgCompare('pve');t.mon=keep;return `${esc(m[1])} ${pct(v)}`;}).join(' · ');
   const cm=DS.cmp.mode==='pvp'?'pvp':'pve',v=cm==='pvp'?cV:cP,ML=cm==='pvp'?'PvP':'PvE';
   const sw=`<div style="margin-bottom:6px"><button class="g${cm==='pve'?' on':''}" data-dmcmode="pve">PvE</button><button class="g${cm==='pvp'?' on':''}" data-dmcmode="pvp">PvP</button></div>`;
-  $('#dmCmp').innerHTML=cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
-    sw+`<div class="rv ${v>0.5?'rv-ok':v<-0.5?'rv-bad':''}"><b>${pct(v)} obrażeń w ${ML}</b><div class="small mut">${cm==='pvp'?'PvE: '+per:per+' · PvP '+pct(cV)}</div>${cm==='pvp'?ctl:''}<div style="margin-top:4px">${price&&v>0?`Za 1% obrażeń w ${ML} płacisz ~${fmtKK(price/v)}.`:'Wpisz cenę, a policzę koszt za 1% obrażeń.'} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
+  const noMe=!(+me.atkMin>0&&+me.atkMax>0)||!(+(+me.useSec===1?(DS.w2s||{}).max:w.max)>0);
+  $('#dmCmp').innerHTML=noMe?'<span class="small" style="color:var(--bad)">Najpierw uzupełnij swoje staty w kalkulatorze na górze: atak z okna P i atak broni (najprościej wklej screen całego eq). Bez nich porównanie liczy obrażenia od zera i wychodzą bzdury.</span>':cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
+    sw+`<div class="rv ${v>0.5?'rv-ok':v<-0.5?'rv-bad':''}"><b>${pct(v)} obrażeń w ${ML}</b><div class="small mut">${cm==='pvp'?'PvE: '+per:per+' · PvP '+pct(cV)}</div>${cm==='pvp'?ctl:''}<div style="margin-top:4px">${!price?'Wpisz cenę, a policzę koszt za 1% obrażeń.':v>0?`Za 1% obrażeń w ${ML} płacisz ~${fmtKK(price/v)}.`:v==null?'':`W ${ML} ten przedmiot nic nie dodaje, więc kosztu za 1% nie liczę.`} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
   $('#dmPrice').value=DS.cmp.price||'';renderGear();renderDef();}
 $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.dmdeb){DS.tgt.deb[t.dataset.dmdeb]=t.checked;}
