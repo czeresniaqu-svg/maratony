@@ -3190,8 +3190,8 @@ const defEquipped=()=>GEAR_SLOTS.map(([sl])=>[gearRow(sl,DS.gear[sl]),sl]).filte
 function defTaken(resE,e,ex){const D=DS.def,[m0,w]=dmgEff(DS.me);const m={...m0,el:e+1};const ty=D.eType??(+DS.me.type||0);m.type=ty;
   ex??=defExtra(defEquipped(),e,ty);const res=resE*(1-(+D.ePct||0)/100)-(+D.eFlat||0);
   const tg={def:+D.defs[ty]||0,res,up:+D.up||0,lvl:+DS.me.lvl||99,el:+DS.me.el||0,pvp:true,critAdd:-ex.critRecv,critRed:ex.critDmgRecv,mulP:1,mulE:1};
-  const r=dmgCalc(m,w,tg),ps=r.phys+r.elem>0?r.phys/(r.phys+r.elem):0;
-  return {E:r.E*ex.mAll*(1-ps*(1-ex.mPhys)),res};}
+  const r=dmgCalc(m,w,tg,1),ps=r.phys+r.elem>0?r.phys/(r.phys+r.elem):0;   // PvP: bez kalibracji z bossa, żywioł wchodzi tylko poniżej 100% odporności
+  return {E:r.E*ex.mAll*(1-ps*(1-ex.mPhys)),res,es:1-ps};}
 function renderDef(){if(!$("#defCard")||!DS.def)return;const D=DS.def;
   const ni=(k,i,lab,wd)=>`<label class="small">${lab} <input data-defv="${k}.${i}" value="${(D[k]||[])[i]??''}" style="width:${wd}px"></label>`;
   $('#defBase').innerHTML=DEF_EL.map((n,i)=>ni('res',i,'Odporność: '+n+' %',50)).join('')+['wręcz','dystans','magia'].map((n,i)=>ni('defs',i,'Obrona '+n,60)).join('')+
@@ -3204,7 +3204,7 @@ function renderDef(){if(!$("#defCard")||!DS.def)return;const D=DS.def;
   $('#defEnemy').innerHTML=`<label class="small">Przeciwnik zbija Ci odporności o <input data-defs="eFlat" value="${D.eFlat}" style="width:45px"></label>
     <label class="small">i o % <input data-defs="ePct" value="${D.ePct}" style="width:40px"></label>
     <label class="small">Atak przeciwnika <select data-defs="eType">${['wręcz','dystans','magia'].map((n,i)=>`<option value="${i}"${(D.eType??(+DS.me.type||0))===i?' selected':''}>${n}</option>`).join('')}</select></label>
-    <span class="small mut">Domyślnie 66 i 10%, czyli tyle, ile zbijasz Ty. Przeciwnika liczę jak lustro: Twoje staty z innym żywiołem.</span>`;
+    <span class="small mut">Domyślnie 66 i 10%, czyli tyle, ile zbijasz Ty. Przeciwnika liczę jak lustro: Twoje staty z innym żywiołem. Żywioł liczę samym wzorem, bez kalibracji z bossa, bo w PvP wszyscy grają punkty SP w atak i HP. Przy odporności 100% i wyżej żywioł nie wchodzi wcale.</span>`;
   // kombinacje
   const G=D.items.map((x,i)=>[x,i]).filter(([x])=>x.slot==='glo'),B=D.items.map((x,i)=>[x,i]).filter(([x])=>x.slot==='boo');
   const cg=D.items[D.cur.glo],cb=D.items[D.cur.boo];const base=[0,1,2,3].map(j=>(+D.res[j]||0)-(cg?+cg.r[j]:0)-(cb?+cb.r[j]:0));
@@ -3213,8 +3213,8 @@ function renderDef(){if(!$("#defCard")||!DS.def)return;const D=DS.def;
   const rows=DEF_EL.map((n,e)=>{const now=defTaken(+D.res[e]||0,e);let best=null;
     for(const [g] of gs)for(const [b] of bs){const r=base[e]+(g?+g.r[e]:0)+(b?+b.r[e]:0);const t=defTaken(r,e);if(!best||t.E<best.t.E-1e-9)best={g,b,r,t};}
     const ch=now.E>0?(best.t.E/now.E-1)*100:0;
-    return `<tr><td>${n}</td><td>${best.g?esc(best.g.n):'—'} + ${best.b?esc(best.b.n):'—'}</td><td>${+D.res[e]||0}% → <b>${best.r}%</b></td><td>${Math.round(best.t.res)}%</td><td>${Math.max(0,Math.round(100-best.t.res))}%</td><td><b>${ch<-0.05?ch.toFixed(1).replace('.',',')+'%':'bez zmian'}</b></td></tr>`;}).join('');
-  $('#defOut').innerHTML=`<table class="rnt"><thead><tr><th>Przeciwnik bije</th><th>Najlepiej założyć</th><th>Twoja odporność</th><th>Po jego zbiciu</th><th>Wchodzi z żywiołu</th><th>Przyjmujesz względem obecnego eq</th></tr></thead><tbody>${rows}</tbody></table>
+    return `<tr><td>${n}</td><td>${best.g?esc(best.g.n):'—'} + ${best.b?esc(best.b.n):'—'}</td><td>${+D.res[e]||0}% → <b>${best.r}%</b></td><td>${Math.round(best.t.res)}%</td><td>${Math.max(0,Math.round(100-best.t.res))}%</td><td>${Math.round(now.es*100)}% → ${Math.round(best.t.es*100)}%</td><td><b>${ch<-0.05?ch.toFixed(1).replace('.',',')+'%':'bez zmian'}</b></td></tr>`;}).join('');
+  $('#defOut').innerHTML=`<table class="rnt"><thead><tr><th>Przeciwnik bije</th><th>Najlepiej założyć</th><th>Twoja odporność</th><th>Po jego zbiciu</th><th>Wchodzi z żywiołu</th><th>Żywioł w obrażeniach</th><th>Przyjmujesz względem obecnego eq</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="small mut">Dla porównania: Giant Arma Destroyer to −10% przyjmowanych obrażeń, Pet Master też −10%. Jeśli podmiana rękawic i butów daje więcej, tytuł możesz zostawić pod obrażenia.</p>`;
   renderDefSlots();}
 // najlepszy przedmiot z redukcją obrażeń w każdym slocie, osobno na każdy żywioł przeciwnika (tylko obrona)
