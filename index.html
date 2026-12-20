@@ -32,7 +32,7 @@ main{padding:24px;max-width:1320px;margin:auto}
 .rv{padding:12px 16px;border-left:4px solid var(--line2);background:var(--pan2)}.rv>b{display:block;font:700 26px/1.1 var(--fc);letter-spacing:1px;margin-bottom:4px}
 .rnt{margin-top:10px;font-size:13px}.rnt td,.rnt th{padding:3px 10px;text-align:right}.rnt td:first-child,.rnt th:first-child{text-align:left}.rncost{line-height:1.8}
 .rv-ok{border-left-color:var(--ok)}.rv-ok>b{color:var(--ok)}.rv-mid{border-left-color:var(--acc)}.rv-mid>b{color:var(--acc)}.rv-bad{border-left-color:var(--bad)}.rv-bad>b{color:var(--bad)}
-[data-rnkind].on,[data-dmmode].on,[data-dmsec].on,[data-drcat].on{border-color:var(--acc);color:var(--acc)}
+[data-rnkind].on,[data-dmmode].on,[data-dmsec].on,[data-drcat].on,[data-dmcmode].on{border-color:var(--acc);color:var(--acc)}
 .gslot{min-width:250px;flex:1 1 250px}
 .dmdeb{display:flex;flex-wrap:wrap;gap:4px 14px;width:100%;margin-top:4px}
 
@@ -3073,8 +3073,10 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc
     <div class="small">Twój: ${ctlTxt(cO)}<br>Nowy: ${ctlTxt(cN)}</div>
     <div class="small mut">Zakładam <input data-dmcx="hps" value="${DS.cmp.hps??1}" style="width:40px"> trafień na sekundę i <input data-dmcx="dres" value="${DS.cmp.dres??0}" style="width:40px">% szansy przeciwnika na odporność na debuff. Krytyk przeciwnika: <input data-dmcx="eCc" value="${DS.cmp.eCc??30}" style="width:40px">% szansy, <input data-dmcx="eCd" value="${DS.cmp.eCd??200}" style="width:45px">% obrażeń. Stun trwa 5 s i nie odświeża się w trakcie. Fatal Bleeding: 7 s bez krytyków, a magowi tnie magiczne ataki o 20%. Inne krwawienia pomijam. Typ ataku przeciwnika bierzesz z karty „Twoja obrona”.</div></div>`:'';
   const per=DMG_MONS.map(m=>{const keep=t.mon;t.mon=m[12];const v=dmgCompare('pve');t.mon=keep;return `${esc(m[1])} ${pct(v)}`;}).join(' · ');
+  const cm=DS.cmp.mode==='pvp'?'pvp':'pve',v=cm==='pvp'?cV:cP,ML=cm==='pvp'?'PvP':'PvE';
+  const sw=`<div style="margin-bottom:6px"><button class="g${cm==='pve'?' on':''}" data-dmcmode="pve">PvE</button><button class="g${cm==='pvp'?' on':''}" data-dmcmode="pvp">PvP</button></div>`;
   $('#dmCmp').innerHTML=cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
-    `<div class="rv ${cP>0.5?'rv-ok':cP<-0.5?'rv-bad':''}"><b>${pct(cP)} obrażeń w PvE</b><div class="small mut">${per} · PvP ${pct(cV)}</div>${ctl}<div style="margin-top:4px">${price&&cP>0?`Za 1% obrażeń w PvE płacisz ~${fmtKK(price/cP)}.`:'Wpisz cenę, a policzę koszt za 1% obrażeń.'} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
+    sw+`<div class="rv ${v>0.5?'rv-ok':v<-0.5?'rv-bad':''}"><b>${pct(v)} obrażeń w ${ML}</b><div class="small mut">${cm==='pvp'?'PvE: '+per:per+' · PvP '+pct(cV)}</div>${cm==='pvp'?ctl:''}<div style="margin-top:4px">${price&&v>0?`Za 1% obrażeń w ${ML} płacisz ~${fmtKK(price/v)}.`:'Wpisz cenę, a policzę koszt za 1% obrażeń.'} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
   $('#dmPrice').value=DS.cmp.price||'';renderGear();renderDef();}
 $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.dmdeb){DS.tgt.deb[t.dataset.dmdeb]=t.checked;}
@@ -3089,6 +3091,7 @@ $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   else return;dsave();renderDmg();});
 $('#dmg')?.addEventListener('click',e=>{const t=e.target;if(t.dataset.dmmode){DS.tgt.mode=t.dataset.dmmode;dsave();renderDmg();}
   if(t.dataset.dmsec!=null){DS.me.useSec=+t.dataset.dmsec;dsave();renderDmg();}
+  if(t.dataset.dmcmode){DS.cmp.mode=t.dataset.dmcmode;dsave();renderDmg();return;}
   if(t.dataset.dmclr){DS.cmp[t.dataset.dmclr]=null;dsave();renderDmg();}
   if(t.id==='dmUseCur'){const W=+DS.me.useSec?(DS.w2s||{}):DS.wpn;DS.cmp.old={min:W.min,max:W.max,up:W.up};if(W.upPct!=null)DS.cmp.old.upPct=W.upPct;dsave();renderDmg();}});
 if($('#dmDropOld'))setupPasteZone($('#dmDropOld'),f=>dmgOcr(f,'old'));
