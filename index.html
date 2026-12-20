@@ -156,7 +156,6 @@ tr.off td{opacity:.4}
   <div class="card">
     <div class="row">
       <label>Rajd: <select id="araid"></select></label>
-      <label class="small" title="Update „The Four Curses” (13.12.2026) zmienił debuffy SP na 4 klątwy. Stare ustawienia są zapamiętane.">Debuffy: <select id="admode"><option value="curses">Klątwy (od 13.12.2026)</option><option value="old">Stare debuffy SP</option></select></label>
       <label>Liczba drużyn: <input id="ateams" type="number" min="1" value="1" style="width:60px"></label>
       <label class="small"><input type="checkbox" id="aauto" checked> auto (ile się da z obecnych)</label>
       <button class="b" id="arun">Ułóż skład</button>
@@ -532,19 +531,20 @@ const elemRolesC=()=>[
 const CRUSH_VOKE=['FIRE TEAM','WATER TEAM','SHADOW TEAM','LIGHT TEAM'];   // voke na każdej wyspie
 // Dr Dimensio (16 os.): grupy żywiołów Fire 4 · Water 6 · Shadow 3 · Light 3, w grupie tylko SP jej żywiołu.
 // Fazy: P1 Nezarun 100% · P2 po filarach (Neza 50%) · P3 Dimensio 100% · P4 po 1. mobach (80%) · P5 50% · P6 po 2. mobach (10%).
-// Fire/Water: czyste DPS (Fire: Warrior z voke + Gladiatorzy/Destroyer), Light/Shadow: klątwy (Holy na totem i wskrzeszanie, WK, Zerk, DG).
+// Fire/Water: czyste DPS (Fire: Warrior z voke + Gladiatorzy/Destroyer), Light/Shadow: debuffy SP (Holy na totem i wskrzeszanie, WK, Zerk, DG).
 // PSP wg rozpiski graczy, którzy robili ten rajd setki razy. Jinn tylko bez Warriora (Warrior vokuje i bierze inne PSP).
 // Reszta DPS bez zadania z PSP: Dmg PSP (Mad March, Eliza), awaryjnie ELE / PRI.
 const DIM_PHASES=[['P1','Nezarun 100% HP'],['P2','After pillars · Nezarun 50%'],['P3','Dimensio 100% HP'],['P4','After 1st mobs · Dimensio 80%'],['P5','Dimensio 50% HP'],['P6','After 2nd mobs · Dimensio 10%']];
 const DIM_O='P1 + P3 + P5',DIM_E='P2 + P4 + P6',DIM_SOLO='P1 + P2 + P4 + P6',DIM_AFTER='after the 1st runs out';
 const DIM_ROW=(team,el,extra)=>({group:'',team,el,name:'Damage Dealer',count:1,tags:[],sps:[],psp:'',...extra});
+const DIM_DBF=['destroyer','crusader','berserker','wild-keeper','holy-mage','dark-gunner','renegade','dragon-knight'];   // SP z debuffem (stare debuffy SP, Curse Rework cofnięty)
 const dimRoles=()=>[
   DIM_ROW('FIRE TEAM','fire',{spsPref:['warrior'],warVoke:true,dmgPri:true}),
   DIM_ROW('FIRE TEAM','fire',{count:3,spsPref:['gladiator','destroyer'],dmgPri:true}),
   DIM_ROW('WATER TEAM','water',{count:6,spsPref:['mystic-arts'],dmgPri:true,critPref:true}),
-  DIM_ROW('SHADOW TEAM','shadow',{count:3,spsPref:CURSE_SPS}),
+  DIM_ROW('SHADOW TEAM','shadow',{count:3,spsPref:DIM_DBF}),
   DIM_ROW('LIGHT TEAM','light',{sps:['holy-mage'],tagsFallback:['dd','debuff','support','tank']}),
-  DIM_ROW('LIGHT TEAM','light',{count:2,spsPref:CURSE_SPS}),
+  DIM_ROW('LIGHT TEAM','light',{count:2,spsPref:DIM_DBF}),
   ...[['PRI','pri',[DIM_O,DIM_E]],['SEC','sec',['P1 + P4','P2 + P5','P3 + P6']],['ELE','ele',[DIM_O,DIM_E]],['Akhenaton','akh',['P1 + P3 + P6','P2 + P5']]]
     .flatMap(([n,k,ts])=>ts.map(t=>({group:'PSP',name:n,count:1,tags:[],sps:[],psp:k,task:t,clsPref:k==='akh'?['Wojownik','Mistrz Walki']:undefined}))),
   ...[['Lucy / Cheongbi','hip',[]],['Ragnar / Nezarun','shadowfall',['Łucznik','Wojownik','Mistrz Walki']]]
@@ -565,7 +565,7 @@ const DEFAULT_RAIDS = [
  {id:'giant-arma',tplV:4,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
  {id:'ultimate-arma',tplV:4,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
  {id:'elemental',tplV:6,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.',roles:elemRoles()},
- {id:'dimensio',tplV:2,name:'Dr Dimensio',bossEl:'none',prefEl:'',pspNice:[],dimPhases:true,note:'16 os. w grupach żywiołów (Fire 4, Water 6, Shadow 3, Light 3). PSP rotują po fazach P1–P6, Jinn tylko bez Warriora.',roles:dimRoles()},
+ {id:'dimensio',tplV:3,name:'Dr Dimensio',bossEl:'none',prefEl:'',pspNice:[],dimPhases:true,note:'16 os. w grupach żywiołów (Fire 4, Water 6, Shadow 3, Light 3). Shadow i Light: debuffy SP (Holy na totem, WK, Zerk, DG). PSP rotują po fazach P1–P6, Jinn tylko bez Warriora.',roles:dimRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny – DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
 ];
 
@@ -574,7 +574,7 @@ const KEY='nt-maraton-v1';
 let S = load();PSP=S.psp;
 function load(){
   try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.sps)return migrate(s);}catch(e){}
-  return {sps:clone(DEFAULT_SPS),raids:DEFAULT_RAIDS.map(curseRaid),players:[],psp:clone(DEFAULT_PSP),history:[],debuffMode:'curses'};
+  return {sps:clone(DEFAULT_SPS),raids:clone(DEFAULT_RAIDS),players:[],psp:clone(DEFAULT_PSP),history:[],debuffMode:'old',revertV:1};
 }
 function migrate(s){
   // poprawki bazy SP w zapisanych danych (jednorazowo)
@@ -598,10 +598,13 @@ function migrate(s){
     if(!Array.isArray(p.psp)){const old=String(p.psp||'');p.psp=[];
       for(const w of old.split(/[\s,]+/)){const k=typeof matchPsp==='function'?matchPsp(w):null;if(k&&!p.psp.includes(k))p.psp.push(k);}}
   }
-  // tryb debuffów: przy pierwszym wczytaniu po update'cie zapamiętaj stare szablony i przejdź na klątwy
-  if(!s.debuffMode){s.tplStore={old:Object.fromEntries((s.raids||[]).filter(r=>CURSE_PATCH[r.id]).map(r=>[r.id,clone(r)]))};s.debuffMode='curses';
-    s.raids=s.raids.map(r=>{const d=DEFAULT_RAIDS.find(x=>x.id===r.id);return d&&CURSE_PATCH[r.id]?{...curseRaid(d),name:r.name,bossEl:r.bossEl,prefEl:r.prefEl,elV:r.elV}:r;});}
-  if(s.debuffMode==='curses')s.raids=s.raids.map(r=>{const d=DEFAULT_RAIDS.find(x=>x.id===r.id);return d&&CURSE_PATCH[r.id]&&(r.cV||0)<CURSE_V?{...curseRaid(d),name:r.name}:r;});
+  // Curse Rework cofnięty: wszyscy wracają na stare debuffy SP (zapisane wcześniej szablony, Dimensio i Nezarun z domyślnych)
+  if(!s.debuffMode)s.debuffMode='old';
+  if(!s.revertV){if(s.debuffMode==='curses'){const st=s.tplStore?.old||{};
+      s.raids=(s.raids||[]).map(r=>{if(!CURSE_PATCH[r.id])return r;const d=DEFAULT_RAIDS.find(x=>x.id===r.id);
+        if(st[r.id]&&!['dimensio','nezarun'].includes(r.id))return clone(st[r.id]);return {...clone(d),name:r.name,bossEl:r.bossEl,prefEl:r.prefEl,elV:r.elV};});}
+    s.raids=(s.raids||[]).map(r=>r.id==='dimensio'&&(r.tplV||0)<3?{...clone(DEFAULT_RAIDS.find(x=>x.id==='dimensio')),name:r.name}:r);
+    s.debuffMode='old';s.revertV=1;}
   const OLD=(s.debuffMode||'old')==='old';
   for(const r of s.raids||[]){if(OLD&&['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
     if(OLD&&r.id==='elemental'&&(r.tplV||0)<6){r.roles=elemRoles();r.tplV=6;}   // Destroyerzy: jeden Start mobs, drugi Start mini (cooldown)
@@ -1598,7 +1601,7 @@ function assign(raid,teams){
     fits.get(Y.id)[sl.ri]=eligibleSp(Y,r)||{sp:spById(Y.sps[0])||null,idx:0};ph[si]=Y;carry.set(Y.id,r.psp);});
   // ---- 3f) Dr Dimensio, Water: DD z krytykiem (każda klasa poza Magiem) mają pierwszeństwo – Mag bez zadania z PSP ustępuje miejsca
   //          graczowi z rezerwy z SP wody innej klasy, o ile ten ma co najmniej tyle gwiazdek (Mag z większym dmg zostaje).
-  //          Mag, który ma DG, przechodzi wtedy do Shadow na klątwę (zamiast gracza z Shadow bez klątwy).
+  //          Mag, który ma DG, przechodzi wtedy do Shadow na debuff (zamiast gracza z Shadow bez SP z debuffem).
   if(memRi.some(ri=>R[ri].critPref)){
     const mages=mSlots.map((sl,i)=>i).filter(i=>R[mSlots[i].ri].critPref&&owner[i]&&fits.get(owner[i].id)[mSlots[i].ri]?.sp?.cls==='Mag'&&!ph.includes(owner[i])&&!carry.has(owner[i].id))
       .sort((a,b)=>(+starsOf(owner[a]))-(+starsOf(owner[b])));
@@ -1606,11 +1609,11 @@ function assign(raid,teams){
       const B=players.filter(q=>!at.has(q.id)&&(()=>{const f=fits.get(q.id)[ri];return f&&!f.fallback&&f.sp&&f.sp.cls!=='Mag';})()&&(+starsOf(q))>=(+starsOf(X)))
         .sort((a,b)=>(+starsOf(b))-(+starsOf(a))||(a.signedAt??1e9)-(b.signedAt??1e9))[0];
       if(!B)continue;owner[i]=B;at.set(B.id,i);at.delete(X.id);
-      // Mag z Dark Gunnerem nie idzie do rezerwy: przechodzi do Shadow na DG (Curse of the North) w miejsce gracza bez SP z klątwą
+      // Mag z Dark Gunnerem nie idzie do rezerwy: przechodzi do Shadow na DG (debuff) w miejsce gracza bez SP z debuffem
       const dg=X.sps.indexOf('dark-gunner');if(dg<0)continue;
       // gracz z Shadow z zadaniem z PSP może ustąpić tylko wtedy, gdy Mag ma ten sam PSP (przejmuje jego zadania)
       const zPh=Z=>pSlots.map((o,k)=>k).filter(k=>ph[k]===Z),canTake=Z=>zPh(Z).every(k=>X.psp.includes(R[pSlots[k].ri].psp));
-      const j=mSlots.map((sl,k)=>k).filter(k=>R[mSlots[k].ri].el==='shadow'&&owner[k]&&canTake(owner[k])&&!CURSE_OF[fits.get(owner[k].id)[mSlots[k].ri]?.sp?.id])
+      const j=mSlots.map((sl,k)=>k).filter(k=>R[mSlots[k].ri].el==='shadow'&&owner[k]&&canTake(owner[k])&&!DIM_DBF.includes(fits.get(owner[k].id)[mSlots[k].ri]?.sp?.id))
         .sort((a,b)=>zPh(owner[a]).length-zPh(owner[b]).length||(+starsOf(owner[a]))-(+starsOf(owner[b])))[0];
       if(j===undefined)continue;const Z=owner[j],rj=mSlots[j].ri;
       zPh(Z).forEach(k=>{ph[k]=X;});if(carry.has(Z.id)){carry.set(X.id,carry.get(Z.id));carry.delete(Z.id);}
@@ -1629,7 +1632,7 @@ function assign(raid,teams){
   const teamIdx=p=>memRi.length?mSlots[at.get(p.id)].team:lock.get(p.id);
   res.forEach((tm,t)=>{tm.nice=nice.map(k=>({k,list:players.filter(p=>inTeam(p)&&teamIdx(p)===t&&p.psp.includes(k))}));});
   const brings=p=>carry.get(p.id)||(()=>{const i=at.get(p.id);const r=i!==undefined?R[mSlots[i].ri]:null;if(r&&r.psp&&r.psp!=='+extra'&&p.psp.includes(r.psp))return r.psp;
-    if(raid.curseDim)return ['dmg','ele','pri'].find(k=>p.psp.includes(k))||'';   // Dr Dimensio: reszta DPS – Dmg PSP, awaryjnie ELE / PRI
+    if(raid.curseDim||raid.dimPhases)return ['dmg','ele','pri'].find(k=>p.psp.includes(k))||'';   // Dr Dimensio: reszta DPS – Dmg PSP, awaryjnie ELE / PRI
     return p.psp.find(k=>nice.includes(k))||p.psp[0]||'';})();
   return {res,bench:players.filter(p=>!inTeam(p)),size,brings};
 }
@@ -1649,7 +1652,7 @@ function switchDebuffMode(m){const cur=S.debuffMode||'old';if(m===cur)return;
     const d=DEFAULT_RAIDS.find(x=>x.id===r.id);return m==='curses'?curseRaid(d):clone(d);});
   S.debuffMode=m;save();$('#aout').innerHTML='';lastRes=null;renderAll();renderAssignSel();}
 const setRaid=v=>{S.curRaid=v;save();renderAssignSel();renderPlayers();$('#aout').innerHTML='';};
-$('#admode').value=S.debuffMode||'old';$('#admode').onchange=e=>switchDebuffMode(e.target.value);
+if($('#admode')){$('#admode').value=S.debuffMode||'old';$('#admode').onchange=e=>switchDebuffMode(e.target.value);}
 $('#araid').onchange=e=>setRaid(e.target.value);$('#praid').onchange=e=>setRaid(e.target.value);
 let lastText='';
 $('#arun').onclick=()=>{
@@ -1860,7 +1863,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<span class="tag">${esc(p.name)} – ${esc(p.sps.map(id=>spById(id)?.name).join('/'))} ${p.psp.map(pspBadge).join('')}</span>`).join(' ')}</div>`;
     txt+=`**Reserve:** ${bench.map(p=>p.name).join(', ')}\n`;}
   {const lg=curseLegend(txt.split('\n'));if(lg)txt+='\n*'+lg+'*\n';}
-  if(raid.curseDim)txt+='\n**PHASES**\n'+DIM_PHASES.map(([k,t])=>k+' – '+t).join('\n')+'\n';
+  if(raid.curseDim||raid.dimPhases)txt+='\n**PHASES**\n'+DIM_PHASES.map(([k,t])=>k+' – '+t).join('\n')+'\n';
   $('#aout').innerHTML=html;lastText=txt;
   lastImg={title:`${raid.name} – ${new Date().toISOString().slice(0,10)}`,sections:sectionsFromRes(raid,res,bench,brings)};   // sections = pasy drużyn
   lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
@@ -2814,8 +2817,6 @@ const DMG_ELB=[[0.3,0,0,0,0],[0.3,0,1,0,0.5],[0.3,1,0,0.5,0],[0.3,0.5,0,0,2],[0.
 // debuffy rajdu: [klucz, opis, −odporność, +szansa na krytyka %, +% obrażeń bez żywiołu, +% obrażeń z żywiołu]
 // klątwy (wiki, buff 1225–1228): obrona −3 poziomy, odporności −6, +10% szansy na otrzymanie krytyka; każda kierunkowa to osobny debuff, więc się sumują
 const DMG_DEB=[['ele','ELE (Amon / Freya / Lucifer): odporności −20',20,0,0,0],
-  ['cN','Curse North: odporności −6, +10% kryt.',6,10,0,0],['cE','Curse East: odporności −6, +10% kryt.',6,10,0,0],
-  ['cS','Curse South: odporności −6, +10% kryt.',6,10,0,0],['cW','Curse West: odporności −6, +10% kryt.',6,10,0,0],
   ['pri','PRI: +20% otrzymywanych obrażeń',0,0,20,20],['sec','SEC: 25% szansy na +20% (średnio +5%)',0,0,5,5],
   ['akh','Akhenaton / Nasus: +10% obrażeń z żywiołów',0,0,0,10],['hip','Lucy / Cheongbi: +10% bez żywiołu, +5% z żywiołu',0,0,10,5],
   ['shf','Ragnar / Nezarun: +10% bez żywiołu, +10% z żywiołu',0,0,10,10]];
