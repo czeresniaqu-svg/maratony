@@ -32,7 +32,7 @@ main{padding:24px;max-width:1320px;margin:auto}
 .rv{padding:12px 16px;border-left:4px solid var(--line2);background:var(--pan2)}.rv>b{display:block;font:700 26px/1.1 var(--fc);letter-spacing:1px;margin-bottom:4px}
 .rnt{margin-top:10px;font-size:13px}.rnt td,.rnt th{padding:3px 10px;text-align:right}.rnt td:first-child,.rnt th:first-child{text-align:left}.rncost{line-height:1.8}
 .rv-ok{border-left-color:var(--ok)}.rv-ok>b{color:var(--ok)}.rv-mid{border-left-color:var(--acc)}.rv-mid>b{color:var(--acc)}.rv-bad{border-left-color:var(--bad)}.rv-bad>b{color:var(--bad)}
-[data-rnkind].on,[data-dmmode].on,[data-dmsec].on{border-color:var(--acc);color:var(--acc)}
+[data-rnkind].on,[data-dmmode].on,[data-dmsec].on,[data-drcat].on{border-color:var(--acc);color:var(--acc)}
 .gslot{min-width:250px;flex:1 1 250px}
 .dmdeb{display:flex;flex-wrap:wrap;gap:4px 14px;width:100%;margin-top:4px}
 
@@ -87,6 +87,7 @@ th{color:var(--mut);font:600 13px var(--fc);letter-spacing:1px;text-transform:up
 .al-ok{border-left:3px solid var(--ok);margin-bottom:6px}.al-bad{border-left:3px solid var(--bad);background:#2a1a17}.al-mid{border-left:3px solid var(--acc)}
 .warn{background:#251f12;border-left:3px solid var(--acc);padding:8px 12px;margin-bottom:10px}
 tr.off td{opacity:.4}
+.drl td,.drl th{text-align:left}
 </style>
 </head>
 <body>
@@ -292,6 +293,7 @@ tr.off td{opacity:.4}
     <h3>Przeciwnik</h3><div class="row" id="defEnemy"></div>
     <div id="defOut" style="margin-top:8px"></div>
     <h3>Kostiumy, skrzydła i reszta: redukcja obrażeń</h3><div id="defSlots"></div>
+    <h3>Rozpiska: przedmioty z redukcją obrażeń</h3><div id="drList"></div>
   </div>
   <div class="card">
     <h2>Porównaj przedmiot</h2>
@@ -3192,7 +3194,7 @@ function defTaken(resE,e,ex){const D=DS.def,[m0,w]=dmgEff(DS.me);const m={...m0,
   const tg={def:+D.defs[ty]||0,res,up:+D.up||0,lvl:+DS.me.lvl||99,el:+DS.me.el||0,pvp:true,critAdd:-ex.critRecv,critRed:ex.critDmgRecv,mulP:1,mulE:1};
   const r=dmgCalc(m,w,tg,1),ps=r.phys+r.elem>0?r.phys/(r.phys+r.elem):0;   // PvP: bez kalibracji z bossa, żywioł wchodzi tylko poniżej 100% odporności
   return {E:r.E*ex.mAll*(1-ps*(1-ex.mPhys)),res,es:1-ps};}
-function renderDef(){if(!$("#defCard")||!DS.def)return;const D=DS.def;
+function renderDef(){if(!$("#defCard")||!DS.def)return;renderDrList();const D=DS.def;
   const ni=(k,i,lab,wd)=>`<label class="small">${lab} <input data-defv="${k}.${i}" value="${(D[k]||[])[i]??''}" style="width:${wd}px"></label>`;
   $('#defBase').innerHTML=DEF_EL.map((n,i)=>ni('res',i,'Odporność: '+n+' %',50)).join('')+['wręcz','dystans','magia'].map((n,i)=>ni('defs',i,'Obrona '+n,60)).join('')+
     `<label class="small">Ulepszenie zbroi + <input data-defs="up" value="${D.up??''}" style="width:40px"></label>`;
@@ -3219,6 +3221,24 @@ function renderDef(){if(!$("#defCard")||!DS.def)return;const D=DS.def;
   renderDefSlots();}
 // najlepszy przedmiot z redukcją obrażeń w każdym slocie, osobno na każdy żywioł przeciwnika (tylko obrona)
 const DEF_SLOTS=['cb','ct','wing','mini','hat','mask','amu','fairy','title','fash','neck','ring','brac','a'];
+// rozpiska: wszystkie przedmioty z redukcją obrażeń, w podziale na żywioł / klasę przeciwnika
+const DR_CATS=[['drEl1','Od ognia'],['drEl2','Od wody'],['drEl3','Od światła'],['drEl4','Od cienia'],['drNeT0','Nieżywiołowe wręcz'],['drNeT1','Nieżywiołowe dystans'],['drNeT2','Nieżywiołowe magia'],['drNe','Nieżywiołowe (wszystkie klasy)'],
+  ['dr','Wszystkie obrażenia'],['drPvp','Obrażenia w PvP'],['blk','Blok (każdy atak)'],['blkT0','Blok wręcz'],['blkT1','Blok dystans'],['blkT2','Blok magia'],['critRecv','Mniejsza szansa na krytyka'],['critDmgRecv','Mniejsze obrażenia krytyczne']];
+DS.drCat??='drEl1';
+function renderDrList(){if(!$('#drList'))return;const cat=DS.drCat,ch=/^(blk|drEl)/.test(cat);
+  const base=n=>n.replace(/ \(wariant \d+\)$/,'').replace(/ \((Permanent|\d+ [Dd]ays?)\)/,'').trim();
+  const dur=n=>(n.match(/\((Permanent|\d+ [Dd]ays?)\)/)||[])[1]||'';
+  const by={};for(const r of GEAR_DB)for(const x of gearFx(r))if(x.k===cat){const v=ch?x.a*x.b/100:x.a,key=r[1]+'|'+base(r[0]);
+    const o=by[key]??={sl:r[1],n:base(r[0]),v:-1,txt:'',durs:new Set()};const d=dur(r[0]);if(d)o.durs.add(/Perm/.test(d)?'na stałe':d.replace(/Days?|days?/,'dni'));
+    if(v>o.v){o.v=v;o.txt=ch?`${x.a}% szansy na −${x.b}%`:`−${x.a}%`;}}
+  const rows=Object.values(by).sort((a,b)=>GEAR_SLOTS.findIndex(s=>s[0]===a.sl)-GEAR_SLOTS.findIndex(s=>s[0]===b.sl)||b.v-a.v);
+  const best={};for(const r of rows)if(!(r.sl in best))best[r.sl]=r;
+  const cnt={},hid=[];const vis=rows.filter(r=>{cnt[r.sl]=(cnt[r.sl]||0)+1;const ok=DS.drAll||cnt[r.sl]<=5;if(!ok)hid.push(r);return ok;});
+  const sum=1-Object.values(best).reduce((m,r)=>m*(1-r.v/100),1);
+  $('#drList').innerHTML=`<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:6px">${DR_CATS.map(([k,l])=>`<button class="g${k===cat?' on':''}" data-drcat="${k}">${l}</button>`).join('')}</div>
+   <p class="small mut">W grze to efekty typu „incoming damage from fire attacks will be reduced”, „non-elemental ranged damage received is decreased”. Pogrubiony = najmocniejszy w slocie. Z jednego slotu nosisz jeden przedmiot, a redukcje z różnych slotów się mnożą: najlepsze z każdego slotu razem dają ok. <b>−${Math.round(sum*100)}%</b>${ch?' (średnio, z szansą)':''}. Lista z wiki, część przedmiotów może już nie istnieć w grze.</p>
+   <table class="rnt drl"><thead><tr><th>Slot</th><th>Przedmiot</th><th>Efekt</th><th>Wersje</th></tr></thead><tbody>${vis.map(r=>`<tr${best[r.sl]===r?' style="font-weight:600"':''}><td>${GEAR_SLOTS.find(s=>s[0]===r.sl)?.[1]||r.sl}</td><td>${esc(r.n)}</td><td>${r.txt}</td><td class="small mut">${[...r.durs].join(', ')}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">brak</td></tr>'}</tbody></table>${hid.length||DS.drAll?`<button class="g" data-drall>${DS.drAll?'Pokaż po 5 na slot':'Pokaż wszystkie (+'+hid.length+')'}</button>`:''}`;}
+$('#drList')?.addEventListener('click',e=>{if(e.target.closest('[data-drall]')){DS.drAll=!DS.drAll;dsave();renderDrList();return;}const b=e.target.closest('[data-drcat]');if(!b)return;DS.drCat=b.dataset.drcat;dsave();renderDrList();});
 function renderDefSlots(){const D=DS.def,ty=D.eType??(+DS.me.type||0),eq=defEquipped();
   const out=DEF_SLOTS.map(sl=>{const lab=GEAR_SLOTS.find(x=>x[0]===sl)[1],cur=gearRow(sl,DS.gear[sl]);
     const cands=GEAR_DB.filter(r=>r[1]===sl&&r!==cur&&gearFx(r).some(x=>DEF_KEYS.test(x.k)));if(!cands.length)return '';
