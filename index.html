@@ -281,6 +281,17 @@ tr.off td{opacity:.4}
     <h3>Trofea</h3><div id="gearTroph"></div>
     <h3>Tytuły</h3><div id="gearTitles"></div>
   </div>
+  <div class="card" id="defCard">
+    <h2>Twoja obrona: rękawice i buty pod żywioł</h2>
+    <p class="mut small">Wklej screen opisów rękawic i butów z odpornościami (kilka okien obok siebie też zadziała). Zaznacz, co masz teraz założone. Policzę, co założyć na każdy żywioł przeciwnika i o ile mniej obrażeń przyjmiesz.</p>
+    <h3>Okno P</h3><div class="row" id="defBase"></div>
+    <h3>Przedmioty na odporności</h3>
+    <div id="defDrop" class="dropzone"><div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij i Ctrl+V" data-ph2="✔ Teraz Ctrl+V"></div><button class="g" data-clip>Wklej ze schowka</button> <input type="file" id="defFile" accept="image/*"> <button class="g" id="defAdd">Dodaj ręcznie</button></div>
+    <div id="defStatus" class="small mut"></div><details><summary class="small mut">odczytany tekst</summary><pre id="defText" class="small mut" style="white-space:pre-wrap"></pre></details>
+    <div id="defItems" style="margin-top:6px"></div>
+    <h3>Przeciwnik</h3><div class="row" id="defEnemy"></div>
+    <div id="defOut" style="margin-top:8px"></div>
+  </div>
   <div class="card">
     <h2>Porównaj przedmiot</h2>
     <p class="mut small">Wklej screen opisu swojego przedmiotu i tego, który chcesz kupić (albo wpisz wartości). Wartości z obu porównuję jako różnicę, przy broni podmieniam też atak i ulepszenie.</p>
@@ -2916,6 +2927,12 @@ function dmgParseEq(text){const low=text.replace(/[’‘`]/g,"'").toLowerCase()
   m=flat.match(/battle level\s*:?\s*(\d{1,3})/);if(m)me.lvl=+m[1];
   m=flat.match(/(fire|water|light|shadow|dark)\s*\(\s*(\d{1,3})\s*%\s*\)/);if(m){me.el=DMG_ELN[m[1]];me.fairy=+m[2];}
   m=flat.match(/attack\s*level\s*\+\s*(\d{1,2})/);if(m)wpn.up=+m[1];
+  // obrona i odporności z okna P: „DefenceLevel +10 2278 Dodge … 2340 Dodge … 2694”, potem żywioł i 4 odporności (ogień, światło / woda, cień)
+  {const dl=flat.search(/defen\w*\s*level/);if(dl>=0){const seg=flat.slice(dl,dl+260);const u=seg.match(/level\s*\+\s*(\d{1,2})/);if(u)DS.def.up=+u[1];
+    const dd=[...seg.matchAll(/(\d{3,5})\s*dodge/g)].map(x=>+x[1]);const ei=seg.search(/(?:fire|water|light|shadow|dark)\s*\(\s*\d/);const mg=ei>0?[...seg.slice(Math.max(0,ei-70),ei).matchAll(/\b(\d{4})\b/g)].pop():null;
+    if(dd.length>=2)DS.def.defs=[dd[0],dd[1],mg?+mg[1]:DS.def.defs[2]];}}
+  {const ei=flat.search(/(?:fire|water|light|shadow|dark)\s*\(\s*\d{1,3}\s*%\s*\)/);if(ei>=0){const after=flat.slice(ei).replace(/^[^)]*\)/,'').slice(0,90);
+    const ps=[...after.matchAll(/\b(\d{2,3})\s*%/g)].map(x=>+x[1]).filter(v=>v>=20&&v<=400);if(ps.length>=4)DS.def.res=[ps[0],ps[2],ps[1],ps[3]];}}
   // opisy broni: od „Attack: a~b” do następnej broni albo opisu biżuterii. Broń dodatkowa daje tylko pomarańczowe efekty (shell się nie liczy).
   const segs=[...flat.matchAll(/attack\s*:\s*(\d{2,5})\s*[~\-–]\s*(\d{2,5})/g)].map((x,i,arr)=>{const st=x.index,nx=i+1<arr.length?arr[i+1].index:flat.length;
     const r=flat.slice(st+10,nx).search(/required\s*champion|maximum\s*option|information\s*\d/);return {st,en:r>=0?Math.min(nx,st+10+r):nx,min:+x[1],max:+x[2]};});
@@ -3021,7 +3038,7 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc
   const per=DMG_MONS.map(m=>{const keep=t.mon;t.mon=m[12];const v=dmgCompare('pve');t.mon=keep;return `${esc(m[1])} ${pct(v)}`;}).join(' · ');
   $('#dmCmp').innerHTML=cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
     `<div class="rv ${cP>0.5?'rv-ok':cP<-0.5?'rv-bad':''}"><b>${pct(cP)} obrażeń w PvE</b><div class="small mut">${per} · PvP ${pct(cV)}</div><div style="margin-top:4px">${price&&cP>0?`Za 1% obrażeń w PvE płacisz ~${fmtKK(price/cP)}.`:'Wpisz cenę, a policzę koszt za 1% obrażeń.'} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
-  $('#dmPrice').value=DS.cmp.price||'';renderGear();}
+  $('#dmPrice').value=DS.cmp.price||'';renderGear();renderDef();}
 $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.dmdeb){DS.tgt.deb[t.dataset.dmdeb]=t.checked;}
   else if(t.dataset.dmw2){DS.w2s??={};if(t.value==='')delete DS.w2s[t.dataset.dmw2];else DS.w2s[t.dataset.dmw2]=+String(t.value).replace(',','.')||0;}
@@ -3132,6 +3149,71 @@ $('#gearCard')?.addEventListener('click',e=>{const tt=e.target;
   if(tt.dataset.thide!=null){DS.tHide??=[];const n=tt.dataset.thide,i=DS.tHide.indexOf(n);if(i<0)DS.tHide.push(n);else DS.tHide.splice(i,1);dsave();renderTitles();return;}
   if(tt.dataset.tshow!=null){DS.tShowHid=!DS.tShowHid;dsave();renderTitles();return;}
   if(e.target.id==='gearUse'){const r2=gearRow('w2',DS.gear.w2),v2=r2?gearStats(r2,DS.me).resDown||0:(+DS.me.resDown2||0);DS.me.resDown=gearTotalRes().s-v2;DS.me.resDown2=v2;dsave();renderDmg();}});
+
+/* ===================== TWOJA OBRONA: odporności i podmiana rękawic / butów ===================== */
+DS.def??={res:[0,0,0,0],defs:[0,0,0],up:0,items:[],cur:{},eFlat:66,ePct:10,eType:null};
+const DEF_EL=['ogień','woda','światło','cień'];
+// screen z kilkoma oknami obok siebie: tnę po nagłówkach „Information…”, każde okno czytam osobno
+async function ocrWindows(canvas){const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:'11'});
+  const {data}=await w.recognize(canvas,{},{blocks:true,text:true});const hd=[];
+  for(const b of data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const x of l.words)if(/^informat/i.test(x.text))hd.push(x.bbox.x0);
+  hd.sort((a,b)=>a-b);const xs=hd.filter((x,i)=>!i||x-hd[i-1]>canvas.width*0.08);
+  if(xs.length<2)return [canvas];
+  return xs.map((x,i)=>{const a=Math.max(0,x-12),b=i+1<xs.length?xs[i+1]-12:canvas.width;const c=document.createElement('canvas');c.width=b-a;c.height=canvas.height;
+    c.getContext('2d').drawImage(canvas,a,0,b-a,canvas.height,0,0,b-a,canvas.height);return c;});}
+function defParseItem(text){const t=text.replace(/[’‘`]/g,"'"),low=t.toLowerCase().replace(/\s+/g,' ');const r=[];
+  for(const [i,re] of [[0,/fire\w*\s*resistance\s*:?\s*(\d{1,3})/],[1,/water\w*\s*resistance\s*:?\s*(\d{1,3})/],[2,/light\w*\s*resistance\s*:?\s*(\d{1,3})/],[3,/shadow\w*\s*resistance\s*:?\s*(\d{1,3})/]]){const m=low.match(re);r[i]=m?+m[1]:null;}
+  if(r.every(v=>v==null))return null;
+  const lines=t.split('\n').map(l=>l.replace(/[^A-Za-z' :-]/g,' ').replace(/\s+/g,' ').trim()).filter(l=>l.length>3&&!/information|required|combine|defence|dodge|resistance|price/i.test(l));
+  const nl=lines.find(l=>/glove|gauntlet|shoe|boot/i.test(l))||lines[0]||'?';const name=(nl.match(/[A-Z][\w']*(?: [A-Za-z'][\w']*)*/g)||[nl]).sort((a,b)=>b.length-a.length)[0];
+  return {n:name.trim().replace(/^[A-Za-z] (?=[A-Z])/,''),slot:/shoe|boot/i.test(nl)?'boo':'glo',r:r.map(v=>v??0)};}
+async function defOcr(file){if(!file)return;const st=$('#defStatus');st.textContent='Wczytuję moduł OCR…';
+  try{const url=URL.createObjectURL(file);const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=url;});
+    const cv=prepImage(img);st.textContent='Szukam okien…';const parts=await ocrWindows(cv);const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:'6'});
+    const got=[];let all='';for(const c of parts){st.textContent=`Odczytuję okno ${got.length+1} z ${parts.length}…`;const {data}=await w.recognize(c);all+=data.text+'\n-----\n';const it=defParseItem(data.text);if(it)got.push(it);}
+    for(const it of got){const i=DS.def.items.findIndex(x=>x.n.toLowerCase()===it.n.toLowerCase());if(i>=0)DS.def.items[i]=it;else DS.def.items.push(it);}
+    dsave();st.textContent=got.length?`Dodano: ${got.map(x=>x.n).join(', ')}. Sprawdź wartości i zaznacz, co masz teraz założone.`:'Nie znalazłem odporności na screenie.';$('#defText').textContent=all.trim();renderDef();
+  }catch(e){st.innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span>';}}
+// obrażenia, które dostaniesz: przeciwnik = Twoje staty (lustro), tylko z innym żywiołem
+function defTaken(resE,e){const D=DS.def,[m0,w]=dmgEff(DS.me);const m={...m0,el:e+1};const ty=D.eType??(+DS.me.type||0);m.type=ty;
+  const res=resE*(1-(+D.ePct||0)/100)-(+D.eFlat||0);
+  const tg={def:+D.defs[ty]||0,res,up:+D.up||0,lvl:+DS.me.lvl||99,el:+DS.me.el||0,pvp:true,critAdd:0,critRed:0,mulP:1,mulE:1};
+  return {E:dmgCalc(m,w,tg).E,res};}
+function renderDef(){if(!$("#defCard")||!DS.def)return;const D=DS.def;
+  const ni=(k,i,lab,wd)=>`<label class="small">${lab} <input data-defv="${k}.${i}" value="${(D[k]||[])[i]??''}" style="width:${wd}px"></label>`;
+  $('#defBase').innerHTML=DEF_EL.map((n,i)=>ni('res',i,'Odporność: '+n+' %',50)).join('')+['wręcz','dystans','magia'].map((n,i)=>ni('defs',i,'Obrona '+n,60)).join('')+
+    `<label class="small">Ulepszenie zbroi + <input data-defs="up" value="${D.up??''}" style="width:40px"></label>`;
+  const slots={glo:'Rękawice',boo:'Buty'};
+  $('#defItems').innerHTML=D.items.length?`<table class="rnt"><thead><tr><th>Założone</th><th>Przedmiot</th><th>Slot</th>${DEF_EL.map(n=>`<th>${n}</th>`).join('')}<th></th></tr></thead><tbody>${D.items.map((it,i)=>`<tr>
+    <td><input type="radio" name="defcur_${it.slot}" data-defcur="${i}"${D.cur[it.slot]===i?' checked':''}></td><td><input data-defit="${i}.n" value="${esc(it.n)}" style="width:190px"></td>
+    <td><select data-defit="${i}.slot">${Object.entries(slots).map(([k,v])=>`<option value="${k}"${it.slot===k?' selected':''}>${v}</option>`).join('')}</select></td>
+    ${it.r.map((v,j)=>`<td><input data-defit="${i}.r${j}" value="${v}" style="width:45px"></td>`).join('')}<td><button class="x" data-defdel="${i}">×</button></td></tr>`).join('')}</tbody></table>`:'<span class="small mut">Wklej screen opisów rękawic i butów albo dodaj ręcznie.</span>';
+  $('#defEnemy').innerHTML=`<label class="small">Przeciwnik zbija Ci odporności o <input data-defs="eFlat" value="${D.eFlat}" style="width:45px"></label>
+    <label class="small">i o % <input data-defs="ePct" value="${D.ePct}" style="width:40px"></label>
+    <label class="small">Atak przeciwnika <select data-defs="eType">${['wręcz','dystans','magia'].map((n,i)=>`<option value="${i}"${(D.eType??(+DS.me.type||0))===i?' selected':''}>${n}</option>`).join('')}</select></label>
+    <span class="small mut">Domyślnie 66 i 10%, czyli tyle, ile zbijasz Ty. Przeciwnika liczę jak lustro: Twoje staty z innym żywiołem.</span>`;
+  // kombinacje
+  const G=D.items.map((x,i)=>[x,i]).filter(([x])=>x.slot==='glo'),B=D.items.map((x,i)=>[x,i]).filter(([x])=>x.slot==='boo');
+  const cg=D.items[D.cur.glo],cb=D.items[D.cur.boo];const base=[0,1,2,3].map(j=>(+D.res[j]||0)-(cg?+cg.r[j]:0)-(cb?+cb.r[j]:0));
+  if(!D.res.some(v=>+v)){$('#defOut').innerHTML='<span class="small" style="color:var(--bad)">Wpisz odporności z okna P (albo wklej screen okna P wyżej, w kalkulatorze).</span>';return;}
+  const gs=G.length?G:[[null,-1]],bs=B.length?B:[[null,-1]];
+  const rows=DEF_EL.map((n,e)=>{const now=defTaken(+D.res[e]||0,e);let best=null;
+    for(const [g] of gs)for(const [b] of bs){const r=base[e]+(g?+g.r[e]:0)+(b?+b.r[e]:0);const t=defTaken(r,e);if(!best||t.E<best.t.E-1e-9)best={g,b,r,t};}
+    const ch=now.E>0?(best.t.E/now.E-1)*100:0;
+    return `<tr><td>${n}</td><td>${best.g?esc(best.g.n):'—'} + ${best.b?esc(best.b.n):'—'}</td><td>${+D.res[e]||0}% → <b>${best.r}%</b></td><td>${Math.round(best.t.res)}%</td><td>${Math.max(0,Math.round(100-best.t.res))}%</td><td><b>${ch<-0.05?ch.toFixed(1).replace('.',',')+'%':'bez zmian'}</b></td></tr>`;}).join('');
+  $('#defOut').innerHTML=`<table class="rnt"><thead><tr><th>Przeciwnik bije</th><th>Najlepiej założyć</th><th>Twoja odporność</th><th>Po jego zbiciu</th><th>Wchodzi z żywiołu</th><th>Przyjmujesz względem obecnego eq</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="small mut">Dla porównania: Giant Arma Destroyer to −10% przyjmowanych obrażeń, Pet Master też −10%. Jeśli podmiana rękawic i butów daje więcej, tytuł możesz zostawić pod obrażenia.</p>`;}
+$('#defCard')?.addEventListener('change',e=>{const t=e.target,D=DS.def;
+  if(t.dataset.defv){const [k,i]=t.dataset.defv.split('.');D[k][+i]=+t.value||0;}
+  else if(t.dataset.defs){D[t.dataset.defs]=t.dataset.defs==='eType'?+t.value:+String(t.value).replace(',','.')||0;}
+  else if(t.dataset.defcur!=null){const it=D.items[+t.dataset.defcur];D.cur[it.slot]=+t.dataset.defcur;}
+  else if(t.dataset.defit){const [i,k]=t.dataset.defit.split('.');const it=D.items[+i];if(k==='n')it.n=t.value;else if(k==='slot'){if(D.cur[it.slot]===+i)delete D.cur[it.slot];it.slot=t.value;}else it.r[+k.slice(1)]=+t.value||0;}
+  else if(t.id==='defFile'){defOcr(t.files[0]);t.value='';return;}
+  else return;dsave();renderDef();});
+$('#defCard')?.addEventListener('click',e=>{const t=e.target,D=DS.def;
+  if(t.dataset.defdel!=null){const i=+t.dataset.defdel;D.items.splice(i,1);for(const k in D.cur){if(D.cur[k]===i)delete D.cur[k];else if(D.cur[k]>i)D.cur[k]--;}dsave();renderDef();}
+  if(t.id==='defAdd'){D.items.push({n:'Nowy przedmiot',slot:'glo',r:[0,0,0,0]});dsave();renderDef();}});
+if($('#defDrop'))setupPasteZone($('#defDrop'),f=>defOcr(f));
 
 /* ===================== NAWIGACJA ===================== */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
