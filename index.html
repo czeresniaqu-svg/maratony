@@ -3100,10 +3100,16 @@ function renderTitles(){const me=DS.me,cur=gearRow('title',DS.gear.title),cs=cur
     const dr=sum(r,'dr'),drp=sum(r,'drPvp'),tank=(1-(1-dr/100)*(1-drp/100))*100;
     const other=gearFx(r).filter(e=>['resUp','critRecv','critDmgRecv','clone','hero','spAll','spEl','spAtk'].includes(e.k));
     return {r,pvp:has?dmgGain(d,'pvp'):0,pve:has?dmgGain(d,'pve'):0,tank,other};})
-    .filter(x=>x.r===cur||x.pvp||x.pve||x.tank||x.other.length).sort((a,b)=>(b.pvp??-99)-(a.pvp??-99)||b.tank-a.tank);
+    .filter(x=>x.r===cur||x.pvp||x.pve||x.tank||x.other.length);
+  // bilans 1 na 1: ile obrażeń zadasz, zanim padniesz = obrażenia × przeżywalność (1 / (1 − redukcja))
+  const sumC=(r,k)=>r?gearFx(r).filter(e=>e.k===k).reduce((a,e)=>a+e.a,0):0;const tc=(1-(1-sumC(cur,'dr')/100)*(1-sumC(cur,'drPvp')/100))*100;
+  for(const x of rows)x.bal=x.pvp==null?null:((1+x.pvp/100)*(1-tc/100)/(1-x.tank/100)-1)*100;
+  DS.tHide??=[];const hidden=rows.filter(x=>DS.tHide.includes(x.r[0])&&x.r!==cur);
+  const vis=rows.filter(x=>DS.tShowHid||!DS.tHide.includes(x.r[0])||x.r===cur).sort((a,b)=>(b.bal??-99)-(a.bal??-99));
   const pc=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(1).replace('.',',')+'%';
   $('#gearTitles').innerHTML=`<p class="small mut">Względem ${cur?'<b>'+esc(cur[0])+'</b>':'braku tytułu'} (wybierz swój w slocie „Tytuł”). Obrażenia liczę kalkulatorem wyżej, PvP na odporności przeciwnika z tabeli PvP. „Przyjmujesz” to mniej otrzymywanych obrażeń: −10% oznacza, że przeżyjesz ~11% dłużej. Punktów SP, klonów i bohaterów nie umiem przeliczyć na %, więc są tylko opisane. Tytułów działających tylko w jednym trybie (Duellist, Unicorn) tu nie ma.</p>
-   <table class="rnt"><thead><tr><th>Tytuł</th><th>Efekty</th><th>PvP</th><th>PvE</th><th>Przyjmujesz</th></tr></thead><tbody>${rows.map(x=>`<tr${cur&&x.r===cur?' style="color:var(--acc)"':''}><td>${esc(x.r[0])}</td><td class="small">${esc(gearFxText(x.r))}</td><td>${pc(x.pvp)}</td><td>${pc(x.pve)}</td><td>${x.tank?'−'+Math.round(x.tank)+'%':''}</td></tr>`).join('')}</tbody></table>`;}
+   <p class="small mut">Sortuję po bilansie: ile obrażeń zadasz w walce 1 na 1, zanim padniesz (obrażenia × przeżywalność). Tytuły, których nie ma już w grze, ukryj krzyżykiem.${hidden.length?` <button class="g" data-tshow>${DS.tShowHid?'Schowaj ukryte':'Pokaż ukryte ('+hidden.length+')'}</button>`:''}</p>
+   <table class="rnt"><thead><tr><th>Tytuł</th><th>Efekty</th><th>Bilans PvP</th><th>Obrażenia PvP</th><th>Przyjmujesz</th><th>PvE</th><th></th></tr></thead><tbody>${vis.map(x=>`<tr${cur&&x.r===cur?' style="color:var(--acc)"':DS.tHide.includes(x.r[0])?' style="opacity:.45"':''}><td>${esc(x.r[0])}</td><td class="small">${esc(gearFxText(x.r))}</td><td><b>${pc(x.bal)}</b></td><td>${pc(x.pvp)}</td><td>${x.tank?'−'+Math.round(x.tank)+'%':''}</td><td>${pc(x.pve)}</td><td>${x.r===cur?'':`<button class="x" data-thide="${esc(x.r[0])}" title="${DS.tHide.includes(x.r[0])?'Przywróć':'Nie ma w grze – ukryj'}">${DS.tHide.includes(x.r[0])?'↺':'×'}</button>`}</td></tr>`).join('')}</tbody></table>`;}
 $('#gearCard')?.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.gear){const v=t.value.trim();if(v)DS.gear[t.dataset.gear]=(GEAR_DB.find(r=>r[1]===t.dataset.gear&&r[0].toLowerCase()===v.toLowerCase())||[v])[0];else delete DS.gear[t.dataset.gear];}
   else if(t.dataset.gearx){DS.gearX[t.dataset.gearx]=+String(t.value).replace(',','.')||0;}
@@ -3111,7 +3117,10 @@ $('#gearCard')?.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.pdebx){DS.pdeb.other=+t.value||0;}
   else if(t.dataset.dm){const [o,k]=t.dataset.dm.split('.');(o==='me'?DS.me:DS.tgt)[k]=+String(t.value).replace(',','.')||0;}
   else return;dsave();renderDmg();});
-$('#gearCard')?.addEventListener('click',e=>{if(e.target.id==='gearUse'){const r2=gearRow('w2',DS.gear.w2),v2=r2?gearStats(r2,DS.me).resDown||0:(+DS.me.resDown2||0);DS.me.resDown=gearTotalRes().s-v2;DS.me.resDown2=v2;dsave();renderDmg();}});
+$('#gearCard')?.addEventListener('click',e=>{const tt=e.target;
+  if(tt.dataset.thide!=null){DS.tHide??=[];const n=tt.dataset.thide,i=DS.tHide.indexOf(n);if(i<0)DS.tHide.push(n);else DS.tHide.splice(i,1);dsave();renderTitles();return;}
+  if(tt.dataset.tshow!=null){DS.tShowHid=!DS.tShowHid;dsave();renderTitles();return;}
+  if(e.target.id==='gearUse'){const r2=gearRow('w2',DS.gear.w2),v2=r2?gearStats(r2,DS.me).resDown||0:(+DS.me.resDown2||0);DS.me.resDown=gearTotalRes().s-v2;DS.me.resDown2=v2;dsave();renderDmg();}});
 
 /* ===================== NAWIGACJA ===================== */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
