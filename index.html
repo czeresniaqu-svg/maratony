@@ -2905,6 +2905,7 @@ function dmgParse(text,elOv){const t=text.replace(/[’‘`]/g,"'").replace(/[|\
   let m=flat.match(/attack\s*:\s*(\d{2,5})\s*[~\-–]\s*(\d{2,5})(?:\s*\(\s*\+?\s*(\d{1,4})\s*%\s*\))?/);
   if(m){o.min=+m[1];o.max=+m[2];if(m[3])o.upPct=+m[3];
     const n=t.split('\n').find(l=>/\+\s?\d{1,2}\s*$/.test(l)&&!/:\s*\d/.test(l));const u=n&&n.match(/\+\s?(\d{1,2})\s*$/);if(u&&+u[1]<=15)o.up=+u[1];}
+  {const wt=flat.match(/\b(token|gauntlet|crossbow|dagger|gun|wand|staff|sword|bow)\b/);if(wt&&o.min)o.wt=wt[1];}
   m=flat.match(/(\d+)\s*%\s*chance\s*of\s*(\d+)\s*%?\s*critical/);if(m){o.critCh=+m[1];o.critDmg=+m[2];}
   m=flat.match(/soft damage with a probability of (\d+)\s*%\s*by\s*(\d+)\s*%/);if(m){o.softCh=+m[1];o.softDmg=+m[2];}
   sum(/reduces the enemy'?s elemental resistances? by (\d+)/g,'resDown');
@@ -2988,14 +2989,23 @@ function dmgCtl(it){const h=+DS.cmp.hps||1,res=1-(+DS.cmp.dres||0)/100;const [me
   const rF=1/(1+cc*cd)*(ty===2?0.8:1);   // bez krytyków przeciwnik traci średni zysk z krytyka
   const taken=(1-uS)*(1-uF*(1-rF));   // przeciwnik = lustro Twoich statystyk
   return {uS,uF,aRed:uF*(1-rF),bal:1/taken};}
+// max roll bazówki broni A10 R8 (max ataku): [główna, dodatkowa] wg typu ataku; wręcz: miecz / kusza (MA: rękawica / token 1845)
+const MAXROLL={0:[1845,1745],1:[1745,1495],2:[1845,1745]};
+const maxRoll=(sec,txt)=>{const t=String(txt||'').toLowerCase();if(/token|gauntlet/.test(t))return 1845;if(/crossbow/.test(t))return 1745;if(/dagger/.test(t))return 1495;if(/\bgun\b/.test(t))return 1745;
+  return MAXROLL[+DS.me.type||0]?.[sec?1:0]||null;};
+function rollNote(W,sec){const mx=+W?.max;if(!mx)return '';const R=maxRoll(sec,W.wt);if(!R||mx<R*0.8||mx>R+5)return '';const d=R-mx;
+  return d<=0?`<div class="small" style="width:100%">Bazówka: max roll (${R}).</div>`:mx<R*0.97?`<div class="small" style="width:100%;color:var(--bad)"><b>Niska bazówka: ${mx} z ${R} (−${d}).</b> Nawet po zmianie eq trzeba ją przerollować.</div>`
+    :`<div class="small mut" style="width:100%">Bazówka: ${mx} z ${R} (−${d}).</div>`;}
 // porównanie: zamień „stary” przedmiot na „nowy”
 function dmgCompare(mode){const o=DS.cmp.old||{},n=DS.cmp.neu||{};if(!Object.keys(n).length)return null;
-  const isW=('min' in n)||('min' in o);const [me,w]=dmgEff(DS.me);const b=dmgCalc(me,w,dmgTarget(me,mode)).E;
+  const isW=('min' in n)||('min' in o);const [me,w0]=dmgEff(DS.me);const sec=+DS.me.useSec===1;
+  const roll=(W)=>{if(!DS.cmp.maxRoll||!isW)return W;const R=maxRoll(sec);if(!R||!+W.max)return W;const wd=(+W.max)-(+W.min||0);return {...W,max:R,min:R-wd};};
+  const w=roll(w0);const b=dmgCalc(me,w,dmgTarget(me,mode)).E;
   const m2={...me},w2={...w};
   for(const [k] of DMG_FIELDS){
     if(DMG_WK.includes(k)){if(isW&&n[k]!==undefined)w2[k]=+n[k]||0;else if(isW&&k==='upPct')delete w2.upPct;continue;}
     const dv=(+n[k]||0)-(+o[k]||0);if(dv)m2[k]=(+m2[k]||0)+dv;}
-  const a=dmgCalc(m2,w2,dmgTarget(m2,mode)).E;return b>0?(a/b-1)*100:null;}
+  const a=dmgCalc(m2,roll(w2),dmgTarget(m2,mode)).E;return b>0?(a/b-1)*100:null;}
 async function dmgOcr(file,which){if(!file)return;const st=which==='eq'?$('#dmEqStatus'):$('#dmStatus');st.textContent='Wczytuję moduł OCR…';
   try{const url=URL.createObjectURL(file);const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=url;});
     const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:which==='eq'?'3':'6'});st.textContent='Odczytuję tekst…';
@@ -3023,7 +3033,7 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc
     inp('me','aap','Overall Attack %',50),inp('me','pve','PvE %',50),inp('me','race','vs High-Level %',50),inp('me','pvp','PvP %',50),
     inp('me','pvpDefDown','−obrona w PvP %',50),inp('me','pvpResDown','−odporności w PvP',50),inp('me','flat','Atak spoza okna P',60),inp('me','morale','Morale',50),
     `<span class="small" style="width:100%;margin-top:4px">Punkty SP, na którym bijesz (z SL i perfekcją), żeby przeliczyć tytuły i trofea z „+punkty SP”:</span>`,inp('me','spA','atak',45),inp('me','spD','obrona',45),inp('me','spE','żywioł',45),inp('me','spH','HP/MP',45)].join('');
-  $('#dmWpn').innerHTML=[inp('wpn','min','Atak broni min',70),inp('wpn','max','max',70),inp('wpn','up','Ulepszenie +',40),inp('wpn','upPct','Bonus ulepszenia % (z opisu)',55)].join('')+`<div style="width:100%;margin-top:8px"><span class="small">Bijesz z broni:</span> <button class="g${+me.useSec?'':' on'}" data-dmsec="0">głównej</button><button class="g${+me.useSec?' on':''}" data-dmsec="1">dodatkowej</button>
+  $('#dmWpn').innerHTML=[inp('wpn','min','Atak broni min',70),inp('wpn','max','max',70),inp('wpn','up','Ulepszenie +',40),inp('wpn','upPct','Bonus ulepszenia % (z opisu)',55)].join('')+rollNote(w,false)+rollNote(DS.w2s,true)+`<div style="width:100%;margin-top:8px"><span class="small">Bijesz z broni:</span> <button class="g${+me.useSec?'':' on'}" data-dmsec="0">głównej</button><button class="g${+me.useSec?' on':''}" data-dmsec="1">dodatkowej</button>
       <span class="small mut">Są SP, na których bije broń dodatkowa, a główna tylko wspiera SL-ami i runami. Liczy się shell broni, z której bijesz. Pomarańczowe efekty obu broni dodają się zawsze.</span></div>`+
     `<div class="small" style="width:100%;margin-top:4px"><b>Broń dodatkowa</b></div>`+[inp2('min','Atak min',65),inp2('max','max',65),inp2('up','Ulepszenie +',40),inp2('upPct','Bonus ulepszenia %',50),
       inp('me','atk2Min','Atak z okna P (2. linia) min',65),inp('me','atk2Max','max',65),inp('me','crit2Ch','kryt. %',45),inp('me','crit2Dmg','obr. kryt. %',50)].join('')+
@@ -3053,7 +3063,9 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc
   $('#dmGain').innerHTML=`<table class="rnt"><thead><tr><th>Ulepszenie</th><th>PvE${t.mode==='pve'?' ('+esc(tg.name||'')+')':''}</th><th>PvP</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.lab}</td><td>${pct(x.pve)}</td><td>${pct(x.pvp)}</td></tr>`).join('')}</tbody></table>`;
   // porównywarka
   const fl=(which)=>{const o=DS.cmp[which]||{};return DMG_FIELDS.map(([k,lab])=>`<label class="small">${lab} <input data-dmc="${which}.${k}" value="${o[k]??''}" style="width:60px"></label>`).join('');};
-  $('#dmOld').innerHTML=fl('old');$('#dmNew').innerHTML=fl('neu');
+  {const sec=+me.useSec===1,cur=sec?(DS.w2s||{}):w;
+   $('#dmOld').innerHTML=fl('old')+rollNote(DS.cmp.old?.max?DS.cmp.old:cur,sec);$('#dmNew').innerHTML=fl('neu')+rollNote(DS.cmp.neu,sec)+
+     `<label class="small" style="width:100%"><input type="checkbox" id="dmMaxRoll"${DS.cmp.maxRoll?' checked':''}> porównaj tak, jakby obie bronie miały bazówkę na max rollu</label>`;}
   const cP=dmgCompare('pve'),cV=dmgCompare('pvp'),price=parsePrice(DS.cmp.price);
   const cO=dmgCtl(DS.cmp.old||{}),cN=dmgCtl(DS.cmp.neu||{}),pc0=v=>Math.round(v*100)+'%';
   const ctlTxt=c=>`stun ${pc0(c.uS)} czasu, Fatal Bleeding (bez krytyków) ${pc0(c.uF)} czasu, czyli −${pc0(c.aRed)} jego obrażeń`;
@@ -3071,6 +3083,7 @@ $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.dm){const [o,k]=t.dataset.dm.split('.');if(k==='elShare')DS.me.calMon=+DS.tgt.mon;const obj=o==='me'?DS.me:o==='wpn'?DS.wpn:DS.tgt;if(t.value==='')delete obj[k];else obj[k]=+String(t.value).replace(',','.')||0;}
   else if(t.dataset.dmc){const [o,k]=t.dataset.dmc.split('.');DS.cmp[o]??={};if(t.value==='')delete DS.cmp[o][k];else DS.cmp[o][k]=+String(t.value).replace(',','.');}
   else if(t.id==='dmPrice')DS.cmp.price=t.value;
+  else if(t.id==='dmMaxRoll')DS.cmp.maxRoll=t.checked;
   else if(t.dataset.dmcx)DS.cmp[t.dataset.dmcx]=+String(t.value).replace(',','.')||0;
   else if(t.id==='dmFileOld'||t.id==='dmFileNew'||t.id==='dmFileEq'){dmgOcr(t.files[0],t.id==='dmFileOld'?'old':t.id==='dmFileNew'?'neu':'eq');t.value='';return;}
   else return;dsave();renderDmg();});
