@@ -2899,8 +2899,8 @@ function dmgGain(delta,mode){const [me,w]=dmgEff(DS.me),tg=dmgTarget(me,mode),b=
   const [m2,w2]=dmgWith(me,w,d);const a=dmgCalc(m2,w2,dmgTarget(m2,mode)).E;return b>0?(a/b-1)*100:null;}
 // odczyt opisu przedmiotu (broń z shellem, biżuteria). Biżuteria i shell w opisie: sumuję wszystkie wystąpienia.
 const DMG_ELN={fire:1,water:2,light:3,shadow:4,dark:4};
-function dmgParse(text){const t=text.replace(/[’‘`]/g,"'").replace(/[|\[\]{}]/g,' ').replace(/\s*\n\s*/g,'\n'),low=t.toLowerCase(),o={};
-  const flat=low.replace(/\n/g,' ').replace(/\s+/g,' ');
+function dmgParse(text,elOv){const t=text.replace(/[’‘`]/g,"'").replace(/[|\[\]{}]/g,' ').replace(/\s*\n\s*/g,'\n'),low=t.toLowerCase(),o={};
+  const flat=low.replace(/\n/g,' ').replace(/\s+/g,' ').replace(/(?<![~\-–]\s*)\b(\d+)\s*(%?)\s*\(\s*\+\s*(\d+)\s*%?\s*(?:\)|(?=\s|$))/g,(x,a,p,b)=>(+a + +b)+p);   // shell: 13%(+4%) = 17%, 147(+160) = 307 (bez ataku broni „1765 (+220%)”)
   const sum=(re,k)=>{let s=0,n=0;for(const m of flat.matchAll(re)){s+=+m[1];n++;}if(n)o[k]=(o[k]||0)+s;};
   let m=flat.match(/attack\s*:\s*(\d{2,5})\s*[~\-–]\s*(\d{2,5})(?:\s*\(\s*\+?\s*(\d{1,4})\s*%\s*\))?/);
   if(m){o.min=+m[1];o.max=+m[2];if(m[3])o.upPct=+m[3];
@@ -2909,7 +2909,8 @@ function dmgParse(text){const t=text.replace(/[’‘`]/g,"'").replace(/[|\[\]{}
   m=flat.match(/soft damage with a probability of (\d+)\s*%\s*by\s*(\d+)\s*%/);if(m){o.softCh=+m[1];o.softDmg=+m[2];}
   sum(/reduces the enemy'?s elemental resistances? by (\d+)/g,'resDown');
   sum(/all elements? (?:are|is) increased by (\d+)/g,'elPow');
-  sum(/increase (?:fire|water|light|shadow|dark)\w* element\s*:?\s*(\d+)/g,'elPow');
+  {const myEl=+(elOv??DS.me.el)||0;for(const x of flat.matchAll(/increase (fire|water|light|shadow|dark)\w* element\s*:?\s*(\d+)/g))if(!myEl||DMG_ELN[x[1]]===myEl)o.elPow=(o.elPow||0)+ +x[2];
+    for(const x of flat.matchAll(/opponent'?s (fire|water|light|shadow|dark) resistance reduced in pvp\s*:?\s*(\d+)/g))if(!myEl||DMG_ELN[x[1]]===myEl)o.pvpResDown=(o.pvpResDown||0)+ +x[2];}
   sum(/all attacks? (?:are|is) increased by (\d+)\s*%/g,'aap');
   sum(/overall attack\s*:?\s*(\d+)\s*%/g,'aap');
   sum(/all attacks? (?:are|is) increased by (\d+)(?!\d|\s*%)/g,'flat');
@@ -2924,6 +2925,9 @@ function dmgParse(text){const t=text.replace(/[’‘`]/g,"'").replace(/[|\[\]{}
   const mage=/concentration|mage only|wand|staff/.test(flat)||+DS.me.type===2;
   for(const x of flat.matchAll(/(\(except sticks?\)\s*)?\w?-?\s*increased critical damage\s*:?\s*(\d+)/g))if(!(x[1]&&mage))o.critDmg=(o.critDmg||0)+ +x[2];
   sum(/critical damage dealt is increased by (\d+)/g,'critDmg');
+  // kontrola z shella: blackout = stun 5 s (każdy poziom), krwawienie: poziom 1–4 (minor / zwykłe / heavy / fatal)
+  sum(/(?:slight |deadly |fatal )?blackout\s*:?\s*(\d+)\s*%/g,'stun');
+  for(const x of flat.matchAll(/(minor |heavy |fatal )?bleeding\s*:?\s*(\d+)\s*%/g)){const lv={'minor ':1,'heavy ':3,'fatal ':4}[x[1]||'']||2;o['bl'+lv]=(o['bl'+lv]||0)+ +x[2];}
   return o;}
 // cały ekran: okno postaci (P) + opisy broni i biżuterii
 function dmgParseEq(text){const low=text.replace(/[’‘`]/g,"'").toLowerCase().replace(/[|\[\]{}]/g,' '),flat=low.replace(/\s+/g,' ');const me={},wpn={};
@@ -2957,8 +2961,8 @@ function dmgParseEq(text){const low=text.replace(/[’‘`]/g,"'").toLowerCase()
     else g.sec=!!(+DS.wpn.min&&g.min!==+DS.wpn.min&&!pl.length&&segs.length===1);}
   if(segs.length>1&&segs.every(g=>!g.sec))segs.slice(1).forEach(g=>g.sec=true);
   const sec=segs.find(g=>g.sec);let rest=flat;if(sec)rest=flat.slice(0,sec.st)+' '+flat.slice(sec.en);
-  const it=dmgParse(sec?rest:text);if(sec&&segs.some(g=>!g.sec)){const u=dmgParse(text).up;if(u!=null)it.up=u;}
-  if(sec){const o=dmgParse(sec.txt);me.resDown2=o.resDown||0;me.elPow2=0;for(const x of sec.txt.matchAll(/all elements? (?:are|is) increased by (\d+)/g))me.elPow2+=+x[1];
+  const it=dmgParse(sec?rest:text,me.el);if(sec&&segs.some(g=>!g.sec)){const u=dmgParse(text,me.el).up;if(u!=null)it.up=u;}
+  if(sec){const o=dmgParse(sec.txt,me.el);me.resDown2=o.resDown||0;me.elPow2=0;for(const x of sec.txt.matchAll(/all elements? (?:are|is) increased by (\d+)/g))me.elPow2+=+x[1];
     me.soft2Ch=o.softCh||0;me.soft2Dmg=o.softDmg||0;
     const ups=[...flat.matchAll(/attack\s*level\s*\+\s*(\d{1,2})/g)];wpn.sec={min:sec.min,max:sec.max};if(o.upPct!=null)wpn.sec.upPct=o.upPct;if(ups[1])wpn.sec.up=+ups[1][1];
     wpn.sh2=shellStats(sec.txt,false);}
@@ -2972,8 +2976,18 @@ function dmgParseEq(text){const low=text.replace(/[’‘`]/g,"'").toLowerCase()
   if(wpn.sec){DS.w2s={...(DS.w2s||{}),...wpn.sec};delete wpn.sec;}if(wpn.sh1){DS.sh1=wpn.sh1;delete wpn.sh1;}if(wpn.sh2){DS.sh2=wpn.sh2;delete wpn.sh2;}
   return {me,wpn};}
 const DMG_FIELDS=[['min','atak min'],['max','atak max'],['up','ulepszenie +'],['upPct','bonus ulep. %'],['critCh','szansa kryt. %'],['critDmg','obr. kryt. %'],['softCh','szansa soft %'],['softDmg','soft %'],
-  ['elPow','moc żywiołu'],['fairy','wróżka %'],['resDown','−odporność celu'],['aap','ataki %'],['pve','PvE %'],['race','vs High-Level %'],['pvp','PvP %'],['flat','atak +'],['pvpDefDown','−obrona PvP %'],['pvpResDown','−odp. PvP']];
+  ['elPow','moc żywiołu'],['fairy','wróżka %'],['resDown','−odporność celu'],['aap','ataki %'],['pve','PvE %'],['race','vs High-Level %'],['pvp','PvP %'],['flat','atak +'],['pvpDefDown','−obrona PvP %'],['pvpResDown','−odp. PvP'],
+  ['stun','stun (blackout) %'],['bl4','fatal bleeding %']];
 const DMG_WK=['min','max','up','upPct'];
+// kontrola w PvP: stun 5 s (przeciwnik nie bije), krwawienie (karty 189–192: ataki −k×poziom, HP −k×poziom co 2 s)
+// Fatal Bleeding (karta 82): 7 s bez krytyków i magiczne ataki −20%. Pozostałe krwawienia z shella praktycznie nic nie dają (pomijam).
+const upt=(p,d,h)=>{const x=p*h*d;return x/(1+x);};   // część czasu z efektem, bez odświeżania w trakcie
+function dmgCtl(it){const h=+DS.cmp.hps||1,res=1-(+DS.cmp.dres||0)/100;const [me,w]=dmgEff(DS.me);const tg=dmgTarget(me,'pvp');const E=dmgCalc(me,w,tg).E;
+  const uS=upt((+it.stun||0)/100*res,5,h),uF=upt((+it.bl4||0)/100*res,7,h);
+  const ty=DS.def?.eType??(+me.type||0),cc=Math.min(100,DS.cmp.eCc??30)/100,cd=(DS.cmp.eCd??200)/100;
+  const rF=1/(1+cc*cd)*(ty===2?0.8:1);   // bez krytyków przeciwnik traci średni zysk z krytyka
+  const taken=(1-uS)*(1-uF*(1-rF));   // przeciwnik = lustro Twoich statystyk
+  return {uS,uF,aRed:uF*(1-rF),bal:1/taken};}
 // porównanie: zamień „stary” przedmiot na „nowy”
 function dmgCompare(mode){const o=DS.cmp.old||{},n=DS.cmp.neu||{};if(!Object.keys(n).length)return null;
   const isW=('min' in n)||('min' in o);const [me,w]=dmgEff(DS.me);const b=dmgCalc(me,w,dmgTarget(me,mode)).E;
@@ -2992,7 +3006,9 @@ async function dmgOcr(file,which){if(!file)return;const st=which==='eq'?$('#dmEq
       const miss=[];if(!r.me.atkMin&&!r.wpn.min&&r.me.resDown2==null&&!Object.keys(gm).length)miss.push('ataku z okna P ani opisu broni');if(r.me.resDown2!=null)miss.length=0;
       st.innerHTML=`Odczytano ${Object.keys(r.me).length+Object.keys(r.wpn).length} wartości.${r.me.resDown2!=null?' Broń dodatkowa: liczę tylko pomarańczowe efekty (−'+r.me.resDown2+' odporności, +'+r.me.elPow2+' żywiołów, soft '+r.me.soft2Ch+'% o '+r.me.soft2Dmg+'%).':''}${miss.length?' <span style="color:var(--bad)">Nie znalazłem '+miss.join(' ani ')+'.</span>':''} ${Object.keys(gm).length?' Rozpoznane przedmioty: '+esc(Object.values(gm).join(', '))+'.':''} Sprawdź pola poniżej. Runy, SP i pet dopisz ręcznie, bo nie ma ich w tych oknach.`;
       $('#dmEqText').textContent=data.text.trim();}
-    else{const r=dmgParse(data.text);DS.cmp[which]=r;dsave();
+    else{let txt=data.text;const parts=await ocrWindows(prepImage(img));if(parts.length>1){await w.setParameters({tessedit_pageseg_mode:'6'});txt='';
+        for(const c of parts){st.textContent='Odczytuję okno '+(parts.indexOf(c)+1)+' z '+parts.length+'…';txt+=(await w.recognize(c)).data.text+'\n';}}
+      const r=dmgParse(txt);DS.cmp[which]=r;dsave();data.text=txt;
       st.textContent=`Odczytano ${Object.keys(r).length} wartości (${which==='old'?'Twój przedmiot':'nowy przedmiot'}). Sprawdź i popraw poniżej.`;$('#dmText').textContent=data.text.trim();}
     renderDmg();
   }catch(e){st.innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> – możesz wpisać wartości ręcznie.';}}
@@ -3039,9 +3055,14 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc
   const fl=(which)=>{const o=DS.cmp[which]||{};return DMG_FIELDS.map(([k,lab])=>`<label class="small">${lab} <input data-dmc="${which}.${k}" value="${o[k]??''}" style="width:60px"></label>`).join('');};
   $('#dmOld').innerHTML=fl('old');$('#dmNew').innerHTML=fl('neu');
   const cP=dmgCompare('pve'),cV=dmgCompare('pvp'),price=parsePrice(DS.cmp.price);
+  const cO=dmgCtl(DS.cmp.old||{}),cN=dmgCtl(DS.cmp.neu||{}),pc0=v=>Math.round(v*100)+'%';
+  const ctlTxt=c=>`stun ${pc0(c.uS)} czasu, Fatal Bleeding (bez krytyków) ${pc0(c.uF)} czasu, czyli −${pc0(c.aRed)} jego obrażeń`;
+  const ctl=(cO.bal!==1||cN.bal!==1)&&cV!=null?`<div style="margin-top:6px"><b>PvP z kontrolą: ${pct(((1+cV/100)*cN.bal/cO.bal-1)*100)}</b> <span class="small mut">(obrażenia × przeżywalność, jak bilans tytułów)</span>
+    <div class="small">Twój: ${ctlTxt(cO)}<br>Nowy: ${ctlTxt(cN)}</div>
+    <div class="small mut">Zakładam <input data-dmcx="hps" value="${DS.cmp.hps??1}" style="width:40px"> trafień na sekundę i <input data-dmcx="dres" value="${DS.cmp.dres??0}" style="width:40px">% szansy przeciwnika na odporność na debuff. Krytyk przeciwnika: <input data-dmcx="eCc" value="${DS.cmp.eCc??30}" style="width:40px">% szansy, <input data-dmcx="eCd" value="${DS.cmp.eCd??200}" style="width:45px">% obrażeń. Stun trwa 5 s i nie odświeża się w trakcie. Fatal Bleeding: 7 s bez krytyków, a magowi tnie magiczne ataki o 20%. Inne krwawienia pomijam. Typ ataku przeciwnika bierzesz z karty „Twoja obrona”.</div></div>`:'';
   const per=DMG_MONS.map(m=>{const keep=t.mon;t.mon=m[12];const v=dmgCompare('pve');t.mon=keep;return `${esc(m[1])} ${pct(v)}`;}).join(' · ');
   $('#dmCmp').innerHTML=cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
-    `<div class="rv ${cP>0.5?'rv-ok':cP<-0.5?'rv-bad':''}"><b>${pct(cP)} obrażeń w PvE</b><div class="small mut">${per} · PvP ${pct(cV)}</div><div style="margin-top:4px">${price&&cP>0?`Za 1% obrażeń w PvE płacisz ~${fmtKK(price/cP)}.`:'Wpisz cenę, a policzę koszt za 1% obrażeń.'} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
+    `<div class="rv ${cP>0.5?'rv-ok':cP<-0.5?'rv-bad':''}"><b>${pct(cP)} obrażeń w PvE</b><div class="small mut">${per} · PvP ${pct(cV)}</div>${ctl}<div style="margin-top:4px">${price&&cP>0?`Za 1% obrażeń w PvE płacisz ~${fmtKK(price/cP)}.`:'Wpisz cenę, a policzę koszt za 1% obrażeń.'} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
   $('#dmPrice').value=DS.cmp.price||'';renderGear();renderDef();}
 $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.dmdeb){DS.tgt.deb[t.dataset.dmdeb]=t.checked;}
@@ -3050,6 +3071,7 @@ $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.dm){const [o,k]=t.dataset.dm.split('.');if(k==='elShare')DS.me.calMon=+DS.tgt.mon;const obj=o==='me'?DS.me:o==='wpn'?DS.wpn:DS.tgt;if(t.value==='')delete obj[k];else obj[k]=+String(t.value).replace(',','.')||0;}
   else if(t.dataset.dmc){const [o,k]=t.dataset.dmc.split('.');DS.cmp[o]??={};if(t.value==='')delete DS.cmp[o][k];else DS.cmp[o][k]=+String(t.value).replace(',','.');}
   else if(t.id==='dmPrice')DS.cmp.price=t.value;
+  else if(t.dataset.dmcx)DS.cmp[t.dataset.dmcx]=+String(t.value).replace(',','.')||0;
   else if(t.id==='dmFileOld'||t.id==='dmFileNew'||t.id==='dmFileEq'){dmgOcr(t.files[0],t.id==='dmFileOld'?'old':t.id==='dmFileNew'?'neu':'eq');t.value='';return;}
   else return;dsave();renderDmg();});
 $('#dmg')?.addEventListener('click',e=>{const t=e.target;if(t.dataset.dmmode){DS.tgt.mode=t.dataset.dmmode;dsave();renderDmg();}
@@ -3161,7 +3183,7 @@ const DEF_EL=['ogień','woda','światło','cień'];
 // screen z kilkoma oknami obok siebie: tnę po nagłówkach „Information…”, każde okno czytam osobno
 async function ocrWindows(canvas){const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:'11'});
   const {data}=await w.recognize(canvas,{},{blocks:true,text:true});const hd=[];
-  for(const b of data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const x of l.words)if(/^informat/i.test(x.text))hd.push(x.bbox.x0);
+  for(const b of data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const x of l.words)if(/^\W{0,3}informat/i.test(x.text))hd.push(x.bbox.x0);
   hd.sort((a,b)=>a-b);const xs=hd.filter((x,i)=>!i||x-hd[i-1]>canvas.width*0.08);
   if(xs.length<2)return [canvas];
   return xs.map((x,i)=>{const a=Math.max(0,x-12),b=i+1<xs.length?xs[i+1]-12:canvas.width;const c=document.createElement('canvas');c.width=b-a;c.height=canvas.height;
