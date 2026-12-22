@@ -296,7 +296,7 @@ tr.off td{opacity:.4}
   </div>
   <div class="card">
     <h2>Porównaj przedmiot</h2>
-    <p class="mut small">Wklej screen opisu swojego przedmiotu i tego, który chcesz kupić (albo wpisz wartości). Wartości z obu porównuję jako różnicę, przy broni podmieniam też atak i ulepszenie. Liczę na Twoich statystykach z kalkulatora na górze, więc najpierw wklej tam screen całego eq.</p>
+    <p class="mut small">Wklej screen opisu swojego przedmiotu i tego, który chcesz kupić (albo wpisz wartości). Wartości z obu porównuję jako różnicę, przy broni podmieniam też atak i ulepszenie. Jeśli wkleisz screen eq w kalkulatorze na górze, liczę na Twoich statystykach. Bez niego na przykładowej postaci.</p>
     <div class="rncols">
       <div><h3>Twój przedmiot</h3>
         <div id="dmDropOld" class="dropzone"><div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij i Ctrl+V" data-ph2="✔ Teraz Ctrl+V"></div><button class="g" data-clip>Wklej ze schowka</button> <input type="file" id="dmFileOld" accept="image/*"></div>
@@ -2983,7 +2983,7 @@ const DMG_WK=['min','max','up','upPct'];
 // kontrola w PvP: stun 5 s (przeciwnik nie bije), krwawienie (karty 189–192: ataki −k×poziom, HP −k×poziom co 2 s)
 // Fatal Bleeding (karta 82): 7 s bez krytyków i magiczne ataki −20%. Pozostałe krwawienia z shella praktycznie nic nie dają (pomijam).
 const upt=(p,d,h)=>{const x=p*h*d;return x/(1+x);};   // część czasu z efektem, bez odświeżania w trakcie
-function dmgCtl(it){const h=+DS.cmp.hps||1,res=1-(+DS.cmp.dres||0)/100;const [me,w]=dmgEff(DS.me);const tg=dmgTarget(me,'pvp');const E=dmgCalc(me,w,tg).E;
+function dmgCtl(it){const h=+DS.cmp.hps||1,res=1-(+DS.cmp.dres||0)/100;const [me,w]=cmpBase();const tg=dmgTarget(me,'pvp');const E=dmgCalc(me,w,tg).E;
   const uS=upt((+it.stun||0)/100*res,5,h),uF=upt((+it.bl4||0)/100*res,7,h);
   const ty=DS.def?.eType??(+me.type||0),cc=Math.min(100,DS.cmp.eCc??30)/100,cd=(DS.cmp.eCd??200)/100;
   const rF=1/(1+cc*cd)*(ty===2?0.8:1);   // bez krytyków przeciwnik traci średni zysk z krytyka
@@ -2997,15 +2997,22 @@ function rollNote(W,sec){const mx=+W?.max;if(!mx)return '';const R=maxRoll(sec,W
   return d<=0?`<div class="small" style="width:100%">Bazówka: max roll (${R}).</div>`:mx<R*0.97?`<div class="small" style="width:100%;color:var(--bad)"><b>Niska bazówka: ${mx} z ${R} (−${d}).</b> Nawet po zmianie eq trzeba ją przerollować.</div>`
     :`<div class="small mut" style="width:100%">Bazówka: ${mx} z ${R} (−${d}).</div>`;}
 // porównanie: zamień „stary” przedmiot na „nowy”
+// bez wklejonego eq: przykładowa postać (atak z okna P = bazówka + 1913, wróżka 100%), a stary przedmiot doliczony do niej w całości
+const cmpNoMe=()=>{const me=DS.me;return !(+me.atkMin>0&&+me.atkMax>0)||!(+(+me.useSec===1?(DS.w2s||{}).max:DS.wpn.max)>0);};
+function cmpBase(){if(!cmpNoMe())return dmgEff(DS.me);const o=DS.cmp.old||{},n=DS.cmp.neu||{},R=maxRoll(false)||1845;
+  const W=o.max?{min:+o.min||0,max:+o.max,up:+o.up||0,upPct:o.upPct}:n.max?{min:+n.min||0,max:+n.max,up:+n.up||0,upPct:n.upPct}:{min:R-200,max:R,up:10};
+  const me={lvl:99,type:+DS.me.type||0,el:+DS.me.el||1,fairy:100,atkMin:W.min+1913,atkMax:W.max+1913,_wMin:W.min,_wMax:W.max};
+  for(const [k] of DMG_FIELDS)if(!DMG_WK.includes(k)&&+o[k])me[k]=(+me[k]||0)+ +o[k];
+  return [me,W];}
 function dmgCompare(mode){const o=DS.cmp.old||{},n=DS.cmp.neu||{};if(!Object.keys(n).length)return null;
-  const isW=('min' in n)||('min' in o);const [me,w0]=dmgEff(DS.me);const sec=+DS.me.useSec===1;
+  const isW=('min' in n)||('min' in o);const [me,w0]=cmpBase();const sec=+DS.me.useSec===1;
   const roll=(W)=>{if(!DS.cmp.maxRoll||!isW)return W;const R=maxRoll(sec);if(!R||!+W.max)return W;const wd=(+W.max)-(+W.min||0);return {...W,max:R,min:R-wd};};
-  const w=roll(w0);const b=dmgCalc(me,w,dmgTarget(me,mode)).E;
+  const w=roll(w0);const b=dmgCalc(me,w,dmgTarget(me,mode),cmpNoMe()?1:dmgKc).E;
   const m2={...me},w2={...w};
   for(const [k] of DMG_FIELDS){
     if(DMG_WK.includes(k)){if(isW&&n[k]!==undefined)w2[k]=+n[k]||0;else if(isW&&k==='upPct')delete w2.upPct;continue;}
     const dv=(+n[k]||0)-(+o[k]||0);if(dv)m2[k]=(+m2[k]||0)+dv;}
-  const a=dmgCalc(m2,roll(w2),dmgTarget(m2,mode)).E;return b>0?(a/b-1)*100:null;}
+  const k=cmpNoMe()?1:dmgKc;const a=dmgCalc(m2,roll(w2),dmgTarget(m2,mode),k).E;return b>0?(a/b-1)*100:null;}
 async function dmgOcr(file,which){if(!file)return;const st=which==='eq'?$('#dmEqStatus'):$('#dmStatus');st.textContent='Wczytuję moduł OCR…';
   try{const url=URL.createObjectURL(file);const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=url;});
     const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:which==='eq'?'3':'6'});st.textContent='Odczytuję tekst…';
@@ -3075,9 +3082,9 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc
   const per=DMG_MONS.map(m=>{const keep=t.mon;t.mon=m[12];const v=dmgCompare('pve');t.mon=keep;return `${esc(m[1])} ${pct(v)}`;}).join(' · ');
   const cm=DS.cmp.mode==='pvp'?'pvp':'pve',v=cm==='pvp'?cV:cP,ML=cm==='pvp'?'PvP':'PvE';
   const sw=`<div style="margin-bottom:6px"><button class="g${cm==='pve'?' on':''}" data-dmcmode="pve">PvE</button><button class="g${cm==='pvp'?' on':''}" data-dmcmode="pvp">PvP</button></div>`;
-  const noMe=!(+me.atkMin>0&&+me.atkMax>0)||!(+(+me.useSec===1?(DS.w2s||{}).max:w.max)>0);
-  $('#dmCmp').innerHTML=noMe?'<span class="small" style="color:var(--bad)">Najpierw uzupełnij swoje staty w kalkulatorze na górze: atak z okna P i atak broni (najprościej wklej screen całego eq). Bez nich porównanie liczy obrażenia od zera i wychodzą bzdury.</span>':cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
-    sw+`<div class="rv ${v>0.5?'rv-ok':v<-0.5?'rv-bad':''}"><b>${pct(v)} obrażeń w ${ML}</b><div class="small mut">${cm==='pvp'?'PvE: '+per:per+' · PvP '+pct(cV)}</div>${cm==='pvp'?ctl:''}<div style="margin-top:4px">${!price?'Wpisz cenę, a policzę koszt za 1% obrażeń.':v>0?`Za 1% obrażeń w ${ML} płacisz ~${fmtKK(price/v)}.`:v==null?'':`W ${ML} ten przedmiot nic nie dodaje, więc kosztu za 1% nie liczę.`} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
+  const noMe=cmpNoMe();
+  $('#dmCmp').innerHTML=cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
+    (noMe?`<div class="small mut" style="margin-bottom:6px">Liczę na przykładowej postaci: atak z okna P = bazówka + ~1900, wróżka 100%, ${['wręcz','dystans','magia'][+DS.me.type||0]}, żywioł ${DMG_EL[+DS.me.el||1]||''}. Typ ataku i żywioł zmienisz w kalkulatorze na górze. Z wklejonym eq wynik będzie dokładniejszy.</div>`:'')+sw+`<div class="rv ${v>0.5?'rv-ok':v<-0.5?'rv-bad':''}"><b>${pct(v)} obrażeń w ${ML}</b><div class="small mut">${cm==='pvp'?'PvE: '+per:per+' · PvP '+pct(cV)}</div>${cm==='pvp'?ctl:''}<div style="margin-top:4px">${!price?'Wpisz cenę, a policzę koszt za 1% obrażeń.':v>0?`Za 1% obrażeń w ${ML} płacisz ~${fmtKK(price/v)}.`:v==null?'':`W ${ML} ten przedmiot nic nie dodaje, więc kosztu za 1% nie liczę.`} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
   $('#dmPrice').value=DS.cmp.price||'';renderGear();renderDef();}
 $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.dmdeb){DS.tgt.deb[t.dataset.dmdeb]=t.checked;}
