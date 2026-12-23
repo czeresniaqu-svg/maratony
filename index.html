@@ -32,7 +32,7 @@ main{padding:24px;max-width:1320px;margin:auto}
 .rv{padding:12px 16px;border-left:4px solid var(--line2);background:var(--pan2)}.rv>b{display:block;font:700 26px/1.1 var(--fc);letter-spacing:1px;margin-bottom:4px}
 .rnt{margin-top:10px;font-size:13px}.rnt td,.rnt th{padding:3px 10px;text-align:right}.rnt td:first-child,.rnt th:first-child{text-align:left}.rncost{line-height:1.8}
 .rv-ok{border-left-color:var(--ok)}.rv-ok>b{color:var(--ok)}.rv-mid{border-left-color:var(--acc)}.rv-mid>b{color:var(--acc)}.rv-bad{border-left-color:var(--bad)}.rv-bad>b{color:var(--bad)}
-[data-rnkind].on,[data-dmmode].on,[data-dmsec].on,[data-drcat].on,[data-dmcmode].on{border-color:var(--acc);color:var(--acc)}
+[data-rnkind].on,[data-dmmode].on,[data-dmsec].on,[data-drcat].on,[data-dmcmode].on,[data-vs].on{border-color:var(--acc);color:var(--acc)}
 .gslot{min-width:250px;flex:1 1 250px}
 .dmdeb{display:flex;flex-wrap:wrap;gap:4px 14px;width:100%;margin-top:4px}
 
@@ -281,6 +281,13 @@ tr.off td{opacity:.4}
     <h3>Trofea</h3><div id="gearTroph"></div>
     <h3>Tytuły</h3><div id="gearTitles"></div>
   </div>
+  <div class="card" id="vsCard">
+    <h2>Co założyć, żeby jak najmniej dostawać</h2>
+    <p class="mut small">Wybierz, kto Cię bije. Lista pokazuje najlepsze przedmioty z wiki w każdym slocie. Twoje eq nie jest tu potrzebne.</p>
+    <div class="row" id="vsPick"></div>
+    <div id="vsOut" style="margin-top:8px"></div>
+    <details style="margin-top:8px"><summary>Pełna rozpiska według rodzaju redukcji</summary><div id="drList" style="margin-top:8px"></div></details>
+  </div>
   <div class="card" id="defCard">
     <h2>Twoja obrona: rękawice i buty pod żywioł</h2>
     <p class="mut small">Wklej screen opisów rękawic i butów z odpornościami (kilka okien obok siebie też zadziała). Zaznacz, co masz teraz założone. Policzę, co założyć na każdy żywioł przeciwnika i o ile mniej obrażeń przyjmiesz.</p>
@@ -291,8 +298,6 @@ tr.off td{opacity:.4}
     <div id="defItems" style="margin-top:6px"></div>
     <h3>Przeciwnik</h3><div class="row" id="defEnemy"></div>
     <div id="defOut" style="margin-top:8px"></div>
-    <h3>Kostiumy, skrzydła i reszta: redukcja obrażeń</h3><div id="defSlots"></div>
-    <h3>Rozpiska: przedmioty z redukcją obrażeń</h3><div id="drList"></div>
   </div>
   <div class="card">
     <h2>Porównaj przedmiot</h2>
@@ -303,11 +308,12 @@ tr.off td{opacity:.4}
         <div class="row" id="dmOld" style="margin-top:6px"></div><button class="g" id="dmUseCur">Weź moją broń z góry</button> <button class="g" data-dmclr="old">Wyczyść</button></div>
       <div><h3>Nowy przedmiot</h3>
         <div id="dmDropNew" class="dropzone"><div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij i Ctrl+V" data-ph2="✔ Teraz Ctrl+V"></div><button class="g" data-clip>Wklej ze schowka</button> <input type="file" id="dmFileNew" accept="image/*"></div>
-        <div class="row" id="dmNew" style="margin-top:6px"></div><button class="g" data-dmclr="neu">Wyczyść</button></div>
+        <div class="row" id="dmNew" style="margin-top:6px"></div><button class="b" id="dmOffAdd">Dodaj do listy ofert</button> <button class="g" data-dmclr="neu">Wyczyść</button></div>
     </div>
     <div class="row" style="margin-top:8px"><label>Cena nowego <input id="dmPrice" placeholder="np. 350kk" style="width:110px"></label></div>
     <div id="dmStatus" class="small mut"></div><details><summary class="small mut">odczytany tekst</summary><pre id="dmText" class="small mut" style="white-space:pre-wrap"></pre></details>
     <div id="dmCmp" style="margin-top:10px"></div>
+    <div id="dmOffers" style="margin-top:10px"></div>
   </div>
 </section>
 
@@ -2999,7 +3005,8 @@ function rollNote(W,sec){const mx=+W?.max;if(!mx)return '';const R=maxRoll(sec,W
 // porównanie: zamień „stary” przedmiot na „nowy”
 // bez wklejonego eq: przykładowa postać (atak z okna P = bazówka + 1913, wróżka 100%), a stary przedmiot doliczony do niej w całości
 const cmpNoMe=()=>{const me=DS.me;return !(+me.atkMin>0&&+me.atkMax>0)||!(+(+me.useSec===1?(DS.w2s||{}).max:DS.wpn.max)>0);};
-function cmpBase(){if(!cmpNoMe())return dmgEff(DS.me);const o=DS.cmp.old||{},n=DS.cmp.neu||{},R=maxRoll(false)||1845;
+let cmpRef=null;   // lista ofert: wspólny punkt odniesienia, gdy nie znam ataku obecnej broni
+function cmpBase(){if(!cmpNoMe())return dmgEff(DS.me);const o=DS.cmp.old||{},n=cmpRef||DS.cmp.neu||{},R=maxRoll(false)||1845;
   const W=o.max?{min:+o.min||0,max:+o.max,up:+o.up||0,upPct:o.upPct}:n.max?{min:+n.min||0,max:+n.max,up:+n.up||0,upPct:n.upPct}:{min:R-200,max:R,up:10};
   const me={lvl:99,type:+DS.me.type||0,el:+DS.me.el||1,fairy:100,atkMin:W.min+1913,atkMax:W.max+1913,_wMin:W.min,_wMax:W.max};
   for(const [k] of DMG_FIELDS)if(!DMG_WK.includes(k)&&+o[k])me[k]=(+me[k]||0)+ +o[k];
@@ -3013,6 +3020,18 @@ function dmgCompare(mode){const o=DS.cmp.old||{},n=DS.cmp.neu||{};if(!Object.key
     if(DMG_WK.includes(k)){if(isW&&n[k]!==undefined)w2[k]=+n[k]||0;else if(isW&&k==='upPct')delete w2.upPct;continue;}
     const dv=(+n[k]||0)-(+o[k]||0);if(dv)m2[k]=(+m2[k]||0)+dv;}
   const k=cmpNoMe()?1:dmgKc;const a=dmgCalc(m2,roll(w2),dmgTarget(m2,mode),k).E;return b>0?(a/b-1)*100:null;}
+// lista ofert z aukcji: każda względem „Twojego przedmiotu”, posortowana po wyniku albo po cenie za 1%
+function renderOffers(){const box=$('#dmOffers');if(!box)return;const L=DS.cmp.offers||[];if(!L.length){box.innerHTML='<span class="small mut">Masz kilka ofert na aukcji? Wczytaj pierwszą, kliknij „Dodaj do listy ofert” i wklej następną. Tu zobaczysz je obok siebie.</span>';return;}
+  const md=DS.cmp.mode==='pvp'?'pvp':'pve',keep=DS.cmp.neu;cmpRef=(L.find(x=>x.it.max)||{}).it||null;let R;
+  try{const c0=dmgCtl(DS.cmp.old||{}).bal;R=L.map((x,i)=>{DS.cmp.neu=x.it;const pve=dmgCompare('pve'),pvp=dmgCompare('pvp'),ctl=pvp==null?null:((1+pvp/100)*dmgCtl(x.it).bal/c0-1)*100,v=md==='pvp'?ctl:pve,pr=parsePrice(x.price);return {x,i,pve,pvp,ctl,v,pr,per:pr&&v>0?pr/v:null};});}
+  finally{DS.cmp.neu=keep;cmpRef=null;}
+  R.sort((a,b)=>(b.v??-1e9)-(a.v??-1e9));const ch=R.filter(r=>r.per).sort((a,b)=>a.per-b.per)[0],pc=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(1).replace('.',',')+'%';
+  box.innerHTML=`<h3>Oferty: ${md==='pvp'?'PvP':'PvE'}</h3><table class="rnt drl"><thead><tr><th>Oferta</th><th>Bazówka</th><th>PvE</th><th>PvP</th><th>PvP z kontrolą</th><th>Cena</th><th>Za 1%</th><th></th></tr></thead><tbody>${R.map((r,k)=>`<tr${k===0&&r.v>0?' style="font-weight:600"':''}>
+    <td><input data-dmoff="${r.i}.name" value="${esc(r.x.name)}" style="width:120px">${k===0&&r.v>0?' <span class="small" style="color:var(--acc)">najmocniejsza</span>':''}${r===ch&&k===0&&R.length>1?' ·':''}${r===ch&&R.length>1?' <span class="small" style="color:var(--acc)">najlepsza za złoto</span>':''}</td>
+    <td>${r.x.it.max?`${r.x.it.min||'?'}~${r.x.it.max}`:'<span class="small" style="color:var(--bad)">nie odczytano</span>'}</td><td>${pc(r.pve)}</td><td>${pc(r.pvp)}</td><td>${pc(r.ctl)}</td>
+    <td><input data-dmoff="${r.i}.price" value="${esc(r.x.price||'')}" placeholder="np. 350kk" style="width:80px"></td><td>${r.per?fmtKK(r.per):'—'}</td>
+    <td><button class="g" data-dmoffget="${r.i}">Pokaż</button> <button class="x" data-dmoffdel="${r.i}">×</button></td></tr>`).join('')}</tbody></table>
+    <p class="small mut">Wszystko względem „Twojego przedmiotu”.${Object.keys(DS.cmp.old||{}).length?'':' <span style="color:var(--bad)">Nie jest wczytany, więc procenty nie mówią, ile zyskasz. Kolejność ofert zostaje dobra.</span>'} Przełącznik PvE / PvP wyżej zmienia kolejność i cenę za 1%. W PvP liczę ją od wyniku z kontrolą.${DS.cmp.maxRoll?' Bazówki liczę na max rollu.':''}</p>`;}
 async function dmgOcr(file,which){if(!file)return;const st=which==='eq'?$('#dmEqStatus'):$('#dmStatus');st.textContent='Wczytuję moduł OCR…';
   try{const url=URL.createObjectURL(file);const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=url;});
     const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:which==='eq'?'3':'6'});st.textContent='Odczytuję tekst…';
@@ -3085,7 +3104,7 @@ function renderDmg(){if(!$('#dmg'))return;const me=DS.me,w=DS.wpn,t=DS.tgt;dmgKc
   const noMe=cmpNoMe();
   $('#dmCmp').innerHTML=cP==null?'<span class="mut small">Wklej albo wpisz nowy przedmiot.</span>':
     (noMe?`<div class="small mut" style="margin-bottom:6px">Liczę na przykładowej postaci: atak z okna P = bazówka + ~1900, wróżka 100%, ${['wręcz','dystans','magia'][+DS.me.type||0]}, żywioł ${DMG_EL[+DS.me.el||1]||''}. Typ ataku i żywioł zmienisz w kalkulatorze na górze. Z wklejonym eq wynik będzie dokładniejszy.</div>`:'')+sw+`<div class="rv ${v>0.5?'rv-ok':v<-0.5?'rv-bad':''}"><b>${pct(v)} obrażeń w ${ML}</b><div class="small mut">${cm==='pvp'?'PvE: '+per:per+' · PvP '+pct(cV)}</div>${cm==='pvp'?ctl:''}<div style="margin-top:4px">${!price?'Wpisz cenę, a policzę koszt za 1% obrażeń.':v>0?`Za 1% obrażeń w ${ML} płacisz ~${fmtKK(price/v)}.`:v==null?'':`W ${ML} ten przedmiot nic nie dodaje, więc kosztu za 1% nie liczę.`} Porównaj z tabelą wyżej: jeśli inne ulepszenie daje tyle samo taniej, lepiej zbierać na nie.</div></div>`;
-  $('#dmPrice').value=DS.cmp.price||'';renderGear();renderDef();}
+  $('#dmPrice').value=DS.cmp.price||'';renderOffers();renderGear();renderDef();}
 $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.dmdeb){DS.tgt.deb[t.dataset.dmdeb]=t.checked;}
   else if(t.dataset.dmw2){DS.w2s??={};if(t.value==='')delete DS.w2s[t.dataset.dmw2];else DS.w2s[t.dataset.dmw2]=+String(t.value).replace(',','.')||0;}
@@ -3093,12 +3112,17 @@ $('#dmg')?.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.dm){const [o,k]=t.dataset.dm.split('.');if(k==='elShare')DS.me.calMon=+DS.tgt.mon;const obj=o==='me'?DS.me:o==='wpn'?DS.wpn:DS.tgt;if(t.value==='')delete obj[k];else obj[k]=+String(t.value).replace(',','.')||0;}
   else if(t.dataset.dmc){const [o,k]=t.dataset.dmc.split('.');DS.cmp[o]??={};if(t.value==='')delete DS.cmp[o][k];else DS.cmp[o][k]=+String(t.value).replace(',','.');}
   else if(t.id==='dmPrice')DS.cmp.price=t.value;
+  else if(t.dataset.dmoff){const [i,k]=t.dataset.dmoff.split('.');DS.cmp.offers[+i][k]=t.value;}
   else if(t.id==='dmMaxRoll')DS.cmp.maxRoll=t.checked;
   else if(t.dataset.dmcx)DS.cmp[t.dataset.dmcx]=+String(t.value).replace(',','.')||0;
   else if(t.id==='dmFileOld'||t.id==='dmFileNew'||t.id==='dmFileEq'){dmgOcr(t.files[0],t.id==='dmFileOld'?'old':t.id==='dmFileNew'?'neu':'eq');t.value='';return;}
   else return;dsave();renderDmg();});
 $('#dmg')?.addEventListener('click',e=>{const t=e.target;if(t.dataset.dmmode){DS.tgt.mode=t.dataset.dmmode;dsave();renderDmg();}
   if(t.dataset.dmsec!=null){DS.me.useSec=+t.dataset.dmsec;dsave();renderDmg();}
+  if(t.id==='dmOffAdd'){const it=DS.cmp.neu;if(!it||!Object.keys(it).length){$('#dmStatus').textContent='Najpierw wklej albo wpisz nowy przedmiot.';return;}
+    const L=DS.cmp.offers??=[];DS.cmp.offN=(DS.cmp.offN||0)+1;L.push({name:'Oferta '+DS.cmp.offN,price:DS.cmp.price||'',it});DS.cmp.neu=null;DS.cmp.price='';dsave();renderDmg();$('#dmStatus').textContent='Dodano do listy. Możesz wkleić następną.';return;}
+  if(t.dataset.dmoffdel!=null){DS.cmp.offers.splice(+t.dataset.dmoffdel,1);if(!DS.cmp.offers.length)DS.cmp.offN=0;dsave();renderDmg();return;}
+  if(t.dataset.dmoffget!=null){const x=DS.cmp.offers[+t.dataset.dmoffget];DS.cmp.neu={...x.it};DS.cmp.price=x.price||'';dsave();renderDmg();return;}
   if(t.dataset.dmcmode){DS.cmp.mode=t.dataset.dmcmode;dsave();renderDmg();return;}
   if(t.dataset.dmclr){DS.cmp[t.dataset.dmclr]=null;dsave();renderDmg();}
   if(t.id==='dmUseCur'){const W=+DS.me.useSec?(DS.w2s||{}):DS.wpn;DS.cmp.old={min:W.min,max:W.max,up:W.up};if(W.upPct!=null)DS.cmp.old.upPct=W.upPct;dsave();renderDmg();}});
@@ -3241,7 +3265,7 @@ function defTaken(resE,e,ex){const D=DS.def,[m0,w]=dmgEff(DS.me);const m={...m0,
   const tg={def:+D.defs[ty]||0,res,up:+D.up||0,lvl:+DS.me.lvl||99,el:+DS.me.el||0,pvp:true,critAdd:-ex.critRecv,critRed:ex.critDmgRecv,mulP:1,mulE:1};
   const r=dmgCalc(m,w,tg,1),ps=r.phys+r.elem>0?r.phys/(r.phys+r.elem):0;   // PvP: bez kalibracji z bossa, żywioł wchodzi tylko poniżej 100% odporności
   return {E:r.E*ex.mAll*(1-ps*(1-ex.mPhys)),res,es:1-ps};}
-function renderDef(){if(!$("#defCard")||!DS.def)return;renderDrList();const D=DS.def;
+function renderDef(){if(!$("#defCard")||!DS.def)return;renderDrList();renderVs();const D=DS.def;
   const ni=(k,i,lab,wd)=>`<label class="small">${lab} <input data-defv="${k}.${i}" value="${(D[k]||[])[i]??''}" style="width:${wd}px"></label>`;
   $('#defBase').innerHTML=DEF_EL.map((n,i)=>ni('res',i,'Odporność: '+n+' %',50)).join('')+['wręcz','dystans','magia'].map((n,i)=>ni('defs',i,'Obrona '+n,60)).join('')+
     `<label class="small">Ulepszenie zbroi + <input data-defs="up" value="${D.up??''}" style="width:40px"></label>`;
@@ -3265,9 +3289,7 @@ function renderDef(){if(!$("#defCard")||!DS.def)return;renderDrList();const D=DS
     return `<tr><td>${n}</td><td>${best.g?esc(best.g.n):'—'} + ${best.b?esc(best.b.n):'—'}</td><td>${+D.res[e]||0}% → <b>${best.r}%</b></td><td>${Math.round(best.t.res)}%</td><td>${Math.max(0,Math.round(100-best.t.res))}%</td><td>${Math.round(now.es*100)}% → ${Math.round(best.t.es*100)}%</td><td><b>${ch<-0.05?ch.toFixed(1).replace('.',',')+'%':'bez zmian'}</b></td></tr>`;}).join('');
   $('#defOut').innerHTML=`<table class="rnt"><thead><tr><th>Przeciwnik bije</th><th>Najlepiej założyć</th><th>Twoja odporność</th><th>Po jego zbiciu</th><th>Wchodzi z żywiołu</th><th>Żywioł w obrażeniach</th><th>Przyjmujesz względem obecnego eq</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="small mut">Dla porównania: Giant Arma Destroyer to −10% przyjmowanych obrażeń, Pet Master też −10%. Jeśli podmiana rękawic i butów daje więcej, tytuł możesz zostawić pod obrażenia.</p>`;
-  renderDefSlots();}
-// najlepszy przedmiot z redukcją obrażeń w każdym slocie, osobno na każdy żywioł przeciwnika (tylko obrona)
-const DEF_SLOTS=['cb','ct','wing','mini','hat','mask','amu','fairy','title','fash','neck','ring','brac','a'];
+  }
 // rozpiska: wszystkie przedmioty z redukcją obrażeń, w podziale na żywioł / klasę przeciwnika
 const DR_CATS=[['drEl1','Od ognia'],['drEl2','Od wody'],['drEl3','Od światła'],['drEl4','Od cienia'],['drNeT0','Nieżywiołowe wręcz'],['drNeT1','Nieżywiołowe dystans'],['drNeT2','Nieżywiołowe magia'],['drNe','Nieżywiołowe (wszystkie klasy)'],
   ['dr','Wszystkie obrażenia'],['drPvp','Obrażenia w PvP'],['blk','Blok (każdy atak)'],['blkT0','Blok wręcz'],['blkT1','Blok dystans'],['blkT2','Blok magia'],['critRecv','Mniejsza szansa na krytyka'],['critDmgRecv','Mniejsze obrażenia krytyczne']];
@@ -3286,16 +3308,50 @@ function renderDrList(){if(!$('#drList'))return;const cat=DS.drCat,ch=/^(blk|drE
    <p class="small mut">W grze to efekty typu „incoming damage from fire attacks will be reduced”, „non-elemental ranged damage received is decreased”. Pogrubiony = najmocniejszy w slocie. Z jednego slotu nosisz jeden przedmiot, a redukcje z różnych slotów się mnożą: najlepsze z każdego slotu razem dają ok. <b>−${Math.round(sum*100)}%</b>${ch?' (średnio, z szansą)':''}. Lista z wiki, część przedmiotów może już nie istnieć w grze.</p>
    <table class="rnt drl"><thead><tr><th>Slot</th><th>Przedmiot</th><th>Efekt</th><th>Wersje</th></tr></thead><tbody>${vis.map(r=>`<tr${best[r.sl]===r?' style="font-weight:600"':''}><td>${GEAR_SLOTS.find(s=>s[0]===r.sl)?.[1]||r.sl}</td><td>${esc(r.n)}</td><td>${r.txt}</td><td class="small mut">${[...r.durs].join(', ')}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">brak</td></tr>'}</tbody></table>${hid.length||DS.drAll?`<button class="g" data-drall>${DS.drAll?'Pokaż po 5 na slot':'Pokaż wszystkie (+'+hid.length+')'}</button>`:''}`;}
 $('#drList')?.addEventListener('click',e=>{if(e.target.closest('[data-drall]')){DS.drAll=!DS.drAll;dsave();renderDrList();return;}const b=e.target.closest('[data-drcat]');if(!b)return;DS.drCat=b.dataset.drcat;dsave();renderDrList();});
-function renderDefSlots(){const D=DS.def,ty=D.eType??(+DS.me.type||0),eq=defEquipped();
-  const out=DEF_SLOTS.map(sl=>{const lab=GEAR_SLOTS.find(x=>x[0]===sl)[1],cur=gearRow(sl,DS.gear[sl]);
-    const cands=GEAR_DB.filter(r=>r[1]===sl&&r!==cur&&gearFx(r).some(x=>DEF_KEYS.test(x.k)));if(!cands.length)return '';
-    const cells=DEF_EL.map((n,e)=>{const ex0=defExtra(eq,e,ty),E0=defTaken(+D.res[e]||0,e,ex0).E;if(!(E0>0))return '<td>—</td>';
-      const rest=eq.filter(x=>x[1]!==sl);let best=null;
-      for(const c of cands){const ex=defExtra([...rest,[c,sl]],e,ty);const E=defTaken((+D.res[e]||0)+ex.res-ex0.res,e,ex).E;const g=(E/E0-1)*100;if(!best||g<best.g)best={c,g};}
-      return best&&best.g<-0.05?`<td><span class="small">${esc(best.c[0])}</span><br><b>${best.g.toFixed(1).replace('.',',')}%</b></td>`:'<td class="small mut">obecny jest najlepszy</td>';}).join('');
-    return `<tr${cur?'':' style="opacity:.7"'}><td>${lab}</td><td class="small">${cur?esc(cur[0]):'<span style="color:var(--bad)">nie wybrano*</span>'}</td>${cells}</tr>`;}).join('');
-  $('#defSlots').innerHTML=`<p class="small mut">Najlepszy przedmiot z bazy wiki w każdym slocie pod dany żywioł przeciwnika i o ile mniej wtedy przyjmujesz. Liczę tylko obronę, bez utraty obrażeń przy zmianie. Obecne przedmioty bierzesz z kart wyżej (sloty w „Zbijanie odporności”). Uwaga: część przedmiotów z wiki nie istnieje już w grze. * Gdy nie wybierzesz obecnego przedmiotu, liczę, jakby slot był pusty. Wtedy zysk jest zawyżony, bo odporności obecnego przedmiotu są już w oknie P.</p>
-   <table class="rnt"><thead><tr><th>Slot</th><th>Teraz</th>${DEF_EL.map(n=>`<th>vs ${n}</th>`).join('')}</tr></thead><tbody>${out}</tbody></table>`;}
+// ---- „Co założyć”: klasa i żywioł przeciwnika -> najlepsze przedmioty z wiki w każdym slocie, bez eq gracza ----
+const GEAR_CLS={"Trial Robe":8,"Cai'lander":2,"Suphi'rudin":4,"Ridy'arce":8,"Robber Gang's Golden Armour":2,"Robber Gang's Shining Armour":2,"Robber Gang's Shining Leather Armour":4,"Robber Gang's Golden Robe":8,"Robber Gang's Shining Robe":8,"Shares' Steel Helm":2,"Glacernon Leather Hat":4,"Mukraju's Circlet":8,"Honourable: Robber Gang's Golden Armour":2,"Honourable: Robber Gang's Golden Robe":8,"Sealed Heavenly Helmet":2,"Sealed Hellord Helmet":2,"Sealed Heavenly Leather Hat":4,"Sealed Hellord Leather Hat":4,"Sealed Heavenly Headband":8,"Sealed Hellord Headband":8,"Achilles' Helmet":2,"Stygian Helmet":2,"Admiral Yi's Helmet":4,"Joseon Naval Helmet":4,"Merlin's Wizard Hat":8,"Hat of Avalon":8,"Thor's Helmet":16,"Hoar Thunderer's Helmet":16};   // przedmioty tylko dla jednej klasy: 2 wojownik, 4 łucznik, 8 mag, 16 mistrz walki
+DS.vs=Object.assign({ty:0,el:0,cls:8,res:165,flat:66,pct:10,cc:30,cd:200,timed:false,hide:[]},DS.vs||{});
+const VS_SLOTS=['cb','ct','wing','mini','hat','mask','amu','fairy','title','fash','neck','ring','brac'];
+const VS_EL=['ogień','wodę','światło','cień'];
+const VS_K=3.5;   // żywioł przy odporności 0 względem zwykłych obrażeń (z eq z wróżką 100%)
+const vsBase=n=>n.replace(/ \(wariant \d+\)$/,'').trim();
+const vsPRes=(V,ex)=>(+V.res+ex.res)*(1-V.pct/100)-V.flat;
+function vsTaken(rows,V){const ex=defExtra(rows,V.el,V.ty);const cc=V.ty===2?0:Math.max(0,V.cc-ex.critRecv)/100,cd=Math.max(0,V.cd-ex.critDmgRecv)/100;
+  return ex.mAll*(ex.mPhys*(1+cc*cd)+VS_K*Math.max(0,1-vsPRes(V,ex)/100));}
+function vsCands(sl,V){const hid=new Set([...V.hide,...(sl==='title'?(DS.tHide||[]):[])]);
+  return GEAR_DB.filter(r=>r[1]===sl&&!/^zts/.test(r[0])&&!hid.has(r[0])&&(V.timed||!/\d+ days?\)/i.test(r[0]))&&(!GEAR_CLS[r[0]]||GEAR_CLS[r[0]]===V.cls));}
+function renderVs(){if(!$('#vsPick'))return;const V=DS.vs;
+  const bt=(k,v,l)=>`<button class="g${V[k]===v?' on':''}" data-vs="${k}.${v}">${l}</button>`,ni=(k,l,w)=>`<label class="small">${l} <input data-vsi="${k}" value="${V[k]}" style="width:${w}px"></label>`;
+  $('#vsPick').innerHTML=`<span class="small">Bije:</span>${bt('ty',0,'Wręcz')}${bt('ty',1,'Dystans')}${bt('ty',2,'Mag')}<span class="small" style="margin-left:10px">Żywioł:</span>${DEF_EL.map((n,i)=>bt('el',i,n)).join('')}
+    <span class="small" style="margin-left:10px">Ty grasz:</span><select data-vsi="cls">${[[2,'Wojownik'],[4,'Łucznik'],[8,'Mag'],[16,'Mistrz Walki']].map(([k,l])=>`<option value="${k}"${V.cls===k?' selected':''}>${l}</option>`).join('')}</select>
+    <label class="small"><input type="checkbox" data-vsi="timed"${V.timed?' checked':''}> pokaż też czasowe (7 / 30 dni)</label>`;
+  const T0=vsTaken([],V),off=r=>gearFx(r).reduce((s,x)=>s+(/^(pvp|dmg|aap)$/.test(x.k)?x.a:0),0);
+  const slots=VS_SLOTS.map(sl=>{const g={};
+    for(const r of vsCands(sl,V)){const t=vsTaken([[r,sl]],V);if(t>=T0*0.9995)continue;const k=t.toFixed(5);(g[k]??={t,rs:[]}).rs.push(r);}
+    const gs=Object.values(g).sort((a,b)=>a.t-b.t);for(const x of gs)x.rs.sort((a,b)=>off(b)-off(a));return {sl,gs};});
+  // najlepszy zestaw razem: odporność ponad 100% po zbiciu już nic nie daje, więc dobieram slot po slocie, aż przestanie się poprawiać
+  // dwa punkty startowe (najlepsze pojedynczo / bez odporności), żeby nie utknąć w gorszym zestawie; potem ranking w slocie liczony już przy reszcie zestawu
+  let pick={};const rowsOf=(no)=>Object.entries(pick).filter(([sl])=>sl!==no).map(([sl,r])=>[r,sl]);
+  const climb=st=>{pick={...st};for(let it=0;it<8;it++){let ch=false;for(const x of slots)for(const y of x.gs){const old=pick[x.sl],a=vsTaken(rowsOf(),V);pick[x.sl]=y.rs[0];if(vsTaken(rowsOf(),V)<a-1e-6)ch=true;else if(old)pick[x.sl]=old;else delete pick[x.sl];}if(!ch)break;}return [vsTaken(rowsOf(),V),pick];};
+  const s1={},s2={};for(const x of slots){if(x.gs[0])s1[x.sl]=x.gs[0].rs[0];const nr=x.gs.find(y=>!gearFx(y.rs[0]).some(q=>/^resUp/.test(q.k)));if(nr)s2[x.sl]=nr.rs[0];}
+  pick=[climb(s1),climb(s2)].sort((a,b)=>a[0]-b[0])[0][1];
+  for(const x of slots){const R=rowsOf(x.sl),t0=vsTaken(R,V);for(const y of x.gs)y.m=(1-vsTaken([...R,[y.rs[0],x.sl]],V)/t0)*100;x.gs.sort((a,b)=>b.m-a.m||a.t-b.t);}
+  const tot=(1-vsTaken(rowsOf(),V)/T0)*100,after=vsPRes(V,defExtra(rowsOf(),V.el,V.ty)),need=V.pct<100?Math.ceil((100+ +V.flat)/(1-V.pct/100)):null;
+  const f1=v=>v.toFixed(1).replace('.',',');
+  const tr=slots.filter(x=>x.gs.length).map(({sl,gs})=>{const pg=gs.find(y=>y.rs.includes(pick[sl])),top=gs.filter(y=>y===pg||y.m>=0.5).slice(0,3);
+    return top.map((y,i)=>{const r=y.rs[0],on=y===pg,n=y.rs.length-1;
+      return `<tr${on?' style="font-weight:600"':''}><td>${i?'':GEAR_SLOTS.find(s=>s[0]===sl)[1]}</td><td>${on?'<span style="color:var(--acc)">✔</span> ':''}${esc(vsBase(r[0]))}${n?` <span class="small mut" style="font-weight:400" title="${esc(y.rs.slice(1,40).map(q=>vsBase(q[0])).join(', '))}">i ${n} z taką samą obroną</span>`:''}</td><td class="small" style="font-weight:400">${esc(gearFxText(r))}</td><td>${y.m>=0.05?'−'+f1(y.m)+'%':'0%'}</td><td><button class="x" data-vshide="${esc(r[0])}" title="nie ma w grze – ukryj">×</button></td></tr>`;}).join('');}).join('');
+  const arm=GEAR_DB.filter(r=>r[1]==='a'&&GEAR_CLS[r[0]]===V.cls&&gearFx(r).some(x=>x.k==='drNeT'+V.ty)).sort((a,b)=>b[2]-a[2]);
+  $('#vsOut').innerHTML=`<div class="rv rv-ok"><b>Cały zestaw: −${Math.round(tot)}% obrażeń</b><div class="small">Przeciw: ${['wręcz','dystans','mag'][V.ty]}, ${DEF_EL[V.el]}. Porównuję z postacią bez żadnego z tych przedmiotów. Odporność na ${VS_EL[V.el]} po zbiciu: ${Math.round(after)}%${after>=100?', żywioł nie wchodzi':''}.</div></div>
+    <table class="rnt drl" style="margin-top:8px"><thead><tr><th>Slot</th><th>Przedmiot</th><th>Co daje</th><th>O ile mniej dostajesz</th><th></th></tr></thead><tbody>${tr}
+    <tr><td>Rękawice i buty</td><td colspan="4" class="small">Z jak największą odpornością na ${VS_EL[V.el]}.${need?` Żywioł przestaje wchodzić od <b>${need}%</b> w oknie P, jeśli przeciwnik zbija ${V.flat} i ${V.pct}%.`:''}</td></tr>
+    <tr><td>Zbroja</td><td colspan="4" class="small">Najlepsza, na jaką Cię stać. Wiki nie wystarcza mi do porównania samej obrony zbroi.${arm.length?` Z redukcją pod tego przeciwnika są: ${arm.map(r=>`${esc(vsBase(r[0]))} (${r[2]} lv, ${esc(gearFxText(r))})`).join('; ')}. To starsze zbroje ze słabszą obroną.`:' Zbroi Twojej klasy z redukcją pod tego przeciwnika nie ma.'}</td></tr></tbody></table>
+    ${V.hide.length?`<button class="g" data-vsunhide>Przywróć ukryte (${V.hide.length})</button>`:''}
+    <details style="margin-top:6px"><summary class="small mut">Założenia</summary><div class="row" style="margin-top:6px">${ni('res','Twoja odporność w oknie P %',45)}${ni('flat','przeciwnik zbija o',40)}${ni('pct','i o %',35)}${ni('cc','jego szansa na krytyka %',40)}${ni('cd','jego obrażenia kryt. %',45)}</div>
+    <p class="small mut">✔ to wybór do całego zestawu. Procent mówi, ile daje przedmiot, gdy resztę zestawu już masz. Odporność powyżej 100% po zbiciu nic nie dodaje. Mag bije bez krytyków. Redukcje z różnych slotów mnożę przez siebie. Lista jest z wiki, więc przedmiot, którego nie ma w grze, ukryj krzyżykiem i wskoczy następny.</p></details>`;}
+$('#vsCard')?.addEventListener('click',e=>{const t=e.target,V=DS.vs;
+  if(t.dataset.vs){const [k,v]=t.dataset.vs.split('.');V[k]=+v;}else if(t.dataset.vshide){V.hide.push(t.dataset.vshide);}else if('vsunhide' in t.dataset)V.hide=[];else return;dsave();renderVs();});
+$('#vsCard')?.addEventListener('change',e=>{const t=e.target,k=t.dataset.vsi;if(!k)return;DS.vs[k]=t.type==='checkbox'?t.checked:+String(t.value).replace(',','.')||0;dsave();renderVs();});
 $('#defCard')?.addEventListener('change',e=>{const t=e.target,D=DS.def;
   if(t.dataset.defv){const [k,i]=t.dataset.defv.split('.');D[k][+i]=+t.value||0;}
   else if(t.dataset.defs){D[t.dataset.defs]=t.dataset.defs==='eType'?+t.value:+String(t.value).replace(',','.')||0;}
