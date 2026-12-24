@@ -88,6 +88,21 @@ th{color:var(--mut);font:600 13px var(--fc);letter-spacing:1px;text-transform:up
 .warn{background:#251f12;border-left:3px solid var(--acc);padding:8px 12px;margin-bottom:10px}
 tr.off td{opacity:.4}
 .drl td,.drl th{text-align:left}
+/* skład: kafelek na team / fazę, gracz = ikona SP, nick, zadanie, ikona PSP; zmiany po kliknięciu */
+#assign:not(:has(#aout *)) .need{display:none}
+.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:14px;align-items:start}
+.gp{background:var(--pan2);border-top:3px solid var(--c,var(--line2));min-width:0}
+.gp>h3{display:flex;justify-content:space-between;margin:0;padding:10px 12px 8px;color:var(--tx)}.gp>h3 b{color:var(--acc)}
+.gp.w{grid-column:1/-1}.gp.w .gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));align-items:start}
+.sk{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 12px;border-top:1px solid var(--line);cursor:pointer;min-height:56px}
+.sk:hover,.sk.open{background:#24302b}.sk.fix{cursor:default}
+.sk .nm{background:none;border:0;padding:0;color:var(--tx);font:600 15px/1.3 "Barlow",sans-serif;text-align:left;cursor:inherit;overflow-wrap:anywhere}
+.sk small{display:block;font-size:13px;line-height:1.35;color:var(--mut)}.sk small.tk{color:var(--acc)}.sk .bad{color:var(--bad);font-weight:600}
+.ic.no{height:39px;border:1px dashed var(--bad);background:none}
+.ske{display:grid;gap:8px;padding:10px 12px 14px;background:#24302b}.ske label{display:grid;gap:3px;font-size:13px;color:var(--mut)}.ske select{width:100%;background:var(--pan)}
+.ske button.pinb{opacity:1;padding:8px 10px;font-size:13px;justify-self:start}
+.gp>.hlp{border-top:1px solid var(--line);padding:8px 12px}
+.bn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.bn>b{min-width:150px}
 /* gracze: jedna linijka na osobę, edycja po kliknięciu */
 .ic{display:inline-block;flex:none;width:36px;height:36px;background:var(--pan2) var(--spr);background-size:900% 600%}
 .ic.sp{height:39px;background-size:324px 216px;background-repeat:no-repeat;border-bottom:3px solid var(--c,#888)}
@@ -173,16 +188,19 @@ tr.off td{opacity:.4}
 <section id="assign" class="tab">
   <div class="card">
     <div class="row">
-      <label>Rajd: <select id="araid"></select></label>
-      <label>Liczba drużyn: <input id="ateams" type="number" min="1" value="1" style="width:60px"></label>
-      <label class="small"><input type="checkbox" id="aauto" checked> auto (ile się da z obecnych)</label>
+      <select id="araid" title="Rajd" aria-label="Rajd"></select>
       <button class="b" id="arun">Ułóż skład</button>
-      <button class="g" id="ademo" title="Przykładowy skład z PSP i SP – tylko podgląd, nie zmienia Twoich graczy">Przykład</button>
-      <button class="g" id="acopy">Kopiuj na Discorda</button>
-      <button class="g" id="aimg">Pobierz grafikę</button><button class="g" id="aimgc">Kopiuj grafikę</button>
-      <button class="b" id="asave" style="background:var(--ok);border-color:var(--ok)">Start maratonu</button>
-      <label class="small" title="Gracze z lepszymi wynikami (top 3, oceny) mają pierwszeństwo, gdy chętnych jest więcej niż miejsc"><input type="checkbox" id="ahist"> pierwszeństwo wg historii</label>
-      <label class="small" title="Przy nadmiarze chętnych wchodzą wcześniej zapisani – o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)"><input type="checkbox" id="afirst"> kto pierwszy, ten lepszy</label>
+      <button class="g need" id="acopy">Kopiuj na Discorda</button>
+      <button class="g need" id="aimgc">Kopiuj grafikę</button>
+      <details class="menu"><summary>Więcej ▾</summary><div>
+        <label>Liczba drużyn: <input id="ateams" type="number" min="1" value="1" style="width:60px"></label>
+        <label class="small"><input type="checkbox" id="aauto" checked> auto (ile się da z obecnych)</label>
+        <label class="small" title="Przy nadmiarze chętnych wchodzą wcześniej zapisani – o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)"><input type="checkbox" id="afirst"> kto pierwszy, ten lepszy</label>
+        <label class="small" title="Gracze z lepszymi wynikami (top 3, oceny) mają pierwszeństwo, gdy chętnych jest więcej niż miejsc"><input type="checkbox" id="ahist"> pierwszeństwo wg historii</label>
+        <button class="g need" id="aimg">Pobierz grafikę</button>
+        <button class="g" id="ademo" title="Przykładowy skład z PSP i SP – tylko podgląd, nie zmienia Twoich graczy">Przykład</button>
+      </div></details>
+      <button class="b need" id="asave" style="background:var(--ok);border-color:var(--ok);margin-left:auto">Start maratonu</button>
     </div>
     <div id="ainfo" class="small mut"></div>
   </div>
@@ -665,7 +683,8 @@ const ICONS="sp-warrior sp-ninja sp-crusader sp-berserker sp-gladiator sp-battle
 function icPos(k){const i=ICONS.indexOf(k);return i<0?null:[i%9,i/9|0];}
 function spIcon(sp,main){if(!sp)return '';const q=icPos('sp-'+sp.id),t=esc(`${sp.name} · ${ELS[sp.el]||sp.el}`+(main?' · główne SP':''));
   return `<span class="ic sp el-${sp.el||'none'}${q?'':' tx'}" role="img" aria-label="${t}" title="${t}"${q?` style="background-position:${-q[0]*36}px ${-q[1]*36}px"`:''}>${q?'':esc(sp.name.split(' ').map(w=>w[0]).join('').slice(0,3))}</span>`;}
-function pspIcon(k){const v=PSP[k];if(!v)return '';const q=icPos('psp-'+k),short=v.must?v.label:'';
+const PSP_CAP={akh:'NASUS',hip:'LUCY',jinn:'JINN',venus:'VENUS',dmg:'DMG',shadowfall:'RAGNAR'};   // podpis na ikonie
+function pspIcon(k){const v=PSP[k];if(!v)return '';const q=icPos('psp-'+k),short=PSP_CAP[k]||(v.must?v.label:'');
   return `<span class="pc" role="img" aria-label="${esc(v.label)}" title="${esc(v.label)}"><span class="ic${q?'':' tx'}"${q?` style="background-position:${q[0]*12.5}% ${q[1]*20}%"`:''}>${q?'':esc(v.label.slice(0,3))}</span>${short&&q?`<b>${esc(short)}</b>`:''}</span>`;}
 function elBadge(el){el=el||'none';return `<span class="el el-${el}">${ELS[el]||el}</span>`;}
 const $=q=>document.querySelector(q);
@@ -1223,7 +1242,7 @@ $('#allOff').onclick=()=>{S.players.forEach(p=>{if(!p.archived)p.active=false;})
 $('#fixNicks').onclick=()=>{let n=0;const bad=[];for(const p of S.players){if(splitNick(p))n++;else if(!p.sps.length)bad.push(p.name);}
   save();renderPlayers();alert(`Poprawiono ${n} graczy.`+(bad.length?`\nNie rozpoznano SP u: ${bad.join(', ')} – dodaj SP z listy „+ SP…”.`:''));};
 $('#goAssign').onclick=()=>$('nav [data-t=assign]').click();
-document.addEventListener('click',e=>{const m=$('#players .menu[open]');if(m&&!m.contains(e.target))m.open=false;});
+document.addEventListener('click',e=>{document.querySelectorAll('.menu[open]').forEach(m=>{if(!m.contains(e.target))m.open=false;});});
 $('#addEmpty').onclick=()=>{const id=uid();openP.add(id);S.players.push({id,name:'Nowy',sps:[],el:'',psp:[],tags:[],active:true,signedAt:signStamp()});save();renderPlayers();};
 
 /* ===================== ALGORYTM PRZYDZIAŁU ===================== */
@@ -1853,58 +1872,63 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   // PSP, które gracz faktycznie niesie (po ręcznych zmianach liczy się to, co jest w fazach)
   const brings=p=>{for(const tm of res)for(const g of tm.phases)for(const it of g.items)for(const y of it.list)if(y&&y.p.id===p.id&&it.role.psp){const k=realPsp(p,it.role);if(k)return k;}
     return lastRes.edited?(p.psp.find(k=>!['pri','sec','ele'].includes(k)&&!res.some(tm=>tm.phases.some(g=>g.items.some(it=>it.role.psp===k))))||''):lastRes.brings(p);};
-  let html='<div class="grid">',txt='';
+  let html='',txt='',G=[];   // G = kafelki bieżącej drużyny
   let missing=0,missingPh=0,noPspN=0;
-  const line=(role,x,showPsp,ed)=>{
-    const tk=x?memTask(role,x):role.task;const task=tk?` <b style="color:var(--acc)">[${esc(tk)}]</b>`:'';
+  const line=(role,x,showPsp,key,ed,pon)=>{
+    const tk=x?memTask(role,x):role.task;
     const rn=x?.c&&role.curse&&!CURSE_OF[x.c.sp?.id]?'Damage Dealer':x?.c&&!role.group&&role.curse?'Curse '+CURSES[CURSE_OF[x.c.sp.id]].name:role.name,bk0=showPsp&&x&&!role.psp?brings(x.p):'';
-    const lab=role.psp?pspBadge(x&&role.psp==='+extra'?realPsp(x.p,role):role.psp):rn==='Damage Dealer'?(bk0?pspBadge(bk0):'<span class="mut small">DD</span>'):`<span class="tag">${esc(rn)}</span>`;
-    if(!x&&role.optional)return {h:`<tr><td>${lab}</td><td class="mut small" colspan="2">— (opcjonalne, brak wolnej osoby) —${ed||''}</td></tr>`,t:''};
-    if(!x)return {h:`<tr><td>${lab}</td><td class="empty" colspan="2">— brak —${task}${ed||''}</td></tr>`,t:`[${en(role.name)}] – *(empty)*${role.task?' **['+role.task+']**':''}\n`};
-    const el=x.c.sp?.el||playerEl(x.p);
+    const open=ed&&openSk===key,pk=role.psp?(role.psp==='+extra'?(x?realPsp(x.p,role):''):role.psp):bk0;
+    const row=(icon,name,sub,psp)=>`<div><div class="sk${open?' open':''}${ed?'':' fix'}"${ed?` data-sk="${key}"`:''}>${icon}<div>${ed?`<button class="nm" aria-expanded="${!!open}">${name}</button>`:`<span class="nm">${name}</span>`}${pon?' <span title="Przypięte">📌</span>':''}${sub}</div>${psp}</div>${open?`<div class="ske">${ed}</div>`:''}</div>`;
+    const task=tk?`<small class="tk">${esc(tk.replace(/\]\s*\[/g,' · '))}</small>`:'';
+    const G1=G[G.length-1],rl=role.psp?(pk?'':'<small>dodatkowy PSP</small>'):`<small>${esc(rn)}</small>`,pi=pk?pspIcon(pk):'';
+    if(!x&&role.optional){G1.opt.push(row('<span class="ic no" style="border-color:var(--line2)"></span>','<span class="mut">wolne</span>',rl+task,pi));return {h:'',t:''};}
+    if(!x){G1.rows.push(row('<span class="ic no"></span>','<span class="bad">— brak —</span>',rl+task,pi));return {h:'',t:`[${en(role.name)}] – *(empty)*${role.task?' **['+role.task+']**':''}\n`};}
     const bk=showPsp?brings(x.p):'';
-    const np=x.c.noPsp?' <span class="small" style="color:var(--bad)">(bez PSP)</span>':'';
-    const stH=' '+starsHtml(x.p);
-    return {h:`<tr><td>${lab}</td><td><b>${esc(x.p.name)}</b>${stH}${task}${ed||''}</td><td>${esc(x.c.sp?.name||'—')} ${x.c.idx>0?'<span class="mut small">(zap.)</span>':''}${x.c.fallback?' <span class="small" style="color:var(--bad)">(awaryjnie)</span>':''}${np} ${elBadge(el)} ${bk&&!role.psp&&rn!=='Damage Dealer'?pspBadge(bk):''}</td></tr>`,
+    const sn=x.c.sp?.name||'—',same=role.psp||rn==='Damage Dealer'||norm(rn).includes(norm(sn));
+    G1.rows.push(row(spIcon(x.c.sp)||'<span class="ic no"></span>',`${esc(x.p.name)} ${starsHtml(x.p)}`,
+      `<small><span>${esc(sn)}</span>${same?'':` · <span>${esc(rn)}</span>`}${x.c.fallback?' <span class="bad">awaryjnie</span>':''}${x.c.noPsp?' <span class="bad">bez PSP</span>':''}</small>`+task,
+      pi||(bk&&rn!=='Damage Dealer'?pspIcon(bk):'')));
+    return {h:'',
             t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:rn)}] ${x.p.name} – ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${tk?' **['+tk+']**':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}\n`};
   };
-  const head=(g)=>`<tr><td colspan="3" style="padding-top:12px;font-weight:800;color:var(--acc)">${esc(g)}</td></tr>`;
+  const head=(g,el,sum)=>{G.push({g,el,sum,rows:[],opt:[]});return '';};
+  const tiles=()=>`<div class="gr">${G.filter(o=>o.rows.length||o.opt.length).map(o=>`<div class="gp ${o.rows.length>8?'w':''} ${o.el?'el-'+o.el:''}"><h3><span>${esc(o.g)}</span>${o.sum!=null?`<b title="Suma gwiazdek">★${o.sum}</b>`:''}</h3><div class="gl">${o.rows.join('')}</div>${o.opt.length?`<details class="hlp"${o.opt.some(q=>q.includes('sk open'))?' open':''}><summary>Wolne miejsca dodatkowe: ${o.opt.length}</summary><div class="gl">${o.opt.join('')}</div></details>`:''}</div>`).join('')}</div>`;
   res.forEach((team,ti)=>{
-    html+=`<div class="card team"><h2><span>${esc(raid.name)} – Drużyna ${ti+1}</span><span class="mut small">${raid.prefEl?'cel: '+elBadge(raid.prefEl):''}</span></h2><table>`;
+    html+=`<div class="card team"><h2><span>${esc(raid.name)} – Drużyna ${ti+1}</span><span class="mut small">${raid.prefEl?'cel: '+elBadge(raid.prefEl):''}</span></h2>`;G=[];
     txt+=`**${raid.name}${teams>1?' – Team '+(ti+1):''}**\n`;
     if(team.mem.length){const sub=team.mem.some(m=>m.role.team);let lastSub=null;
       if(!sub){html+=head('SKŁAD');txt+='\n**TEAM**\n';}
       const mates=team.mem.flatMap((m,mi)=>m.list.map((y,li)=>({m,mi,li,y})));
       team.mem.forEach(({role,list},mi)=>{
         if(sub&&role.team!==lastSub){lastSub=role.team;const ps=team.mem.filter(m=>m.role.team===role.team).flatMap(m=>m.list.filter(Boolean).map(x=>x.p));
-          const ssum=ps.reduce((a,p)=>a+starsOf(p),0);html+=head((role.team||'SKŁAD')+` – ★${ssum}`);txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
+          const ssum=ps.reduce((a,p)=>a+starsOf(p),0);html+=head(role.team||'SKŁAD',role.el,ssum);txt+=`\n**${en(role.team||'SKŁAD')}**\n`;}
         list.forEach((x,li)=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;
           // ręczna zmiana: SP gracza i zamiana miejsc (z kimś ze składu albo z rezerwy)
           const key=`${ti}|${mi}|${li}`;
-          const spSel=x&&x.p.sps.length>1?` <select class="small edsel" data-esp="${key}" title="Zmień SP"><option value="">SP…</option>${x.p.sps.map(id=>spById(id)).filter(Boolean).filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select>`:'';
+          const spSel=x&&x.p.sps.length>1?`<label><span>Zmień SP</span><select data-esp="${key}"><option value="">${esc(x.c.sp?.name||'SP…')}</option>${x.p.sps.map(id=>spById(id)).filter(Boolean).filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select></label>`:'';
           const mvOpts=mates.filter(o=>!(o.mi===mi&&o.li===li)&&o.y).map(o=>`<option value="m:${o.mi}|${o.li}">⇄ ${esc(o.y.p.name)} (${esc((o.m.role.team?o.m.role.team.split(' ')[0]+' ':'')+o.m.role.name)})</option>`).join('')+
             bench.map(p=>`<option value="b:${p.id}">↩ ${esc(p.name)} (rezerwa)</option>`).join('')+(x?'<option value="out">→ do rezerwy</option><option value="absent">✖ nie przyszedł – zastąp z rezerwy</option>':'');
-          const mvSel=mvOpts?` <select class="small edsel" data-emv="${key}" title="Zamień miejsce"><option value="">⇄ zamień…</option>${mvOpts}</select>`:'';
+          const mvSel=mvOpts?`<label><span>${x?'Zamień miejsce':'Wstaw gracza'}</span><select data-emv="${key}"><option value="">— wybierz —</option>${mvOpts}</select></label>`:'';
           const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'m',x.p.id,ti,rix);
-          const pin=x?` <button class="g pinb${pon?' on':''}" data-pin="m|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij: zostanie na tym miejscu (z tym SP) przy ponownym układaniu'}">📌</button>`:'';
-          const l=line(role,x,true,pin+spSel+mvSel);html+=l.h;txt+=l.t;});});}
+          const pin=x?` <button class="g pinb${pon?' on':''}" data-pin="m|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij: zostanie na tym miejscu (z tym SP) przy ponownym układaniu'}">📌 <span>${pon?'Odepnij':'Przypnij'}</span></button>`:'';
+          const l=line(role,x,true,'m|'+key,spSel+mvSel+pin,pon);html+=l.h;txt+=l.t;});});}
     // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP – jeśli zadanie go wymaga)
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
     team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
       ph.items.forEach(({role,list},ii)=>list.forEach((x,li)=>{if(!x&&!role.optional)missingPh++;
         const opts=ph.auto?[]:pool.filter(p=>eligibleSp(p,role)&&(!x||p.id!==x.p.id));
-        const ed=opts.length?` <select class="small edsel" data-ed="${ti}|${gi}|${ii}|${li}" title="Zmień osobę na tym zadaniu"><option value="">zmień…</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select>`:'';
+        const ed=opts.length?`<label><span>Kto ma to robić?</span><select data-ed="${ti}|${gi}|${ii}|${li}"><option value="">— wybierz —</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select></label>`:'';
         const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'p',x.p.id,ti,rix);
-        const pin=x&&!ph.auto?` <button class="g pinb${pon?' on':''}" data-pin="p|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij to zadanie tej osobie'}">📌</button>`:'';
-        const l=line(role,x,false,pin+ed);html+=l.h;t+=l.t;}));
+        const pin=x&&!ph.auto?` <button class="g pinb${pon?' on':''}" data-pin="p|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij to zadanie tej osobie'}">📌 <span>${pon?'Odepnij':'Przypnij'}</span></button>`:'';
+        const l=line(role,x,false,`p|${ti}|${gi}|${ii}|${li}`,ed+pin,pon);html+=l.h;t+=l.t;}));
       if(t)txt+=`\n**${en(ph.g)}**\n`+t;});
+    html+=tiles();
     if(team.nice.length){
-      html+=`<tr><td colspan="3" style="padding-top:12px" class="mut small">Mile widziane PSP w składzie: ${team.nice.map(n=>pspBadge(n.k)+' '+(n.list.length?esc(n.list.map(p=>p.name).join(', ')):'—')).join(' &nbsp; ')}</td></tr>`;
+      html+=`<p class="mut small" style="margin:14px 0 0">Mile widziane PSP w składzie: ${team.nice.map(n=>pspBadge(n.k)+' '+(n.list.length?esc(n.list.map(p=>p.name).join(', ')):'—')).join(' &nbsp; ')}</p>`;
       txt+=`\n${team.nice.map(n=>en(PSP[n.k].label)+': '+(n.list.length?n.list.map(p=>p.name).join(', '):'—')).join(' | ')}\n`;
     }
-    html+='</table></div>';txt+='\n';
+    html+='</div>';txt+='\n';
   });
-  html+='</div>';
   // ściąga: każdy gracz w jednej linii – drużyna/grupa, SP, PSP z fazami, klątwa, voke itd.
   res.forEach((tm,ti)=>{const who=new Map(),get=p=>{if(!who.has(p.id))who.set(p.id,{p,parts:[]});return who.get(p.id);};
     tm.mem.forEach(m=>m.list.forEach(x=>{if(!x)return;const o=get(x.p);const tk=memTask(m.role,x);
@@ -1921,22 +1945,26 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
       o.parts.push(where+lab+(tk&&tk.toLowerCase()!==lab.toLowerCase()?' '+tk.replace(/\]\s*\[/g,' · '):''));})));
     const rows=[...who.values()].filter(o=>o.parts.length);if(!rows.length)return;
     txt+=`**WHO DOES WHAT${res.length>1?' – Team '+(ti+1):''}**\n`+rows.sort((a,b)=>a.p.name.localeCompare(b.p.name)).map(o=>`${o.p.name} – ${[o.head,...o.parts].filter(Boolean).join(' · ')}`).join('\n')+'\n\n';});
-  if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<span class="tag">${esc(p.name)} – ${esc(p.sps.map(id=>spById(id)?.name).join('/'))} ${p.psp.map(pspBadge).join('')}</span>`).join(' ')}</div>`;
+  if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<div class="bn"><b>${esc(p.name)}</b><span class="ics">${p.sps.map(spById).filter(Boolean).slice(0,6).map((q,i)=>spIcon(q,!i)).join('')}${p.sps.length>6?`<span class="mut">+${p.sps.length-6}</span>`:''}</span><span class="ics">${Object.keys(PSP).filter(k=>p.psp.includes(k)).map(pspIcon).join('')}</span></div>`).join('')}</div>`;
     txt+=`**Reserve:** ${bench.map(p=>p.name).join(', ')}\n`;}
   {const lg=curseLegend(txt.split('\n'));if(lg)txt+='\n*'+lg+'*\n';}
   if(raid.curseDim||raid.dimPhases)txt+='\n**PHASES**\n'+DIM_PHASES.map(([k,t])=>k+' – '+t).join('\n')+'\n';
   $('#aout').innerHTML=html;lastText=txt;
   lastImg={title:`${raid.name} – ${new Date().toISOString().slice(0,10)}`,sections:sectionsFromRes(raid,res,bench,brings)};   // sections = pasy drużyn
-  lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
+  lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null,sp:x?.c.sp?.id||'',spOf:x?x.p.id:''})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
     if(!tm.mem.length)tm.phases.forEach(g=>g.items.forEach(i=>i.list.forEach(x=>x&&ids.add(x.p.id))));return [...ids];})};
   const warns=raidWarnings(raid,res).sort((a,b)=>(a.lvl==='bad'?0:1)-(b.lvl==='bad'?0:1));
-  $('#ainfo').innerHTML=(lastRes.note?`<div class="al al-ok">${esc(lastRes.note)}</div>`:'')+(warns.length?`<div class="alerts">${warns.map(w=>`<div class="al al-${w.lvl}">${esc(w.t[0].toUpperCase()+w.t.slice(1))}</div>`).join('')}</div>`:'')+(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
+  const wl=warns.length?`<details class="hlp" style="margin-top:8px" ${warns.length<=3?'open':''}><summary>Do sprawdzenia: ${warns.length}</summary><div class="alerts" style="margin-top:6px">${warns.map(w=>`<div class="al al-${w.lvl}">${esc(w.t[0].toUpperCase()+w.t.slice(1))}</div>`).join('')}</div></details>`:'';
+  $('#ainfo').innerHTML=(lastRes.note?`<div class="al al-ok">${esc(lastRes.note)}</div>`:'')+(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
     (missing?`<span style="color:var(--bad)">Puste miejsca w składzie: ${missing}. </span>`:'<span style="color:var(--ok)">Skład pełny ✔ </span>')+
     (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP – każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
     (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'')+
     (lastRes.edited?' <span class="small" style="color:var(--acc)">ręcznie zmienione (grafika i tekst uwzględniają zmiany)</span>':'')+
-    (()=>{const np=pinsOf(raid).filter(q=>S.players.some(p=>p.id===q.pid&&p.active)).length;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})();
+    (()=>{const np=pinsOf(raid).filter(q=>S.players.some(p=>p.id===q.pid&&p.active)).length;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})()+wl;
 }
+let openSk=null;   // miejsce w składzie otwarte do edycji
+$('#aout').addEventListener('click',e=>{const r=e.target.closest('[data-sk]');if(!r||!lastRes)return;const k=r.dataset.sk;openSk=openSk===k?null:k;renderRes();document.querySelector(`[data-sk="${k}"] .nm`)?.focus({preventScroll:true});});
+$('#aout').addEventListener('change',e=>{if(e.target.value)openSk=null;},true);
 // ręczna zmiana osoby na zadaniu (przed startem maratonu). Jeśli wybrany gracz ma już zadanie w tej fazie – zamieniają się.
 // ręczna zmiana w składzie: SP gracza albo zamiana miejsc (skład ↔ skład, skład ↔ rezerwa)
 $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-esp],[data-emv]');if(!sel||!lastRes||!sel.value)return;
@@ -2064,7 +2092,7 @@ function sectionsFromRes(raid,res,bench,brings){
 function sectionsFromComp(comp){
   const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];const sub=groups.some(Boolean);
   return [{title:'',sections:groups.map(g=>{const rows=comp.slots.filter(s=>grpOf(comp,s)===g).map(sl=>{const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);
-    return rowFrom(r,p,p&&(eligibleSp(p,r)||eligibleSpCore(p,r)));});
+    return rowFrom(r,p,p&&slotFit(p,r,sl));});
     return {title:sub?en(g):'',rows};})}];
 }
 // Grafika jak rozpiska bojowa: płaskie kolumny ze złotą krawędzią u góry, jedna linia na gracza,
@@ -2237,18 +2265,22 @@ function swapOptions(comp,ia,g){
    // najpierw takie, po których żadne PSP nie zostaje bez pokrycia; potem bez zmiany PSP, potem największy zysk
    .sort((x,y)=>(x.pspOk===y.pspOk?0:x.pspOk?-1:1)||x.level-y.level||y.gain-x.gain||x.balance-y.balance);
 }
+// SP z ułożonego składu (także zmieniony ręcznie); po zamianie na inną osobę liczony od nowa
+function slotFit(p,r,sl){const c=eligibleSp(p,r)||eligibleSpCore(p,r),sp=sl?.spOf===p.id&&p.sps.includes(sl.sp)?spById(sl.sp):null;
+  return sp?{...(c||{}),sp,idx:p.sps.indexOf(sp.id)}:c;}
 function compHtml(se,comp){
   const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];const sub=groups.some(Boolean);
-  let h=`<details style="margin-top:8px" ${sub?'open':''}><summary class="small"><b>Aktualny skład</b>${sub?' – zamiany między teamami (🔄)':''}</summary><table style="width:auto">`;
+  let h=`<details style="margin-top:8px" ${sub?'open':''}><summary class="small"><b>Aktualny skład</b>${sub?' – zamiany między teamami (🔄)':''}</summary><div class="gr" style="margin-top:8px">`;
   for(const g of groups){
-    if(sub)h+=`<tr><td colspan="5" style="padding-top:10px;font-weight:800;color:var(--acc)">${esc(g||'SKŁAD')} – ★${compStars(comp,g)}</td></tr>`;
-    comp.slots.forEach((sl,i)=>{if(grpOf(comp,sl)!==g)return;const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);
-      const c=p&&eligibleSp(p,r)||(p&&eligibleSpCore(p,r));
-      h+=`<tr><td><span class="tag">${esc(r.name)}</span>${r.psp&&r.psp!=='+extra'?pspBadge(r.psp):''}</td><td><b>${p?esc(p.name):'<span class="empty">— brak —</span>'}</b></td>
-        <td class="small">${c?.sp?esc(c.sp.name)+' '+elBadge(c.sp.el):''}</td><td>${p?starsSelect(p,`data-lstars="${p.id}"`):''}</td>
-        <td>${p&&sub?(isDebuff(p)?`<span class="small" title="Debuffer – nie ruszamy go przy zamianach">🔒</span>`:`<button class="g" data-swap="${i}" title="Zamień z kimś z innego teamu">🔄</button>`):''}</td></tr>`;});
+    const sls=comp.slots.map((sl,i)=>({sl,i})).filter(o=>grpOf(comp,o.sl)===g),el=comp.roles[sls[0]?.sl.ri]?.el;
+    h+=`<div class="gp ${sls.length>8?'w':''} ${sub&&el?'el-'+el:''}"><h3><span>${esc(g||'SKŁAD')}</span><b title="Suma gwiazdek">★${compStars(comp,g)}</b></h3><div class="gl">`;
+    for(const {sl,i} of sls){const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);
+      const c=p&&slotFit(p,r,sl),k=r.psp==='+extra'&&p?realPsp(p,r):r.psp;
+      h+=`<div class="sk fix">${spIcon(c?.sp)||'<span class="ic no"></span>'}<div><span class="nm">${p?esc(p.name):'<span class="bad">— brak —</span>'}</span>${r.psp||c?.sp&&norm(r.name).includes(norm(c.sp.name))?'':`<small>${esc(r.name)}</small>`}${p?`<div>${starsSelect(p,`data-lstars="${p.id}"`)}</div>`:''}</div>
+        <span class="ics">${p&&sub?(isDebuff(p)?`<span class="small" title="Debuffer – nie ruszamy go przy zamianach">🔒</span>`:`<button class="g" style="padding:6px 8px" data-swap="${i}" title="Zamień z kimś z innego teamu">🔄</button>`):''}${k?pspIcon(k):''}</span></div>`;}
+    h+='</div></div>';
   }
-  h+='</table>';
+  h+='</div>';
   if(liveSwap&&liveSwap.se===se.id){const sl=comp.slots[liveSwap.i],A=S.players.find(p=>p.id===sl.pid),gA=grpOf(comp,sl);const aLockedWarn=isDebuff(A)?A.name:'';
     h+=`<div class="warn" style="margin-top:8px"><b>Zamiana: ${esc(A?.name)}</b> (${esc(gA)}) → do którego teamu? ${groups.filter(g=>g!==gA).map(g=>`<button class="g" data-swapto="${esc(g)}" ${liveSwap.g===g?'style="border-color:var(--acc)"':''}>${esc(g)} ★${compStars(comp,g)}</button>`).join(' ')} <button class="x" data-swapcancel title="Anuluj">×</button>`;
     if(aLockedWarn){h+=`<div class="small" style="color:var(--bad);margin-top:4px">🔒 ${esc(aLockedWarn)} jest debufferem – nie ruszamy go przy zamianach.</div>`;}
@@ -2269,7 +2301,7 @@ function compHtml(se,comp){
 function compText(se,comp){
   const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];let t=`**${se.raid} – current team**\n`;
   for(const g of groups){if(g)t+=`\n**${en(g)}** (★${compStars(comp,g)})\n`;
-    comp.slots.forEach(sl=>{if(grpOf(comp,sl)!==g||!sl.pid)return;const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);const c=eligibleSp(p,r)||eligibleSpCore(p,r);
+    comp.slots.forEach(sl=>{if(grpOf(comp,sl)!==g||!sl.pid)return;const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);const c=slotFit(p,r,sl);
       t+=`[${en(r.name)}] ${p.name} – ${c?.sp?.name||'?'}${r.task?' **['+r.task+']**':''}\n`;});}
   return t;
 }
@@ -3629,7 +3661,10 @@ Object.assign(EN_DICT,{'Dodaj graczy':'Add players','Wklej tu zapisy z Discorda 
 Object.assign(EN_DICT,{'Skopiuj resztę z Discorda i dodaj ją tak samo.':'Copy the rest from Discord and add it the same way.','Dr Dimensio: używane na cooldown':'Dr Dimensio: used on cooldown',
  'PSP na obrażenia (Mad March, Eliza) – ostatni DPS na Dr Dimensio, najlepiej najmocniejszy z Water':'Damage PSP (Mad March, Eliza) – last DPS on Dr Dimensio, ideally the strongest Water player',
  'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.':'The boss has no element (everything ×1) and can only be done on 4 element islands. 20 players = 4 teams of 5 (Fire/Water/Shadow/Light). Each team uses only SPs of its element, ideally with debuffs (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). SP debuffs depend on the line-up, always at Start mobs.'});
+Object.assign(EN_DICT,{'Rajd':'Raid','Przykład':'Example','Przykładowy skład z PSP i SP – tylko podgląd, nie zmienia Twoich graczy':'Sample team with PSPs and SPs – preview only, your players stay untouched','wolne':'free','dodatkowy PSP':'extra PSP','awaryjnie':'fallback','bez PSP':'no PSP','Suma gwiazdek':'Total stars','Przypięte':'Pinned','Zmień SP':'Change SP','Zamień miejsce':'Swap place',
+ 'Wstaw gracza':'Put a player here','— wybierz —':'— choose —','Kto ma to robić?':'Who should do this?','Przypnij':'Pin','Odepnij':'Unpin'});
 const EN_RE=[
+ [/^Do sprawdzenia: (\d+)$/,'To check: $1'],[/^Wolne miejsca dodatkowe: (\d+)$/,'Free extra slots: $1'],
  [/^Na liście jest (\d+) potwierdzonych, a wczytałem (\d+)\.$/,'The list has $1 confirmed, but only $2 were read.'],[/^Lista kompletna: (\d+) \(potwierdzonych (\d+)\)\.$/,'List complete: $1 (confirmed $2).'],
  [/^(.+) · (Ogień|Woda|Światło|Cień|Brak)( · główne SP)?$/,(m,a,b,c)=>a+' · '+trEN(b)+(c?' · main SP':'')],
  [/^\((\d+) obecnych \/ (\d+)\)$/,'($1 present / $2)'],[/^\(archiwum: (\d+)\)$/,'(archive: $1)'],[/^(.+) \((\d+) os\.\)$/,'$1 ($2 players)'],[/^Skład: (\d+) os\.$/,'Team: $1 players'],
