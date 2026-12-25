@@ -418,7 +418,7 @@ nav .menu>div{gap:0;padding:6px 0;top:100%;left:0;right:auto;min-width:180px}nav
   <div data-mvw="cmp"><div class="card">
     <div class="rncols">
       <div class="cbox"><h3>Twój artefakt</h3><div class="dropzone" data-mvzone="0"><div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij i wklej screen opisu (Ctrl+V)" data-ph2="✔ Teraz Ctrl+V"></div><label class="fbtn">Wybierz plik<input type="file" accept="image/*" data-mvfile="0" hidden></label></div><div data-mvart="0"></div>
-        <details class="hlp"><summary>Pozostałe dwa artefakty (do fuzji)</summary>
+        <details class="hlp" data-dk="mvset"><summary>Pozostałe dwa artefakty (do fuzji)</summary>
           <div class="dropzone" data-mvzone="1" style="margin-top:10px"><div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij i wklej screen opisu (Ctrl+V)" data-ph2="✔ Teraz Ctrl+V"></div><label class="fbtn">Wybierz plik<input type="file" accept="image/*" data-mvfile="1" hidden></label></div><div data-mvart="1"></div>
           <div class="dropzone" data-mvzone="2" style="margin-top:14px"><div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij i wklej screen opisu (Ctrl+V)" data-ph2="✔ Teraz Ctrl+V"></div><label class="fbtn">Wybierz plik<input type="file" accept="image/*" data-mvfile="2" hidden></label></div><div data-mvart="2"></div></details></div>
       <div class="cbox"><h3>Nowy artefakt</h3><div class="dropzone" data-mvzone="neu"><div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Kliknij i wklej screen opisu (Ctrl+V)" data-ph2="✔ Teraz Ctrl+V"></div><label class="fbtn">Wybierz plik<input type="file" accept="image/*" data-mvfile="neu" hidden></label></div><div data-mvart="neu"></div>
@@ -3574,7 +3574,7 @@ const mvCurse=v=>{const E=elN(),V=MV_V[v];if(V.el)return _t(`Nie działa ${E[V.o
   Berserk:_t('Boss bije mocniej, im mniej ma HP. Ty tracisz 500 HP co kilka sekund, a potki leczą o 30% słabiej.','The boss hits harder as its HP drops. You lose 500 HP every few seconds and potions heal 30% less.'),
   Chaos:_t('Losowe klątwy: mniej krytyków, słabsza wróżka (−100), krwawienie, słabsze leczenie. Boss dostaje losowe buffy.','Random curses: fewer crits, weaker fairy (−100), bleeding, less healing. The boss gets random buffs.')}[v];};
 // opcje shella artefaktów: [klucz, pl, en, {ocena: max}, wzór OCR]
-const MV_O=[...[1,2,3,4].map(e=>['e'+e,'moc żywiołu: '+['ogień','woda','światło','cień'][e-1],['fire','water','light','shadow'][e-1]+' element +',{C:1000},new RegExp(['fire','water','light','(?:shadow|dark)'][e-1]+' element')]),
+const MV_O=[...[1,2,3,4].map(e=>['e'+e,'moc żywiołu: '+['ogień','woda','światło','cień'][e-1],['fire','water','light','shadow'][e-1]+' element +',{C:1000},new RegExp(['fire','water','light','(?:shadow|dark)'][e-1]+' el\\w{2,6}nt')]),
   ...[1,2,3,4].map(e=>['r'+e,'−odporność wroga: '+['ogień','woda','światło','cień'][e-1],'enemy '+['fire','water','light','shadow'][e-1]+' resistance −',{B:5,A:8},new RegExp('enemy(?:\'s)? '+['fire','water','light','(?:shadow|dark)'][e-1]+' resistance')]),
   ['dmg','zadawane obrażenia %','damage dealt %',{A:7,S:13},/damage dealt/],['cd','krótszy cooldown %','cooldown reduced %',{B:6,A:10},/cooldown/],['fairy','poziom wróżki +','fairy level +',{C:10,B:20},/fairy level/],
   ['sc','szansa na soft %','soft damage chance %',{SS:3},/soft damage chance/],['sd','soft damage %','soft damage %',{C:6,B:10,A:15},/soft damage(?! chance)/],['hl','obrażenia na High-Level %','vs High-Level %',{A:8,S:14},/high.?level/],
@@ -3673,7 +3673,7 @@ function mvBest(){const M=DS.mv,el=mvEl0(),skip=k=>/^[er][1-4]$/.test(k)&&+k[1]!
 MV_V._={n:'',a:'',ic:25601};const mvGainO=(k,v,p)=>mvGain([{v:'_',t:1,o:{[k]:v}}],[],p);Object.defineProperty(MV_V,'_',{enumerable:false});
 function mvArtBox(id){const a=(id==='neu'?DS.mv.neu:DS.mv.set[+id])||{};const s=(k,o)=>`<select data-mva="${id}.${k}">${o.map(([v,n])=>`<option value="${v}"${String(a[k]??'')===String(v)?' selected':''}>${n}</option>`).join('')}</select>`;
   return `<div class="art3" style="margin-top:8px;flex-wrap:wrap">${a.v?mvArtImg(a.v,a.t):''}${s('v',[['',_t('wybierz artefakt','choose artefact')],...Object.entries(MV_V).map(([k,V])=>[k,`${V.a} (${V.n})`])])}${a.v?s('t',[[1,'I'],[2,'II'],[3,'III'],[4,'IV']])+s('u',[0,1,2,3,4,5,6].map(i=>[i,'+'+i])):''}</div>${a.v?`<div class="small mut">${mvTierTxt(a.v,+a.t||1)}</div>
-   <div class="mvo">${Object.entries(a.o||{}).map(([k,v])=>`<label>${mvOL(k)}<input data-mva="${id}.o.${k}" value="${v}"><button class="x" data-mvdel="${id}.${k}" title="${_t('Usuń','Remove')}">×</button></label>`).join('')}</div>
+   <div class="mvo">${Object.entries(a.o||{}).map(([k,v])=>`<label${+v>mvMax(k).v?` style="border-color:var(--bad)" title="${_t('Więcej niż maksimum tej opcji','More than this option can roll')}: ${mvMax(k).v}"`:''}>${mvOL(k)}<input data-mva="${id}.o.${k}" value="${v}"><button class="x" data-mvdel="${id}.${k}" title="${_t('Usuń','Remove')}">×</button></label>`).join('')}</div>
    <div class="row"><select data-mvadd="${id}"><option value="">${_t('+ dodaj opcję','+ add option')}</option>${MV_O.filter(o=>!(o[0] in (a.o||{}))).map(o=>`<option value="${o[0]}">${_t(o[1],o[2])}</option>`).join('')}</select><button class="g" data-mvclr="${id}">${_t('Wyczyść','Clear')}</button></div>`:''}`;}
 function mvCmp(){const M=DS.mv,n=M.neu;if(!n?.v)return `<p class="small mut">${_t('Wklej albo wybierz nowy artefakt, a zobaczysz różnicę.','Paste or choose the new artefact to see the difference.')}</p>`;
   const cur=M.set.map(a=>a?.v?a:null),has=cur.some(Boolean),dup=cur.findIndex(a=>a&&a.v===n.v);
@@ -3694,7 +3694,7 @@ function renderMv(){if(!$('#mv'))return;dmgKc=dmgK();const M=DS.mv;document.quer
   if(M.view==='best')$('#mvBest').innerHTML=mvBest();
   if(M.view==='cmp'){document.querySelectorAll('[data-mvart]').forEach(x=>x.innerHTML=mvArtBox(x.dataset.mvart));$('#mvPrice').value=M.price||'';$('#mvCmp').innerHTML=mvCmp();}}
 // odczyt opisu artefaktu ze screena
-function mvParse(text){const flat=text.replace(/[’‘`]/g,"'").toLowerCase().replace(/[|\[\]{}]/g,' ').replace(/(\d+)\s*(%?)\s*\(\s*\+\s*(\d+)\s*%?\s*\)/g,(x,a,p,b)=>(+a + +b)+p),lines=flat.split('\n').filter(l=>/[:;]/.test(l)||/^\s*\S{1,3}\s*[-–—]\s*[a-z]/.test(l)).map(l=>l.replace(/\s+/g,' ').replace(/^\s*\S{1,3}\s*[-–—]\s*/,'').trim()).filter(Boolean),a={t:1,u:0,o:{}};
+function mvParse(text){const flat=text.replace(/[’‘`]/g,"'").toLowerCase().replace(/[|\[\]{}]/g,' ').replace(/(\d+)\s*(%?)\s*\(\s*\+\s*(\d+)\s*%?\s*\)/g,(x,a,p,b)=>(+a + +b)+p),lines=flat.replace(/\n\s*(?=races\b)/g,' ').replace(/(races)\W+/g,'$1: ').split('\n').filter(l=>/[:;]/.test(l)||/^\s*\S{1,3}\s*[-–—]\s*[a-z]/.test(l)).map(l=>l.replace(/\s+/g,' ').replace(/^\s*\S{1,3}\s*[-–—]\s*/,'').trim()).filter(Boolean),a={t:1,u:0,o:{}};
   const all=flat.replace(/\s+/g,' ');
   for(const [k,V] of Object.entries(MV_V)){const w=V.a.toLowerCase().split(' ').pop(),i=all.search(new RegExp(V.a.toLowerCase().replace(/ /g,'\\s*')));if(i<0&&!new RegExp('\\b'+(k==='Chaos'?'book of chaos':w)+'\\b').test(all))continue;a.v=k;
     const s=all.slice(Math.max(0,i)),m=s.match(new RegExp(w+'\\s+(iv|1v|lv|[il1]{1,3})\\b'));if(m)a.t=/v/.test(m[1])?4:m[1].length;const u=s.slice(0,60).match(/\+\s?([0-6])\b/);if(u)a.u=+u[1];break;}
@@ -3702,12 +3702,25 @@ function mvParse(text){const flat=text.replace(/[’‘`]/g,"'").toLowerCase().r
   {const m=all.match(/damage dealt in \w+ verse is increased by (\d+)/);if(m)a.t=Math.max({10:1,20:2,30:3}[m[1]]||1,/all attacks are increased by 2\s*%/.test(all)?4:0);}
   for(const [k,,,,re] of MV_O)for(let i=0;i<lines.length;i++){const m=lines[i].match(re);if(!m)continue;const n=(lines[i].slice(m.index+m[0].length)+' '+(/\d/.test(lines[i].slice(m.index+m[0].length))?'':lines[i+1]||'')).match(/(\d{1,4})/);if(n&&!/verse|multiverse/.test(lines[i])){a.o[k]=+n[1];break;}}
   return a;}
+// kilka opisów obok siebie: środek każdego okna biorę ze stałych, wyśrodkowanych linii (nagłówek „Information” bywa ucięty)
+async function mvWindows(img){const w=await getOcr(),cv=prepImage(img),k=cv.width/img.width;await w.setParameters({tessedit_pageseg_mode:'11'});const {data}=await w.recognize(cv,{},{blocks:true,text:true}),xs=[];
+  for(const b of data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines){let seg=[];const end=()=>{if(seg.length&&/price\W|required\s*champion|martial\s*artist|adventurer/i.test(seg.map(x=>x.text).join(' ')))xs.push((seg[0].bbox.x0+seg[seg.length-1].bbox.x1)/2/k);seg=[];};
+    for(const x of l.words){const q=seg[seg.length-1];if(q&&x.bbox.x0-q.bbox.x1>45*k)end();seg.push(x);}end();}
+  xs.sort((a,b)=>a-b);const G=[];for(const x of xs){const g=G[G.length-1];if(g&&x-g[g.length-1]<70)g.push(x);else G.push([x]);}
+  const c=G.map(g=>g[g.length>>1]);if(c.length<2)return [cv];
+  return c.map((x,i)=>{const a=Math.max(0,Math.round(i?(c[i-1]+x)/2:x-(c[1]-x)/2)),b=Math.min(img.width,Math.round(i<c.length-1?(x+c[i+1])/2:x+(x-c[i-1])/2)),o=document.createElement('canvas');o.width=b-a;o.height=img.height;
+    o.getContext('2d').drawImage(img,a,0,b-a,img.height,0,0,b-a,img.height);return prepImage(o);});}
 async function mvOcr(file,id){if(!file)return;const st=$('#mvStatus');st.textContent=_t('Wczytuję moduł OCR…','Loading the text reader…');
-  try{const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=URL.createObjectURL(file);});const w=await getOcr();await w.setParameters({tessedit_pageseg_mode:'6'});st.textContent=_t('Odczytuję tekst…','Reading the text…');
-    const {data}=await w.recognize(prepImage(img)),a=mvParse(data.text);$('#mvText').textContent=data.text.trim();
-    if(!a.v&&!Object.keys(a.o).length){st.innerHTML=`<span style="color:var(--bad)">${_t('Nie rozpoznałem artefaktu. Wybierz go z listy.','Artefact not recognised. Choose it from the list.')}</span>`;return;}
-    if(!a.v)a.v=(id==='neu'?DS.mv.neu:DS.mv.set[+id])?.v||'Hell';if(id==='neu')DS.mv.neu=a;else DS.mv.set[+id]=a;dsave();
-    st.textContent=_t(`Odczytano: ${MV_V[a.v].a}, tier ${a.t}, +${a.u}, opcje: ${Object.keys(a.o).length}. Sprawdź wartości.`,`Read: ${MV_V[a.v].a}, tier ${a.t}, +${a.u}, options: ${Object.keys(a.o).length}. Check the values.`);renderMv();
+  try{const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=err;i.src=URL.createObjectURL(file);});const w=await getOcr();st.textContent=_t('Szukam okien…','Looking for windows…');
+    const P=await mvWindows(img),got=[];let all='';await w.setParameters({tessedit_pageseg_mode:'6'});
+    for(const c of P){st.textContent=_t('Odczytuję okno','Reading window')+` ${P.indexOf(c)+1}/${P.length}…`;const {data}=await w.recognize(c),a=mvParse(data.text);all+=data.text.trim()+'\n\n';if(a.v||Object.keys(a.o).length)got.push(a);}
+    $('#mvText').textContent=all.trim();const M=DS.mv,put=(a,k)=>{if(k==='neu')M.neu=a;else M.set[+k]=a;};
+    if(!got.length){st.innerHTML=`<span style="color:var(--bad)">${_t('Nie rozpoznałem artefaktu. Wybierz go z listy.','Artefact not recognised. Choose it from the list.')}</span>`;return;}
+    const desc=a=>`${MV_V[a.v].a} ${['','I','II','III','IV'][a.t]} +${a.u} (${_t('opcje','options')}: ${Object.keys(a.o).length})`;let more='';
+    if(got.length===1){const a=got[0];a.v??=(id==='neu'?M.neu:M.set[+id])?.v||'Hell';put(a,id);}
+    else{const L=got.filter(a=>a.v),own=[],rest=[];for(const a of L)(own.length<3&&!own.some(x=>x.v===a.v)?own:rest).push(a);M.set=[0,1,2].map(i=>own[i]||null);if(rest[0])M.neu=rest[0];
+      more=' '+_t('Pierwsze trzy to Twój zestaw','The first three are your set')+(rest[0]?_t(', następny to nowy artefakt.',', the next one is the new artefact.'):'.')+(rest.length>1?' '+_t('Reszty nie wczytałem: naraz mieszczą się cztery.','The rest was skipped: four fit at once.'):'');dkOpen.add('mvset');$('#mv details[data-dk=mvset]').open=true;}
+    dsave();st.textContent=_t('Odczytano','Read')+': '+got.filter(a=>a.v).map(desc).join(', ')+'.'+more+' '+_t('Sprawdź wartości.','Check the values.');renderMv();
   }catch(e){st.innerHTML='<span style="color:var(--bad)">'+esc(e.message||e)+'</span> '+_t('Możesz wpisać wartości ręcznie.','You can type the values in.');}}
 {const box=$('#mv'),get=id=>id==='neu'?(DS.mv.neu??={t:1,u:0,o:{}}):(DS.mv.set[+id]??={t:1,u:0,o:{}});
 box.addEventListener('toggle',e=>{const k=e.target.dataset?.dk;if(k)e.target.open?dkOpen.add(k):dkOpen.delete(k);},true);
