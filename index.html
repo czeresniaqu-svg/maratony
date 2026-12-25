@@ -697,7 +697,9 @@ const pollRoles=()=>[
   {group:'',name:'Zwiadowca',count:1,tags:[],sps:['scout'],spsFirst:['scout'],tagsFallback:['niewidka','dd'],psp:'',task:'Button behind the wall (jump)'},
   {group:'',name:'Debuffer',count:1,tags:['debuff'],sps:[],spsPref:['destroyer'],spsFirst:['destroyer'],tagsFallback:['dd','support'],psp:'',task:'Button next to the portal'},
   {group:'',name:'Damage Dealer',count:6,tags:['dd'],sps:[],tagsFallback:['debuff','support','tank'],psp:''},
-  ...[['PRI','pri'],['SEC','sec'],['ELE','ele'],['Akhenaton','akh'],['Ragnar / Nezarun','shadowfall'],['Lucy / Cheongbi','hip']].map(([n,k],i)=>({group:'PSP',name:n,count:1,tags:[],sps:[],psp:k,task:'',optional:i>2}))];
+  // pokój 1: PSP na moby + Jinn (voke), na bossa cała reszta; gdy PSP brakuje, najpierw obsadzamy bossa (low = po bossie)
+  ...[['Jinn','jinn'],['PRI','pri'],['SEC','sec'],['ELE','ele']].map(([n,k])=>({group:'ROOM 1',name:n,count:1,tags:[],sps:[],psp:k,task:k==='jinn'?'Voke':'',low:k!=='jinn'})),
+  ...[['PRI','pri'],['SEC','sec'],['ELE','ele'],['Akhenaton','akh'],['Ragnar / Nezarun','shadowfall'],['Lucy / Cheongbi','hip']].map(([n,k],i)=>({group:'BOSS',name:n,count:1,tags:[],sps:[],psp:k,task:'',optional:i>2}))];
 const CURSE_V=13;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,armaCurse:true,note:'START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: PRI/SEC/ELE/Jinn + Akhenaton + Ragnar. BOSS: PRI/SEC/ELE + Ragnar + Lucy + Curse (najsłabszy Berserker). Klątwy rozpisane w CURSES.'},
@@ -714,7 +716,7 @@ const DEFAULT_RAIDS = [
  {id:'elemental',tplV:6,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.',roles:elemRoles()},
  {id:'dimensio',tplV:3,name:'Dr Dimensio',bossEl:'none',prefEl:'',pspNice:[],dimPhases:true,note:'16 os. w grupach żywiołów (Fire 4, Water 6, Shadow 3, Light 3). Shadow i Light: debuffy SP (Holy na totem, WK, Zerk, DG). PSP rotują po fazach P1–P6, Jinn tylko bez Warriora.',roles:dimRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny – DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
- {id:'pollutus',tplV:1,name:'Pollutus',bossEl:'none',prefEl:'',pspNice:[],dmgRest:true,note:'8 os. Przyciski: Scout skacze przez ścianę, debuffer (np. Destroyer) bierze ten przy portalu, resztę klika grupa po drodze. Boss bez żywiołu, więc SP dowolne. Przy 80% i 20% HP jest nietykalny, aż padną Parts of Pollutus: jeden cios zabiera im 4% HP, więc pomagają też pety i partnerzy.',roles:pollRoles()},
+ {id:'pollutus',tplV:2,name:'Pollutus',bossEl:'none',prefEl:'',pspNice:[],dmgRest:true,note:'8 os. Przyciski: Scout skacze przez ścianę, debuffer (np. Destroyer) bierze ten przy portalu, resztę klika grupa po drodze. Pokój 1: PRI, SEC, ELE na moby i Jinn na voke, pozostałe PSP na bossa. Boss bez żywiołu, więc SP dowolne. Przy 80% i 20% HP jest nietykalny, aż padną Parts of Pollutus: jeden cios zabiera im 4% HP, więc pomagają też pety i partnerzy.',roles:pollRoles()},
 ];
 
 /* ===================== STAN ===================== */
@@ -758,6 +760,7 @@ function migrate(s){
   const OLD=(s.debuffMode||'old')==='old';
   for(const r of s.raids||[]){if(OLD&&['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
     if(OLD&&r.id==='elemental'&&(r.tplV||0)<6){r.roles=elemRoles();r.tplV=6;}   // Destroyerzy: jeden Start mobs, drugi Start mini (cooldown)
+    if(r.id==='pollutus'&&(r.tplV||0)<2)Object.assign(r,clone(DEFAULT_RAIDS.find(x=>x.id==='pollutus')));   // PSP w pokoju 1 i na bossie
     if(r.id==='elemental'&&r.name==='Rajd żywiołów (20 os.)')r.name='Crusher Nezarun';
     // żywioły bossów wg tabeli obrażeń (ustawiamy raz; potem użytkownik może zmienić w edytorze)
     if(!r.elV||r.elV<1){
@@ -1484,7 +1487,7 @@ function assign(raid,teams){
   // ---- 1) Zadania w fazach: przeszukiwanie z nawrotami (maks. liczba obsadzonych)
   const elig=R.map((r,ri)=>players.filter(p=>fits.get(p.id)[ri]).length);
   const opt=ri=>!!R[ri].optional, W=si=>opt(pSlots[si].ri)?1:1000;
-  const pOrder=pSlots.map((x,i)=>i).sort((a,b)=>opt(pSlots[a].ri)-opt(pSlots[b].ri)||pSlots[a].team-pSlots[b].team||elig[pSlots[a].ri]-elig[pSlots[b].ri]);
+  const pOrder=pSlots.map((x,i)=>i).sort((a,b)=>opt(pSlots[a].ri)-opt(pSlots[b].ri)||(R[pSlots[a].ri].low?1:0)-(R[pSlots[b].ri].low?1:0)||pSlots[a].team-pSlots[b].team||elig[pSlots[a].ri]-elig[pSlots[b].ri]);
   const restW=[];for(let i=pOrder.length;i>=0;i--)restW[i]=i===pOrder.length?0:restW[i+1]+W(pOrder[i]);
   const cur=new Array(pSlots.length).fill(null);let best=cur.slice(),bestN=-1,bestSc=-1e9,budget=40000;
   const used=new Set(),busy=new Set(),teamOf=new Map(),refc=new Map(),teamN=new Array(teams).fill(0);
@@ -1814,6 +1817,11 @@ function assign(raid,teams){
       if(j===undefined)continue;const Z=owner[j],rj=mSlots[j].ri;
       zPh(Z).forEach(k=>{ph[k]=X;});if(carry.has(Z.id)){carry.set(X.id,carry.get(Z.id));carry.delete(Z.id);}
       fits.get(X.id)[rj]={...(fits.get(X.id)[rj]||{}),sp:spById('dark-gunner'),idx:dg,fallback:false};owner[j]=X;at.set(X.id,j);at.delete(Z.id);}}
+  // Pollutus: kto biegnie do przycisku, nie stoi przy mobach – jego PSP idzie na bossa (zamiana z kimś z bossa, gdy obaj mają potrzebne PSP)
+  if(R.some(r=>r.spsFirst)){const runs=p=>!!p&&at.has(p.id)&&!!R[mSlots[at.get(p.id)].ri].spsFirst;
+    pSlots.forEach((a,i)=>{const p=ph[i];if(R[a.ri].group!=='ROOM 1'||!runs(p))return;
+      const j=pSlots.findIndex((b,k)=>{const q=ph[k];return b.team===a.team&&R[b.ri].group==='BOSS'&&q&&!runs(q)&&fits.get(p.id)[b.ri]&&fits.get(q.id)[a.ri];});
+      if(j>=0){const q=ph[j];ph[i]=q;ph[j]=p;carry.set(q.id,R[a.ri].psp);carry.set(p.id,R[pSlots[j].ri].psp);}});}
   // ---- wynik
   const groups=[...new Set(phRi.map(i=>R[i].group))];
   const res=[...Array(teams)].map(()=>({mem:memRi.map(ri=>({role:R[ri],list:[]})),phases:groups.map(g=>({g,items:phRi.filter(i=>R[i].group===g).map(ri=>({role:R[ri],ri,list:[]}))}))}));
@@ -4125,7 +4133,7 @@ Object.assign(EN_DICT,{'Dodaj graczy':'Add players','Wklej tu zapisy z Discorda 
  'Nikogo takiego nie ma na liście.':'Nobody like that on the list.','Archiwum jest puste.':'The archive is empty.','Lista jest pusta. Wklej zapisy w polu wyżej.':'The list is empty. Paste sign-ups in the box above.',
  'brak SP':'no SP','SP z innej klasy':'SP from another class','nie pasuje do rajdu':'does not fit this raid','Tagi':'Tags','SP (kliknij, żeby ustawić jako główne)':'SP (click to make it the main one)','PSP (kliknij te, które ma)':'PSP (click the ones they have)',
  'Usuń SP':'Remove SP','Dodaj SP':'Add SP','Gdzie pasuje w tym rajdzie?':'Where do they fit in this raid?','Usuń gracza':'Delete player'});
-Object.assign(EN_DICT,{'8 os. Przyciski: Scout skacze przez ścianę, debuffer (np. Destroyer) bierze ten przy portalu, resztę klika grupa po drodze. Boss bez żywiołu, więc SP dowolne. Przy 80% i 20% HP jest nietykalny, aż padną Parts of Pollutus: jeden cios zabiera im 4% HP, więc pomagają też pety i partnerzy.':'8 players. Buttons: a Scout jumps the wall, a debuffer (e.g. Destroyer) takes the one next to the portal, the group clicks the rest on the way. The boss has no element, so any SP works. At 80% and 20% HP it is invincible until the Parts of Pollutus die: each hit takes 4% of their HP, so pets and partners help.','Skopiuj resztę z Discorda i dodaj ją tak samo.':'Copy the rest from Discord and add it the same way.','Dr Dimensio: używane na cooldown':'Dr Dimensio: used on cooldown',
+Object.assign(EN_DICT,{'8 os. Przyciski: Scout skacze przez ścianę, debuffer (np. Destroyer) bierze ten przy portalu, resztę klika grupa po drodze. Pokój 1: PRI, SEC, ELE na moby i Jinn na voke, pozostałe PSP na bossa. Boss bez żywiołu, więc SP dowolne. Przy 80% i 20% HP jest nietykalny, aż padną Parts of Pollutus: jeden cios zabiera im 4% HP, więc pomagają też pety i partnerzy.':'8 players. Buttons: a Scout jumps the wall, a debuffer (e.g. Destroyer) takes the one next to the portal, the group clicks the rest on the way. Room 1: PRI, SEC, ELE on the mobs and Jinn for the voke, all other PSPs on the boss. The boss has no element, so any SP works. At 80% and 20% HP it is invincible until the Parts of Pollutus die: each hit takes 4% of their HP, so pets and partners help.','Skopiuj resztę z Discorda i dodaj ją tak samo.':'Copy the rest from Discord and add it the same way.','Dr Dimensio: używane na cooldown':'Dr Dimensio: used on cooldown',
  'PSP na obrażenia (Mad March, Eliza) – ostatni DPS na Dr Dimensio, najlepiej najmocniejszy z Water':'Damage PSP (Mad March, Eliza) – last DPS on Dr Dimensio, ideally the strongest Water player',
  'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.':'The boss has no element (everything ×1) and can only be done on 4 element islands. 20 players = 4 teams of 5 (Fire/Water/Shadow/Light). Each team uses only SPs of its element, ideally with debuffs (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). SP debuffs depend on the line-up, always at Start mobs.'});
 Object.assign(EN_DICT,{'Multiversum':'Multiverse','Co ulepszać':'What to upgrade','Słabe sztuki, fuzje, kolejność':'Weak pieces, Fusions, order','Cena kupna':'Purchase price','Weź zestaw z kolekcji':'Use the set from my collection','Moja kolekcja':'My collection','Najlepsza trójka na każdy rajd':'Best three for each raid','Kliknij i wklej screen (Ctrl+V)':'Click and paste a screenshot (Ctrl+V)','Masz więcej niż 5 artefaktów? Otwórz pierwszych 5 i wklej screen, potem otwórz następne i wklej kolejny. Wszystkie się zapisują, nic się nie dubluje.':'More than 5 artefacts? Open the first 5 and paste a screenshot, then open the next ones and paste another. They are all saved and duplicates are skipped.','Artefakt należy do świata (np. Hell), a każdy świat ma dwa rajdy. Nosisz trzy z różnych światów. Procent z tieru działa tylko w jego świecie, a wylosowane opcje w każdym rajdzie MV.':'An artefact belongs to a Verse (e.g. Hell) and each Verse has two raids. You wear three from different Verses. The tier % works only in its own Verse, the rolled options work in every MV raid.','Rajdy MV':'MV raids','Żywioł i SP na każdy rajd':'Element and SP for each raid','Najlepsze staty':'Best stats','Jakie opcje i fuzje brać':'Which options and Fusions to take','Porównaj artefakty':'Compare artefacts','Czy warto podmienić?':'Is it worth swapping?','Twój artefakt':'Your artefact','Nowy artefakt':'New artefact','Pozostałe dwa artefakty (do fuzji)':'Your other two artefacts (for the Fusion)','Porównaj przedmioty':'Compare items','Czy warto kupić?':'Is it worth buying?','Co założyć':'What to wear','Żeby jak najmniej dostawać':'To take as little damage as possible','Mój kalkulator':'My calculator','Co ulepszyć najpierw':'What to upgrade first',
