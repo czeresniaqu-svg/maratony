@@ -126,7 +126,11 @@ tr.off td{opacity:.4}
 .hlp>summary{cursor:pointer;color:var(--mut);font-size:14px;width:max-content}.hlp>summary:hover{color:var(--tx)}
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer;font:600 14px/1 var(--fc);letter-spacing:.8px;text-transform:uppercase;border:1px solid var(--line2);border-radius:2px;padding:9px 14px}.menu>summary:hover{border-color:var(--acc);color:var(--acc)}.menu>summary::-webkit-details-marker{display:none}
 .menu>div{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:grid;gap:6px;padding:10px;width:max-content;background:var(--pan2);border:1px solid var(--line2)}
-@media(max-width:820px){.plr{grid-template-columns:24px 1fr auto 16px}.plr .ics{grid-column:2/-1}.plr .plar{grid-row:1;grid-column:4}.ple{padding-left:14px}.menu>div{right:auto;left:0}}
+nav .menu>summary{border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mut);padding:18px 12px 16px;font-size:15px;letter-spacing:1px}
+nav .menu>summary:hover{color:var(--tx);border-color:transparent}nav .menu.on>summary{color:var(--tx);border-bottom-color:var(--acc)}
+nav .menu>div{gap:0;padding:6px 0;top:100%;left:0;right:auto;min-width:180px}nav .menu button{padding:12px 16px;border:0;text-align:left}nav .menu button:hover{background:var(--line)}nav .menu button.on{color:var(--acc)}
+@media(max-width:820px){header{padding:8px 16px 0;gap:4px 16px}nav{order:3;width:100%}nav button,nav .menu>summary{padding:12px 8px 10px}nav>button:first-child{padding-left:0}nav .menu>div{left:auto;right:0}
+.plr{grid-template-columns:24px 1fr auto 16px}.plr .ics{grid-column:2/-1}.plr .plar{grid-row:1;grid-column:4}.ple{padding-left:14px}.menu>div{right:auto;left:0}}
 </style>
 </head>
 <body>
@@ -135,13 +139,15 @@ tr.off td{opacity:.4}
   <nav>
     <button data-t="players" class="on">Gracze</button>
     <button data-t="assign">Skład</button>
-    <button data-t="raids">Rajdy</button>
-    <button data-t="sps">Baza SP / PSP</button>
-    <button data-t="top3">Top 3</button>
-    <button data-t="history">Historia</button>
-    <button data-t="runes">Runy</button>
     <button data-t="dmg">Obrażenia</button>
-    <button data-t="data">Zapis / Import</button>
+    <button data-t="runes">Runy</button>
+    <details class="menu" id="navMenu"><summary><span id="navMore">Więcej</span> ▾</summary><div>
+      <button data-t="top3">Top 3</button>
+      <button data-t="history">Historia</button>
+      <button data-t="raids">Rajdy</button>
+      <button data-t="sps">Baza SP / PSP</button>
+      <button data-t="data">Zapis / Import</button>
+    </div></details>
   </nav>
   <div class="lang" style="margin-left:auto"><button data-lang="pl" title="Polski">🇵🇱 PL</button><button data-lang="en" title="English">🇬🇧 EN</button></div>
 </header>
@@ -1243,6 +1249,7 @@ $('#fixNicks').onclick=()=>{let n=0;const bad=[];for(const p of S.players){if(sp
   save();renderPlayers();alert(`Poprawiono ${n} graczy.`+(bad.length?`\nNie rozpoznano SP u: ${bad.join(', ')} – dodaj SP z listy „+ SP…”.`:''));};
 $('#goAssign').onclick=()=>$('nav [data-t=assign]').click();
 document.addEventListener('click',e=>{document.querySelectorAll('.menu[open]').forEach(m=>{if(!m.contains(e.target))m.open=false;});});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.menu[open]').forEach(m=>{m.open=false;m.firstElementChild.focus();});});
 $('#addEmpty').onclick=()=>{const id=uid();openP.add(id);S.players.push({id,name:'Nowy',sps:[],el:'',psp:[],tags:[],active:true,signedAt:signStamp()});save();renderPlayers();};
 
 /* ===================== ALGORYTM PRZYDZIAŁU ===================== */
@@ -3444,6 +3451,7 @@ if($('#defDrop'))setupPasteZone($('#defDrop'),f=>defOcr(f));
 /* ===================== NAWIGACJA ===================== */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('on'));
+  {const m=$('#navMenu'),inM=m.contains(b);m.open=false;m.classList.toggle('on',inM);$('#navMore').textContent=inM?(T_ORIG.get(b.firstChild)||b.textContent):'Więcej';}
   b.classList.add('on');$('#'+b.dataset.t).classList.add('on');
   if(b.dataset.t==='raids')renderRaidEdit();
   if(b.dataset.t==='history')renderHistory();
@@ -3661,7 +3669,7 @@ Object.assign(EN_DICT,{'Dodaj graczy':'Add players','Wklej tu zapisy z Discorda 
 Object.assign(EN_DICT,{'Skopiuj resztę z Discorda i dodaj ją tak samo.':'Copy the rest from Discord and add it the same way.','Dr Dimensio: używane na cooldown':'Dr Dimensio: used on cooldown',
  'PSP na obrażenia (Mad March, Eliza) – ostatni DPS na Dr Dimensio, najlepiej najmocniejszy z Water':'Damage PSP (Mad March, Eliza) – last DPS on Dr Dimensio, ideally the strongest Water player',
  'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.':'The boss has no element (everything ×1) and can only be done on 4 element islands. 20 players = 4 teams of 5 (Fire/Water/Shadow/Light). Each team uses only SPs of its element, ideally with debuffs (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). SP debuffs depend on the line-up, always at Start mobs.'});
-Object.assign(EN_DICT,{'Rajd':'Raid','Przykład':'Example','Przykładowy skład z PSP i SP – tylko podgląd, nie zmienia Twoich graczy':'Sample team with PSPs and SPs – preview only, your players stay untouched','wolne':'free','dodatkowy PSP':'extra PSP','awaryjnie':'fallback','bez PSP':'no PSP','Suma gwiazdek':'Total stars','Przypięte':'Pinned','Zmień SP':'Change SP','Zamień miejsce':'Swap place',
+Object.assign(EN_DICT,{'Rajd':'Raid','Więcej':'More','Runy':'Runes','Obrażenia':'Damage','Przykład':'Example','Przykładowy skład z PSP i SP – tylko podgląd, nie zmienia Twoich graczy':'Sample team with PSPs and SPs – preview only, your players stay untouched','wolne':'free','dodatkowy PSP':'extra PSP','awaryjnie':'fallback','bez PSP':'no PSP','Suma gwiazdek':'Total stars','Przypięte':'Pinned','Zmień SP':'Change SP','Zamień miejsce':'Swap place',
  'Wstaw gracza':'Put a player here','— wybierz —':'— choose —','Kto ma to robić?':'Who should do this?','Przypnij':'Pin','Odepnij':'Unpin'});
 const EN_RE=[
  [/^Do sprawdzenia: (\d+)$/,'To check: $1'],[/^Wolne miejsca dodatkowe: (\d+)$/,'Free extra slots: $1'],
