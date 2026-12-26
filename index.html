@@ -599,7 +599,7 @@ const armaRoles=(el='shadow')=>[
 // Układ PSP jak u koleżanki z gildii: zestawy zmieniają się co pokój (cooldown), a dodatkowe PRI łatają pechowe losowanie stron.
 const UARMA_NOTE='12 os. Na starcie gra losowo dzieli skład na lewą i prawą stronę, razem jesteście dopiero przed bossem. SET 1 rzuca w pokojach 1 i 3 oraz jako drugi na bossie, SET 2 w pokoju 2 i jako pierwszy na bossie. EXTRA rzuca w pokojach, gdy na danej stronie brakuje debuffa. Jinn (voke) wchodzi tylko, gdy w składzie są mniej niż dwie osoby na SP z voke.';
 // SP z voke na moby (skille z wiki, lista poprawiona przez użytkownika: bez Gravity, Tide Lorda, Demon Warriora i Fog Huntera): gdy są w składzie, Jinn niepotrzebny
-const VOKE_SPS=['waterfall-berserker','admiral-yi','thor','battle-monk','warrior','merlin'];
+const VOKE_SPS=['waterfall-berserker','battle-monk','warrior','achilles','admiral-yi','merlin','thor'];   // cztery ostatnie to SP12
 const uarmaRoles=()=>{const A='Room 1 / Room 3 / Boss 2',B='Room 2 / Boss 1',X='Rooms 1 / 2 / 3 when needed',FI=['Wojownik','Mistrz Walki'];
   const r=(group,name,psp,task,x)=>({group,name,count:1,tags:[],sps:[],psp,task,...x}),o={optional:true};
   return [{group:'',name:'Damage Dealer',count:12,tags:['dd'],sps:[],spsFallback:['berserker'],tagsFallback:['debuff','support','tank'],elPref:'water',psp:''},
