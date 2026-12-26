@@ -556,10 +556,11 @@ function defaultAliases(n){
   return a.concat(extra[n]||[]);
 }
 
-const armaRoles=()=>[
+// Giant Arma jest świetlista (SP mroku), Ultimate Giant Arma ognista (SP wody)
+const armaRoles=(el='shadow')=>[
   // DD na Armę (boss światło): najpierw SP mroku (×3). Gdy gracz nie ma żadnego SP mroku,
   // wchodzi Berserker (mrok, dd) – nie Warrior (ogień), bo ogień na światło nie ma premii.
-  {group:'',name:'Damage Dealer',count:12,tags:['dd'],sps:[],spsFallback:['berserker'],elPref:'shadow',psp:''},
+  {group:'',name:'Damage Dealer',count:12,tags:['dd'],sps:[],spsFallback:['berserker'],elPref:el,psp:''},
   {group:'START',name:'PRI',count:1,tags:[],sps:['berserker'],psp:'pri',task:'BA'},
   {group:'START',name:'SEC',count:1,tags:[],sps:[],spsPref:['dark-gunner'],psp:'sec',task:''},
   {group:'START',name:'ELE',count:1,tags:[],sps:[],spsPref:['dark-gunner'],psp:'ele',task:''},
@@ -650,7 +651,7 @@ const curseBlock=(group,elPref)=>['N','E','S','W'].flatMap(C=>[curseRow(C,group,
 // Break Armour już nie istnieje – Berserker rzuca Curse (East): na START (PRI) i na bossie (najsłabszy). Wewnętrznie dalej task 'BA'.
 // Pozostałe klątwy: sekcja CURSES liczona z gotowego składu (annotateRes) – kto i w której fazie (1 rzut na rajd, CD 30 s).
 // Dodatkowe PSP jak w szablonie z bota: MID – Akhenaton i Ragnar/Nezarun, BOSS – Ragnar/Nezarun i Lucy; na START Lucy tylko przy mocnym składzie (L1).
-const armaRolesC=()=>armaRoles().flatMap(x=>{
+const armaRolesC=el=>armaRoles(el).flatMap(x=>{
   if(x.task==='BA')return [{...x,name:x.psp?x.name:'Curse',taskShow:'Curse'}];
   if(x.psp==='+extra'&&x.group==='MID')return [['Akhenaton','akh'],['Ragnar / Nezarun','shadowfall']].map(([n,k])=>({group:'MID',name:n,count:1,tags:[],sps:[],psp:k,task:'',optional:true}));
   if(x.psp==='+extra'&&x.group==='BOSS')return [['Ragnar / Nezarun','shadowfall'],['Lucy / Cheongbi','hip']].map(([n,k])=>({group:'BOSS',name:n,count:1,tags:[],sps:[],psp:k,task:'',optional:true}));
@@ -704,16 +705,16 @@ const pollRoles=()=>[
 const CURSE_V=13;
 const CURSE_PATCH={
   'giant-arma':{roles:armaRolesC,armaCurse:true,note:'START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: PRI/SEC/ELE/Jinn + Akhenaton + Ragnar. BOSS: PRI/SEC/ELE + Ragnar + Lucy + Curse (najsłabszy Berserker). Klątwy rozpisane w CURSES.'},
-  'ultimate-arma':{roles:armaRolesC,armaCurse:true,note:'Drużyna 2–12 graczy. START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: + Akhenaton, Ragnar. BOSS: + Ragnar, Lucy, Curse (najsłabszy Berserker).'},
+  'ultimate-arma':{roles:()=>armaRolesC('water'),armaCurse:true,note:'Drużyna 2–12 graczy. START: Berserker (PRI, Curse) + SEC + ELE, Lucy tylko przy mocnym składzie. MID: + Akhenaton, Ragnar. BOSS: + Ragnar, Lucy, Curse (najsłabszy Berserker).'},
   'elemental':{roles:elemRolesC,prefTag:'',curseTeams:true,note:'4 teamy po 5 (Fire/Water/Shadow/Light), w teamie tylko SP jego żywiołu. Każda klątwa min. 2 osoby w rajdzie; na wyspie osoby z tą samą klątwą dzielą się etapami i fazami bossa. Voke na każdej wyspie: Warrior z teamu zamiast Jinna, bez Warriora – Jinn.'},
   'dimensio':{roles:dimRoles,cursePairs:true,curseDim:true,note:'16 os.: Fire 4 (Warrior z voke + Gladiatorzy/Destroyer), Water 6 (DPS z kryt., Mystic Arts), Shadow 3 i Light 3 (klątwy: Holy na totem i wskrzeszanie, WK, Zerk, DG). Fazy P1–P6 (P1 Neza 100%, P2 po filarach, P3 Dimensio 100%, P4 po 1. mobach, P5 50%, P6 po 2. mobach). Klątwy w CURSES: #1 P1+P3+P5, #2 P2+P4+P6, sama osoba P1+P2+P4+P6. Jinn tylko bez Warriora. Reszta DPS: Dmg PSP, awaryjnie ELE/PRI.'},
   'nezarun':{roles:nezaRolesC,levers12:true,note:'Boss mroczny – DD na SP światła. Klątwy ×2 (room 1 + boss 2 / boss 1 + boss 3). Runnerzy (dowolne SP, słabi, bez SP światła z klątwą): L1 → L2 i L3 + portal; Warrior robi L1 → Voke MID → L2.'},
 };
 function curseRaid(d){const p=CURSE_PATCH[d.id];if(!p)return clone(d);return {...clone(d),...p,roles:p.roles(),cV:CURSE_V};}
-// Żywioł bossa wg tabeli: arma jest ŚWIATŁA (bijemy mrokiem ×3), Nezarun i Kirollas/Fernon wodne, Carno ogniste.
+// Żywioł bossa wg tabeli: arma jest ŚWIATŁA (bijemy mrokiem ×3), Ultimate Arma OGNISTA (woda ×2), Nezarun i Kirollas/Fernon wodne, Carno ogniste.
 const DEFAULT_RAIDS = [
  {id:'giant-arma',tplV:4,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
- {id:'ultimate-arma',tplV:4,name:'Ultimate Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles()},
+ {id:'ultimate-arma',tplV:4,name:'Ultimate Giant Arma',bossEl:'fire',prefEl:'water',pspNice:[],note:'Drużyna 2–12 graczy.',roles:armaRoles('water')},
  {id:'elemental',tplV:6,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.',roles:elemRoles()},
  {id:'dimensio',tplV:3,name:'Dr Dimensio',bossEl:'none',prefEl:'',pspNice:[],dimPhases:true,note:'16 os. w grupach żywiołów (Fire 4, Water 6, Shadow 3, Light 3). Shadow i Light: debuffy SP (Holy na totem, WK, Zerk, DG). PSP rotują po fazach P1–P6, Jinn tylko bez Warriora.',roles:dimRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny – DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
@@ -759,13 +760,15 @@ function migrate(s){
     s.raids=(s.raids||[]).map(r=>r.id==='dimensio'&&(r.tplV||0)<3?{...clone(DEFAULT_RAIDS.find(x=>x.id==='dimensio')),name:r.name}:r);
     s.debuffMode='old';s.revertV=1;}
   const OLD=(s.debuffMode||'old')==='old';
-  for(const r of s.raids||[]){if(OLD&&['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
+  for(const r of s.raids||[]){if(OLD&&['giant-arma','ultimate-arma'].includes(r.id)&&(r.tplV||0)<4){r.roles=armaRoles(r.id==='ultimate-arma'?'water':'shadow');r.tplV=4;}
     if(OLD&&r.id==='elemental'&&(r.tplV||0)<6){r.roles=elemRoles();r.tplV=6;}   // Destroyerzy: jeden Start mobs, drugi Start mini (cooldown)
+    // Ultimate Arma była zapisana jako świetlista – jest ognista, więc DD na SP wody
+    if(r.id==='ultimate-arma'&&r.bossEl==='light'){r.bossEl='fire';r.prefEl='water';for(const ro of r.roles||[])if(ro.elPref==='shadow')ro.elPref='water';}
     if(r.id==='pollutus'&&(r.tplV||0)<2)Object.assign(r,clone(DEFAULT_RAIDS.find(x=>x.id==='pollutus')));   // PSP w pokoju 1 i na bossie
     if(r.id==='elemental'&&r.name==='Rajd żywiołów (20 os.)')r.name='Crusher Nezarun';
     // żywioły bossów wg tabeli obrażeń (ustawiamy raz; potem użytkownik może zmienić w edytorze)
     if(!r.elV||r.elV<1){
-      const E={'giant-arma':['light','shadow'],'ultimate-arma':['light','shadow'],
+      const E={'giant-arma':['light','shadow'],'ultimate-arma':['fire','water'],
                'nezarun':['shadow','light'],'elemental':['none',''],
                'kirollas':['fire','water'],'fernon':['fire','water'],
                'carno':['shadow','light']};
