@@ -141,6 +141,7 @@ tr.off td{opacity:.4}
 .sk small{display:block;font-size:13px;line-height:1.35;color:var(--mut)}.sk small.tk{color:var(--acc)}.sk .bad{color:var(--bad);font-weight:600}
 .ic.no{height:39px;border:1px dashed var(--bad);background:none}
 .ske{display:grid;gap:8px;padding:10px 12px 14px;background:#24302b}.ske label{display:grid;gap:3px;font-size:13px;color:var(--mut)}.ske select{width:100%;background:var(--pan)}
+.spk{display:grid;gap:6px}.spk .vsg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.spk .vsg button{padding:8px 6px;font-size:13px}.spg{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:6px}.spg button{min-width:0;line-height:1.15;display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:13px;text-align:left;text-transform:none;letter-spacing:0}.spk button.on{border-color:var(--acc);color:var(--acc)}
 .ske button.pinb{opacity:1;padding:8px 10px;font-size:13px;justify-self:start}
 .gp>.hlp{border-top:1px solid var(--line);padding:8px 12px}
 .bn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.bn>b{min-width:150px}
@@ -785,7 +786,11 @@ function clone(x){return JSON.parse(JSON.stringify(x));}
 function slug(s){return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
 function uid(){return Math.random().toString(36).slice(2,9);}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function spById(id){return S.sps.find(s=>s.id===id);}
+// gracz bez podanego SP (np. samo „123 jinn” z czatu): zakładamy SP żywiołu drużyny albo rajdu (Nezarun – światło, Arma – mrok)
+const ANY_SP=Object.fromEntries(['fire','water','light','shadow'].map(e=>['any-'+e,{id:'any-'+e,name:e[0].toUpperCase()+e.slice(1)+' SP',el:e,tags:['dd'],aliases:[],any:true}]));
+let GUESS_R=null;   // rajd, dla którego właśnie układamy skład
+function guessSp(p,role){const e=role.el||p.el||p.prefEl||role.elPref||(GUESS_R||activeRaid())?.prefEl||'';return {sp:ANY_SP['any-'+e]||null,idx:0,guess:true};}
+function spById(id){return ANY_SP[id]||S.sps.find(s=>s.id===id);}
 // ikony SP i PSP z wiki Olympusa, sklejone w jeden obrazek (--spr, 9 w rzędzie); własne SP/PSP bez ikony dostają skrót nazwy
 const ICONS="sp-warrior sp-ninja sp-crusader sp-berserker sp-gladiator sp-battle-monk sp-death-reaper sp-renegade sp-waterfall-berserker sp-dragon-knight sp-achilles sp-stone-breaker sp-ranger sp-assassin sp-destroyer sp-wild-keeper sp-fire-cannoneer sp-scout sp-demon-hunter sp-avenging-angel sp-sunchaser sp-thunderer sp-fog-hunter sp-admiral-yi sp-blaster sp-red-mage sp-holy-mage sp-blue-mage sp-dark-gunner sp-volcano sp-tide-lord sp-seer sp-archmage sp-voodoo-priest sp-gravity sp-merlin sp-fire-storm sp-draconic-fist sp-mystic-arts sp-master-wolf sp-thor sp-demon-warrior sp-flame-druid sp-hydraulic-fist psp-ele psp-pri psp-sec psp-hip psp-jinn psp-dmg psp-shadowfall psp-akh psp-venus".split(' ');
 function icPos(k){const i=ICONS.indexOf(k);return i<0?null:[i%9,i/9|0];}
@@ -1364,6 +1369,7 @@ function eligibleSp(p,role){
   return r;
 }
 function eligibleSpCore(p,role){
+  if(!p.sps.length)return guessSp(p,role);
   const tags=role.tags||[],sps=role.sps||[];
   const elOk=sp=>!!sp&&(!role.el||sp.el===role.el)&&!(role.spsNot||[]).includes(sp.id);   // np. Fire Team: tylko SP ognia; spsNot – tym SP nie na tę pozycję
   const firstOk=()=>{for(let i=0;i<p.sps.length;i++){const sp=spById(p.sps[i]);if(elOk(sp))return {sp,idx:i};}return null;};
@@ -1413,6 +1419,8 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   const taskOnly=role.group&&raid.roles.some(r=>!r.group);
   if(!taskOnly){if(S.useHist)s+=histBonus(p);s+=signupBonus(p);}
   if(cand.fallback)s-=20;
+  if(cand.guess){if((role.sps||[]).length||(role.tags||[]).some(t=>t!=='dd'))s-=16;   // pozycja z konkretnym SP: najpierw ci, którzy to SP podali
+    if(role.el&&(p.el||p.prefEl)===role.el)s+=12;}
   if(cand.noPsp)s-=25;
   if(p.prefEl&&cand.sp?.el===p.prefEl)s+=1;                      // gracz woli SP tego żywiołu (z zapisu)
   // deklarowany damage (gwiazdki z Discorda): mocni na DD, słabsi na supporty / debuffy z SP
@@ -1444,6 +1452,7 @@ function score(p,role,raid,cand,noEl){   // noEl: bez premii/kary za żywioł (p
   return s;
 }
 function assign(raid,teams){
+  GUESS_R=raid;
   HIST=S.useHist?histStats():null;
   SIGNUP=S.firstCome!==false?signupOrder():null;
   const players=S.players.filter(p=>p.active&&!p.archived);
@@ -1455,7 +1464,7 @@ function assign(raid,teams){
   // najlepsze SP gracza do pozycji: najpierw największa premia żywiołu na tego bossa (DD i klątwy), potem SP preferowane przez pozycję
   // (np. w teamie żywiołu SP z klątwą: Tide Lord zamiast Blue Mage'a; na Armie Berserker z klątwą zamiast Seera przy tym samym ×3)
   const bestFit=(p,r)=>{if(r.strongOnly)return null;   // Lucy na START obsadzana na końcu (krok 3e)
-    const c=eligibleSp(p,r);if(!c)return c;
+    const c=eligibleSp(p,r);if(!c||c.guess)return c;
     if(r.vokeWar||r.warVoke){const i=p.sps.indexOf('warrior');if(i>=0)return {...c,sp:spById('warrior'),idx:i,fallback:false};}   // Nezarun: na tej pozycji Warrior (voke), jeśli gracz go ma
     const useEl=!!raid.bossEl&&raid.bossEl!=='none'&&((r.tags||[]).includes('dd')||!!r.curse),pref=r.spsPref||[];
     if(!useEl&&!pref.length&&!raid.prefEl&&!r.elPref)return c;
@@ -1552,7 +1561,7 @@ function assign(raid,teams){
       const spCount=id=>players.filter(p=>okMem(p)&&sl.some(si=>fits.get(p.id)[pSlots[si].ri]?.sp?.id===id)).length/lTeams.length;
       const cands=sl.map(si=>{const r=R[pSlots[si].ri];return players.filter(p=>fits.get(p.id)[pSlots[si].ri]&&okMem(p)&&(!r.mustIn||hasPspIn(p,r.mustIn,t)))
         .map(p=>{const spId=fits.get(p.id)[pSlots[si].ri].sp?.id,plenty=(r.spsAvoid||[]).includes(spId)&&spCount(spId)>=sl.length;
-          return {p,s:lScore(p,si)+(fits.get(p.id)[pSlots[si].ri].fallback?0:100)+(plenty?60:0)};}).sort((a,b)=>b.s-a.s).slice(0,7);});
+          return {p,s:lScore(p,si)+(fits.get(p.id)[pSlots[si].ri].fallback||fits.get(p.id)[pSlots[si].ri].guess?0:100)+(plenty?60:0)};}).sort((a,b)=>b.s-a.s).slice(0,7);});
       let best=null,bestS=-1e9;const pick=[],used=new Set();
       (function go(i,sum){
         if(i===sl.length){if(sum>bestS){bestS=sum;best=pick.slice();}return;}
@@ -1625,7 +1634,7 @@ function assign(raid,teams){
     return false;
   }
   for(const p of [...new Set(ph.filter(Boolean))])if(!tryP(p,new Set())){ph.forEach((q,si)=>{if(q===p)ph[si]=null;});lock.delete(p.id);}
-  const mFlex=new Map(players.map(p=>[p.id,memFlex.get(p.id)]));
+  const mFlex=new Map(players.map(p=>[p.id,p.sps.length?memFlex.get(p.id):1]));
   const mOrder=mSlots.map((x,i)=>i).filter(i=>!owner[i]).sort((a,b)=>elig[mSlots[a].ri]-elig[mSlots[b].ri]||mSlots[a].team-mSlots[b].team);
   const wantsExtra=R.some(r=>r.psp==='+extra');
   const mScore=(p,sl)=>score(p,R[sl.ri],raid,fitOf(p,sl.ri))-mFlex.get(p.id)+p.psp.filter(k=>nice.includes(k)).length*2+p.psp.length*0.5+(wantsExtra&&p.psp.some(k=>PSP[k]?.extra)?1.5:0);
@@ -1805,7 +1814,7 @@ function assign(raid,teams){
     const mages=mSlots.map((sl,i)=>i).filter(i=>R[mSlots[i].ri].critPref&&owner[i]&&fits.get(owner[i].id)[mSlots[i].ri]?.sp?.cls==='Mag'&&!ph.includes(owner[i])&&!carry.has(owner[i].id))
       .sort((a,b)=>(+starsOf(owner[a]))-(+starsOf(owner[b])));
     for(const i of mages){const X=owner[i],ri=mSlots[i].ri;
-      const B=players.filter(q=>!at.has(q.id)&&(()=>{const f=fits.get(q.id)[ri];return f&&!f.fallback&&f.sp&&f.sp.cls!=='Mag';})()&&(+starsOf(q))>=(+starsOf(X)))
+      const B=players.filter(q=>!at.has(q.id)&&(()=>{const f=fits.get(q.id)[ri];return f&&!f.fallback&&!f.guess&&f.sp&&f.sp.cls!=='Mag';})()&&(+starsOf(q))>=(+starsOf(X)))
         .sort((a,b)=>(+starsOf(b))-(+starsOf(a))||(a.signedAt??1e9)-(b.signedAt??1e9))[0];
       if(!B)continue;owner[i]=B;at.set(B.id,i);at.delete(X.id);
       // Mag z Dark Gunnerem nie idzie do rezerwy: przechodzi do Shadow na DG (debuff) w miejsce gracza bez SP z debuffem
@@ -1817,11 +1826,19 @@ function assign(raid,teams){
       if(j===undefined)continue;const Z=owner[j],rj=mSlots[j].ri;
       zPh(Z).forEach(k=>{ph[k]=X;});if(carry.has(Z.id)){carry.set(X.id,carry.get(Z.id));carry.delete(Z.id);}
       fits.get(X.id)[rj]={...(fits.get(X.id)[rj]||{}),sp:spById('dark-gunner'),idx:dg,fallback:false};owner[j]=X;at.set(X.id,j);at.delete(Z.id);}}
+  // zadanie z PSP nie może zostać u kogoś z rezerwy: przejmuje je ktoś ze składu z tym PSP bez innego zadania, inaczej miejsce jest puste
+  if(memRi.length)ph.forEach((p,si)=>{if(!p||at.has(p.id))return;const sl=pSlots[si],r=R[sl.ri];carry.delete(p.id);
+    const q=r.psp?players.find(x=>at.has(x.id)&&mSlots[at.get(x.id)].team===sl.team&&!ph.includes(x)&&!R[mSlots[at.get(x.id)].ri].psp&&fits.get(x.id)[sl.ri]):null;
+    ph[si]=q||null;if(q)carry.set(q.id,realPsp(q,r));});
   // Pollutus: kto biegnie do przycisku, nie stoi przy mobach – jego PSP idzie na bossa (zamiana z kimś z bossa, gdy obaj mają potrzebne PSP)
   if(R.some(r=>r.spsFirst)){const runs=p=>!!p&&at.has(p.id)&&!!R[mSlots[at.get(p.id)].ri].spsFirst;
     pSlots.forEach((a,i)=>{const p=ph[i];if(R[a.ri].group!=='ROOM 1'||!runs(p))return;
       const j=pSlots.findIndex((b,k)=>{const q=ph[k];return b.team===a.team&&R[b.ri].group==='BOSS'&&q&&!runs(q)&&fits.get(p.id)[b.ri]&&fits.get(q.id)[a.ri];});
-      if(j>=0){const q=ph[j];ph[i]=q;ph[j]=p;carry.set(q.id,R[a.ri].psp);carry.set(p.id,R[pSlots[j].ri].psp);}});}
+      if(j>=0){const q=ph[j];ph[i]=q;ph[j]=p;carry.set(q.id,R[a.ri].psp);carry.set(p.id,R[pSlots[j].ri].psp);return;}
+      // PSP nie da się zamienić (np. jedyny Jinn): guzik bierze ktoś, kto nie ma nic w pokoju 1 – o ile nie jest gorszym SP na tę pozycję
+      const m=at.get(p.id),ri=mSlots[m].ri,w=f=>f.fallback?2:f.guess?1:0;
+      const n=mSlots.findIndex((b,k)=>{const q=owner[k];return q&&b.team===a.team&&!R[b.ri].spsFirst&&!pSlots.some((c,h)=>ph[h]===q&&R[c.ri].group==='ROOM 1')&&fits.get(q.id)[ri]&&fits.get(p.id)[b.ri]&&w(fits.get(q.id)[ri])<=w(fits.get(p.id)[ri])&&!(first(p,m)&&!first(q,m));});
+      if(n>=0){const q=owner[n];owner[m]=q;owner[n]=p;at.set(q.id,m);at.set(p.id,n);}});}
   // ---- wynik
   const groups=[...new Set(phRi.map(i=>R[i].group))];
   const res=[...Array(teams)].map(()=>({mem:memRi.map(ri=>({role:R[ri],list:[]})),phases:groups.map(g=>({g,items:phRi.filter(i=>R[i].group===g).map(ri=>({role:R[ri],ri,list:[]}))}))}));
@@ -1893,7 +1910,7 @@ const isPinned=(raid,k,pid,ti,ri)=>pinsOf(raid).some(q=>q.k===k&&q.pid===pid&&q.
 function fitFor(p,role,prev){const pe=prev?.sp;if(pe&&eligibleSpCore(p,{...role,sps:[pe.id],tags:[]}))return {...prev,fallback:false};
   return eligibleSp(p,role)||{sp:pe||spById(p.sps[0])||null,idx:Math.max(0,p.sps.indexOf(pe?.id)),fallback:true};}
 const phaseSwapT=(tm,from,to)=>tm.phases.forEach(g=>{if(g.auto)return;g.items.forEach(it=>it.list.forEach((y,k)=>{if(y&&y.p.id===from.id)it.list[k]=to&&eligibleSp(to,it.role)?{p:to,c:eligibleSp(to,it.role)}:null;}));});
-const setSpT=(tm,x,sp)=>{x.c={...x.c,sp,idx:x.p.sps.indexOf(sp.id),fallback:false,byTag:false};
+const setSpT=(tm,x,sp)=>{x.c={...x.c,sp,idx:Math.max(0,x.p.sps.indexOf(sp.id)),guess:false,fallback:false,byTag:false};
   tm.phases.forEach(g=>g.items.forEach(it=>it.list.forEach(y=>{if(y&&y.p.id===x.p.id&&!(it.role.sps||[]).length&&!(it.role.tags||[]).length)y.c={...y.c,sp,idx:x.c.idx};})));};
 function applyPins(raid,res,bench){const L=pinsOf(raid);let ch=0;const P=id=>S.players.find(p=>p.id===id&&p.active&&!p.archived);
   const where=p=>{for(let t=0;t<res.length;t++)for(const m of res[t].mem)for(let l=0;l<m.list.length;l++)if(m.list[l]?.p.id===p.id)return {t,m,l};return null;};
@@ -1907,7 +1924,7 @@ function applyPins(raid,res,bench){const L=pinsOf(raid);let ch=0;const P=id=>S.p
       if(w){w.m.list[w.l]=Q?{p:Q.p,c:fitFor(Q.p,w.m.role,Q.c)}:null;if(w.t!==t){phaseSwapT(res[w.t],p,Q?.p||null);if(Q)phaseSwapT(res[t],Q.p,p);}}
       else{const bi=bench.findIndex(b=>b.id===p.id);if(bi>=0)bench.splice(bi,1);if(Q){bench.push(Q.p);phaseSwapT(res[t],Q.p,p);}}
       m.list[l]={p,c:fitFor(p,m.role,prevC)};ch++;w={t,m,l};}
-    const x=m.list[w.l];if(q.sp&&p.sps.includes(q.sp)&&x.c.sp?.id!==q.sp){setSpT(res[t],x,spById(q.sp));ch++;}}
+    const x=m.list[w.l];if(q.sp&&(p.sps.includes(q.sp)||!p.sps.length&&!ANY_SP[q.sp]&&spById(q.sp))&&x.c.sp?.id!==q.sp){setSpT(res[t],x,spById(q.sp));ch++;}}
   for(const q of L.filter(q=>q.k==='p')){const p=P(q.pid);if(!p||!res.length)continue;const tm=res[Math.min(q.ti,res.length-1)];
     if(tm.mem.length&&!tm.mem.some(m=>m.list.some(x=>x?.p.id===p.id)))continue;
     for(const ph of tm.phases){if(ph.auto)continue;const it=ph.items.find(it=>raid.roles.indexOf(it.role)===q.ri);if(!it)continue;
@@ -2009,12 +2026,12 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     if(!x&&role.optional){G1.opt.push(row('<span class="ic no" style="border-color:var(--line2)"></span>','<span class="mut">wolne</span>',rl+task,pi));return {h:'',t:''};}
     if(!x){G1.rows.push(row('<span class="ic no"></span>','<span class="bad">— brak —</span>',rl+task,pi));return {h:'',t:`[${en(role.name)}] – *(empty)*${role.task?' **['+role.task+']**':''}\n`};}
     const bk=showPsp?brings(x.p):'';
-    const sn=x.c.sp?.name||'—',same=role.psp||rn==='Damage Dealer'||norm(rn).includes(norm(sn));
+    const sn=x.c.sp?.name||(x.c.guess?(role.psp||rn==='Damage Dealer'?'':rn):'—'),same=role.psp||rn==='Damage Dealer'||norm(rn).includes(norm(sn));
     G1.rows.push(row(spIcon(x.c.sp)||'<span class="ic no"></span>',`${esc(x.p.name)} ${starsHtml(x.p)}`,
       `<small><span>${esc(sn)}</span>${same?'':` · <span>${esc(rn)}</span>`}${x.c.fallback?' <span class="bad">awaryjnie</span>':''}${x.c.noPsp?' <span class="bad">bez PSP</span>':''}</small>`+task,
       pi||(bk&&rn!=='Damage Dealer'?pspIcon(bk):'')));
     return {h:'',
-            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:rn)}] ${x.p.name} – ${x.c.sp?.name||'?'}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${tk?' **['+tk+']**':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}\n`};
+            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:rn)}] ${x.p.name}${x.c.sp||!x.c.guess?' – '+(x.c.sp?.name||'?'):''}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${tk?' **['+tk+']**':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}\n`};
   };
   const head=(g,el,sum)=>{G.push({g,el,sum,rows:[],opt:[]});return '';};
   const tiles=()=>`<div class="gr">${G.filter(o=>o.rows.length||o.opt.length).map(o=>`<div class="gp ${o.rows.length>8?'w':''} ${o.el?'el-'+o.el:''}"><h3><span>${esc(o.g)}</span>${o.sum!=null?`<b title="Suma gwiazdek">★${o.sum}</b>`:''}</h3><div class="gl">${o.rows.join('')}</div>${o.opt.length?`<details class="hlp"${o.opt.some(q=>q.includes('sk open'))?' open':''}><summary>Wolne miejsca dodatkowe: ${o.opt.length}</summary><div class="gl">${o.opt.join('')}</div></details>`:''}</div>`).join('')}</div>`;
@@ -2030,13 +2047,15 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
         list.forEach((x,li)=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;
           // ręczna zmiana: SP gracza i zamiana miejsc (z kimś ze składu albo z rezerwy)
           const key=`${ti}|${mi}|${li}`;
-          const spSel=x&&x.p.sps.length>1?`<label><span>Zmień SP</span><select data-esp="${key}"><option value="">${esc(x.c.sp?.name||'SP…')}</option>${x.p.sps.map(id=>spById(id)).filter(Boolean).filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select></label>`:'';
+          const spL=x?x.p.sps.map(id=>spById(id)).filter(Boolean):[];
+          const spSel=spL.length>1?`<label><span>Zmień SP</span><select data-esp="${key}"><option value="">${esc(x.c.sp?.name||'SP…')}</option>${spL.filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select></label>`:'';
+          const spPick=x&&!x.p.sps.length&&openSk==='m|'+key?spPicker(key,x):'';   // bez podanego SP: najpierw klasa, potem SP
           const mvOpts=mates.filter(o=>!(o.mi===mi&&o.li===li)&&o.y).map(o=>`<option value="m:${o.mi}|${o.li}">⇄ ${esc(o.y.p.name)} (${esc((o.m.role.team?o.m.role.team.split(' ')[0]+' ':'')+o.m.role.name)})</option>`).join('')+
             bench.map(p=>`<option value="b:${p.id}">↩ ${esc(p.name)} (rezerwa)</option>`).join('')+(x?'<option value="out">→ do rezerwy</option><option value="absent">✖ nie przyszedł – zastąp z rezerwy</option>':'');
           const mvSel=mvOpts?`<label><span>${x?'Zamień miejsce':'Wstaw gracza'}</span><select data-emv="${key}"><option value="">— wybierz —</option>${mvOpts}</select></label>`:'';
           const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'m',x.p.id,ti,rix);
           const pin=x?` <button class="g pinb${pon?' on':''}" data-pin="m|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij: zostanie na tym miejscu (z tym SP) przy ponownym układaniu'}">📌 <span>${pon?'Odepnij':'Przypnij'}</span></button>`:'';
-          const l=line(role,x,true,'m|'+key,spSel+mvSel+pin,pon);html+=l.h;txt+=l.t;});});}
+          const l=line(role,x,true,'m|'+key,spSel+spPick+mvSel+pin,pon);html+=l.h;txt+=l.t;});});}
     // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP – jeśli zadanie go wymaga)
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
     team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
@@ -2080,15 +2099,24 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     if(!tm.mem.length)tm.phases.forEach(g=>g.items.forEach(i=>i.list.forEach(x=>x&&ids.add(x.p.id))));return [...ids];})};
   const warns=raidWarnings(raid,res).sort((a,b)=>(a.lvl==='bad'?0:1)-(b.lvl==='bad'?0:1));
   const wl=warns.length?`<details class="hlp" style="margin-top:8px" ${warns.length<=3?'open':''}><summary>Do sprawdzenia: ${warns.length}</summary><div class="alerts" style="margin-top:6px">${warns.map(w=>`<div class="al al-${w.lvl}">${esc(w.t[0].toUpperCase()+w.t.slice(1))}</div>`).join('')}</div></details>`:'';
-  $('#ainfo').innerHTML=(lastRes.note?`<div class="al al-ok">${esc(lastRes.note)}</div>`:'')+(noSp.length?`<div class="warn">Bez przypisanego SP (nie trafią na pozycje wymagające SP): ${esc(noSp.map(p=>p.name).join(', '))}. Dodaj im SP w zakładce Gracze.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
+  $('#ainfo').innerHTML=(lastRes.note?`<div class="al al-ok">${esc(lastRes.note)}</div>`:'')+(noSp.length?`<div class="mut">Bez podanego SP: ${esc(noSp.map(p=>p.name).join(', '))}. Zakładam SP żywiołu z tego rajdu. Żeby zmienić, kliknij gracza w składzie.</div>`:'')+`Obecnych: ${n}, drużyn: ${teams}, miejsc w składzie: ${size*teams}. `+
     (missing?`<span style="color:var(--bad)">Puste miejsca w składzie: ${missing}. </span>`:'<span style="color:var(--ok)">Skład pełny ✔ </span>')+
     (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP – każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
     (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'')+
     (lastRes.edited?' <span class="small" style="color:var(--acc)">ręcznie zmienione (grafika i tekst uwzględniają zmiany)</span>':'')+
     (()=>{const np=pinsOf(raid).filter(q=>S.players.some(p=>p.id===q.pid&&p.active)).length;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})()+wl;
 }
+let pickCls='';   // klasa wybrana w otwartym miejscu (gracz bez podanego SP)
+function spPicker(key,x){const cur=x.c.sp,cl=pickCls||cur?.cls||x.p.cls||'';
+  const L=S.sps.filter(sp=>sp.cls===cl).sort((a,b)=>(b.el===cur?.el)-(a.el===cur?.el)||a.name.localeCompare(b.name));
+  return `<div class="spk"><span class="small mut">Klasa gracza</span><div class="vsg" role="group" aria-label="Klasa gracza">${CLASSES.map(c=>`<button class="g${c===cl?' on':''}" data-pcls="${esc(c)}" aria-pressed="${c===cl}">${esc(c)}</button>`).join('')}</div>${cl?`<div class="spg">${L.map(sp=>`<button class="g${sp.id===cur?.id?' on':''}" data-pesp="${key}" data-sp="${sp.id}">${spIcon(sp)}<span>${esc(sp.name)}</span></button>`).join('')}</div>`:''}</div>`;}
+$('#aout').addEventListener('click',e=>{const c=e.target.closest('[data-pcls]'),b=e.target.closest('[data-pesp]');if(!lastRes||!c&&!b)return;
+  if(c){pickCls=c.dataset.pcls;renderRes();document.querySelector(`#aout [data-pcls="${pickCls}"]`)?.focus({preventScroll:true});return;}
+  const {res,raid}=lastRes,[ti,mi,li]=b.dataset.pesp.split('|').map(Number),A=res[ti].mem[mi],x=A.list[li],sp=spById(b.dataset.sp);if(!x||!sp)return;
+  setSpT(res[ti],x,sp);setPin(raid,{k:'m',pid:x.p.id,ti,ri:raid.roles.indexOf(A.role),sp:sp.id});openSk=null;pickCls='';
+  lastRes.edited=true;annotateRes(raid,res);renderRes();document.querySelector(`[data-sk="m|${b.dataset.pesp}"] .nm`)?.focus({preventScroll:true});});
 let openSk=null;   // miejsce w składzie otwarte do edycji
-$('#aout').addEventListener('click',e=>{const r=e.target.closest('[data-sk]');if(!r||!lastRes)return;const k=r.dataset.sk;openSk=openSk===k?null:k;renderRes();document.querySelector(`[data-sk="${k}"] .nm`)?.focus({preventScroll:true});});
+$('#aout').addEventListener('click',e=>{const r=e.target.closest('[data-sk]');if(!r||!lastRes)return;const k=r.dataset.sk;openSk=openSk===k?null:k;pickCls='';renderRes();document.querySelector(`[data-sk="${k}"] .nm`)?.focus({preventScroll:true});});
 $('#aout').addEventListener('change',e=>{if(e.target.value)openSk=null;},true);
 // ręczna zmiana osoby na zadaniu (przed startem maratonu). Jeśli wybrany gracz ma już zadanie w tej fazie – zamieniają się.
 // ręczna zmiana w składzie: SP gracza albo zamiana miejsc (skład ↔ skład, skład ↔ rezerwa)
@@ -4126,7 +4154,7 @@ const EN_DICT={'Nowi na liście:':'New on the list:','Nie ma ich na nowej liści
  'Usunąć tę sesję z historii?':'Delete this session from history?','Przywrócić domyślną bazę SP, PSP i rajdy? Gracze zostaną.':'Restore the default SP, PSP and raid database? Players will be kept.',
 };
 // teksty z liczbami / nazwami
-Object.assign(EN_DICT,{'Dodaj graczy':'Add players','Wklej tu zapisy z Discorda albo screen czatu z gry (Ctrl+V)':'Paste Discord sign-ups or a game chat screenshot here (Ctrl+V)','Wybierz screen':'Choose screenshot',
+Object.assign(EN_DICT,{'Klasa gracza':'Player\'s class','Dodaj graczy':'Add players','Wklej tu zapisy z Discorda albo screen czatu z gry (Ctrl+V)':'Paste Discord sign-ups or a game chat screenshot here (Ctrl+V)','Wybierz screen':'Choose screenshot',
  'Jak wpisać gracza ręcznie?':'How do I type a player in?','Jeden gracz w linii:':'One player per line:','Pierwsze SP to główne, kolejne zapasowe. PSP:':'The first SP is the main one, the rest are backups. PSP:','albo nazwa karty. Żywioł:':'or a card name. Element:',
  'Z czatu gry strona czyta zapisy typu':'From game chat the site reads sign-ups like','(1 = PRI, 2 = SEC, 3 = ELE). Przy pierwszym screenie pobiera ok. 10 MB.':'(1 = PRI, 2 = SEC, 3 = ELE). The first screenshot downloads about 10 MB.',
  '+ Gracz':'+ Player','Nowa lista':'New list','Więcej ▾':'More ▾','Dalej: skład →':'Next: team →','O tym rajdzie':'About this raid','Rajd, pod który zapisujesz':'Raid you are signing up for','Obecny':'Present',
@@ -4151,7 +4179,7 @@ const EN_RE=[
  [/^Obecnych: (\d+), drużyn: (\d+), miejsc w składzie: (\d+)\.$/,'Present: $1, teams: $2, team slots: $3.'],[/^Puste miejsca w składzie: (\d+)\.$/,'Empty team slots: $1.'],
  [/^Nieobsadzone zadania w fazach: (\d+) \(brak wolnej osoby z tym PSP\/SP – każdy ma tylko 1 PSP na rajd\)\.$/,'Unfilled phase tasks: $1 (nobody free with this PSP/SP – everyone has only 1 PSP per raid).'],
  [/^Miejsca bez wymaganego PSP: (\d+)\.$/,'Slots without the required PSP: $1.'],[/^Drużyna (\d+)$/,'Team $1'],[/^Rezerwa \((\d+)\)$/,'Reserve ($1)'],
- [/^Bez przypisanego SP \(nie trafią na pozycje wymagające SP\): (.+)\. Dodaj im SP w zakładce Gracze\.$/,'No SP assigned (they won\'t get positions that need an SP): $1. Add their SPs in the Players tab.'],
+ [/^Bez podanego SP: (.+)\. Zakładam SP żywiołu z tego rajdu\. Żeby zmienić, kliknij gracza w składzie\.$/,'No SP given: $1. Assuming an SP of this raid\'s element. To change it, click the player in the team.'],
  [/^Maraton trwa$/,'Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
  [/^(\d+) rajdów$/,(m,n)=>n+(n==='1'?' raid':' raids')],[/^\((\d+) rajdów\)$/,(m,n)=>'('+n+(n==='1'?' raid)':' raids)')],[/^Pominięte linijki \(nie wyglądają na zapis\): (\d+)$/,'Skipped lines (not sign-ups): $1'],
  [/^PSP: (.+)$/,(m,a)=>'PSP: '+trEN(a)],[/^Usunąć rajd (.+)\?$/,'Delete raid $1?'],[/^Usunąć SP (.+)\?$/,'Delete SP $1?'],[/^Usunąć PSP (.+)\?$/,'Delete PSP $1?'],[/^Usunąć (.+)\?$/,'Delete $1?'],
