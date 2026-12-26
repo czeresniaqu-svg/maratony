@@ -984,6 +984,8 @@ function mergePlayer(np){
     // dotąd „kumulowały się” i stara klasa (np. Ranger) zostawała graczowi, który teraz pisze Wild Keeper
     if(np.sps.length){ex.sps=np.sps.slice();ex.keepSps=np.sps.slice();}
     for(const s of np.sps)if(!ex.sps.includes(s))ex.sps.push(s);if(np.el)ex.el=np.el;if(np.prefEl)ex.prefEl=np.prefEl;if(np.stars)ex.stars=np.stars;
+    // pełny zapis (SP + PSP) zastępuje też PSP – inaczej zostaje stara karta (np. Akhenaton), której gracz już nie wpisuje; sama dopiska PSP bez SP dokłada
+    if(np.sps.length&&np.psp.length)ex.psp=np.psp.slice();
     for(const k of np.psp)if(!ex.psp.includes(k))ex.psp.push(k);for(const t of np.tags)if(!ex.tags.includes(t))ex.tags.push(t);ex.active=true;return 'upd';}
   np.signedAt=signStamp();S.players.push(np);return 'add';
 }
