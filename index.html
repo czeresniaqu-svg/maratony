@@ -1897,6 +1897,14 @@ function assign(raid,teams){
       const m=at.get(p.id),ri=mSlots[m].ri,w=f=>f.fallback?2:f.guess?1:0;
       const n=mSlots.findIndex((b,k)=>{const q=owner[k];return q&&b.team===a.team&&!R[b.ri].spsFirst&&!pSlots.some((c,h)=>ph[h]===q&&R[c.ri].group==='ROOM 1')&&fits.get(q.id)[ri]&&fits.get(p.id)[b.ri]&&w(fits.get(q.id)[ri])<=w(fits.get(p.id)[ri])&&!(first(p,m)&&!first(q,m));});
       if(n>=0){const q=owner[n];owner[m]=q;owner[n]=p;at.set(q.id,m);at.set(p.id,n);}});}
+  // ---- 4) puste miejsce, a ktoś siedzi w rezerwie (np. drugi Holy Mage, którego nie ma): wchodzi jako zwykły DD swoim najlepszym SP.
+  //         Nie dotyczy wysp żywiołów (Crusher, Dimensio), gdzie SP innego żywiołu nie wejdzie.
+  mSlots.forEach((sl,i)=>{const r=R[sl.ri];if(owner[i]||r.el||r.psp)return;
+    const p=players.filter(q=>!at.has(q.id)&&!lock.has(q.id)).sort((a,b)=>(a.signedAt??1e9)-(b.signedAt??1e9))[0];if(!p)return;
+    const L=p.sps.map((id,idx)=>({sp:spById(id),idx})).filter(x=>x.sp).sort((a,b)=>(b.sp.el===raid.prefEl)-(a.sp.el===raid.prefEl)||a.idx-b.idx);
+    fits.get(p.id)[sl.ri]={...(L[0]||guessSp(p,{})),fallback:true,extra:true};owner[i]=p;at.set(p.id,i);
+    const k=pOrder.find(k=>!ph[k]&&pSlots[k].team===sl.team&&R[pSlots[k].ri].psp&&!R[pSlots[k].ri].noVoke&&fits.get(p.id)[pSlots[k].ri]&&!fits.get(p.id)[pSlots[k].ri].noPsp);
+    if(k!==undefined){ph[k]=p;carry.set(p.id,realPsp(p,R[pSlots[k].ri]));}});
   // ---- wynik
   const groups=[...new Set(phRi.map(i=>R[i].group))];
   const res=[...Array(teams)].map(()=>({mem:memRi.map(ri=>({role:R[ri],list:[]})),phases:groups.map(g=>({g,items:phRi.filter(i=>R[i].group===g).map(ri=>({role:R[ri],ri,list:[]}))}))}));
@@ -1971,12 +1979,12 @@ const pinsOf=raid=>((S.pins??={})[raid.id]??=[]);
 const onlyDmg=p=>p.psp.length===1&&p.psp[0]==='dmg';   // sam tak podał w zapisie
 const hasDmg=(raid,p)=>onlyDmg(p)||pinsOf(raid).some(q=>q.k==='d'&&q.pid===p.id);
 // Crusher: miejsce ma PSP w szablonie – przy Dmg PSP pokazujemy je jako „Dmg PSP” bez czasu rzucania
-const effRole=(raid,role,x)=>x&&role.psp&&!role.group&&hasDmg(raid,x.p)?{...role,name:'Dmg PSP',psp:'dmg',task:''}:role;
+const effRole=(raid,role,x)=>x?.c?.extra&&!role.group?{...role,name:'Damage Dealer',task:'',curse:''}:x&&role.psp&&!role.group&&hasDmg(raid,x.p)?{...role,name:'Dmg PSP',psp:'dmg',task:''}:role;
 function setPin(raid,pin){const L=pinsOf(raid);const same=q=>q.pid===pin.pid&&(pin.k==='p'?(q.k==='p'&&q.ri===pin.ri&&q.ti===pin.ti):pin.k==='d'?q.k==='d':q.k!=='p'&&(pin.k==='out'||q.k!=='d'));
   for(let i=L.length-1;i>=0;i--)if(same(L[i]))L.splice(i,1);L.push(pin);save();}
 function unpin(raid,f){const L=pinsOf(raid);for(let i=L.length-1;i>=0;i--)if(f(L[i]))L.splice(i,1);save();}
 const isPinned=(raid,k,pid,ti,ri)=>pinsOf(raid).some(q=>q.k===k&&q.pid===pid&&q.ti===ti&&q.ri===ri);
-function fitFor(p,role,prev){const pe=prev?.sp;if(pe&&eligibleSpCore(p,{...role,sps:[pe.id],tags:[]}))return {...prev,fallback:false};
+function fitFor(p,role,prev){const pe=prev?.sp;if(pe&&eligibleSpCore(p,{...role,sps:[pe.id],tags:[]}))return {...prev,fallback:false,extra:false};
   return eligibleSp(p,role)||{sp:pe||spById(p.sps[0])||null,idx:Math.max(0,p.sps.indexOf(pe?.id)),fallback:true};}
 const phaseSwapT=(tm,from,to)=>tm.phases.forEach(g=>{if(g.auto)return;g.items.forEach(it=>it.list.forEach((y,k)=>{if(y&&y.p.id===from.id)it.list[k]=to&&eligibleSp(to,it.role)?{p:to,c:eligibleSp(to,it.role)}:null;}));});
 const setSpT=(tm,x,sp)=>{x.c={...x.c,sp,idx:Math.max(0,x.p.sps.indexOf(sp.id)),guess:false,fallback:false,byTag:false};
@@ -2005,6 +2013,9 @@ function applyPins(raid,res,bench){const L=pinsOf(raid);let ch=0;const P=id=>S.p
   return ch;}
 // Opisy zadań liczone z gotowego składu (po ułożeniu i po każdej ręcznej zmianie): solo, klątwy Crushera, voke, dźwignie Nezaruna
 function annotateRes(raid,res){
+  // jeden gracz = jedno SP: zadanie z PSP pokazuje to samo SP, którym gra w składzie (także po ręcznej zmianie i przypięciu)
+  res.forEach(tm=>{const M=new Map(tm.mem.flatMap(m=>m.list.filter(Boolean).map(x=>{if(x.c.extra&&(m.role.sps||[]).includes(x.c.sp?.id))x.c={...x.c,extra:false,fallback:false};return [x.p.id,x.c];})));
+    tm.phases.forEach(g=>{if(!g.auto)g.items.forEach(it=>{if(!(it.role.sps||[]).length&&!(it.role.tags||[]).length)it.list.forEach(x=>{const c=x&&M.get(x.p.id);if(c)x.c={...x.c,sp:c.sp,idx:c.idx};});});});});
   res.forEach(tm=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x)delete x.task;}));
     tm.phases.forEach(ph=>ph.items.forEach(it=>it.list.forEach((x,k)=>{if(!x)return;if(x.auto)it.list[k]=null;else{delete x.task;if(it.role.taskShow)x.task=it.role.taskShow;}})));});
   // Arma (klątwy): sekcja CURSES – kto rzuca klątwę i w której fazie. Każdy rzuca raz (CD 30 s ≈ cały rajd).
@@ -2101,7 +2112,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
       `<small><span>${esc(sn)}</span>${same?'':` · <span>${esc(rn)}</span>`}${x.c.fallback?' <span class="bad">awaryjnie</span>':''}${x.c.noPsp?' <span class="bad">bez PSP</span>':''}</small>`+task,
       pi||(bk&&rn!=='Damage Dealer'?pspIcon(bk):'')));
     return {h:'',
-            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:rn)}] ${x.p.name}${x.c.sp||!x.c.guess?' – '+(x.c.sp?.name||'?'):''}${x.c.fallback?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${tk?' **['+tk+']**':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}\n`};
+            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:rn)}] ${x.p.name}${x.c.sp||!x.c.guess?' – '+(x.c.sp?.name||'?'):''}${x.c.fallback&&!x.c.extra?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${tk?' **['+tk+']**':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}\n`};
   };
   const head=(g,el,sum)=>{G.push({g,el,sum,rows:[],opt:[]});return '';};
   const tiles=()=>`<div class="gr">${G.filter(o=>o.rows.length||o.opt.length).map(o=>`<div class="gp ${o.rows.length>8?'w':''} ${o.el?'el-'+o.el:''}"><h3><span>${esc(o.g)}</span>${o.sum!=null?`<b title="Suma gwiazdek">★${o.sum}</b>`:''}</h3><div class="gl">${o.rows.join('')}</div>${o.opt.length?`<details class="hlp"${o.opt.some(q=>q.includes('sk open'))?' open':''}><summary>Wolne miejsca dodatkowe: ${o.opt.length}</summary><div class="gl">${o.opt.join('')}</div></details>`:''}</div>`).join('')}</div>`;
@@ -2117,8 +2128,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
         list.forEach((x,li)=>{if(!x)missing++;else if(x.c.noPsp)noPspN++;
           // ręczna zmiana: SP gracza i zamiana miejsc (z kimś ze składu albo z rezerwy)
           const key=`${ti}|${mi}|${li}`;
-          const spL=x?x.p.sps.map(id=>spById(id)).filter(Boolean):[];
-          const spSel=spL.length>1?`<label><span>Zmień SP</span><select data-esp="${key}"><option value="">${esc(x.c.sp?.name||'SP…')}</option>${spL.filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select></label>`:'';
+          const spSel=spSelOf(key,x);
           const spPick=x&&!x.p.sps.length&&openSk==='m|'+key?spPicker(key,x):'';   // bez podanego SP: najpierw klasa, potem SP
           const mvOpts=mates.filter(o=>!(o.mi===mi&&o.li===li)&&o.y).map(o=>`<option value="m:${o.mi}|${o.li}">⇄ ${esc(o.y.p.name)} (${esc((o.m.role.team?o.m.role.team.split(' ')[0]+' ':'')+o.m.role.name)})</option>`).join('')+
             bench.map(p=>`<option value="b:${p.id}">↩ ${esc(p.name)} (rezerwa)</option>`).join('')+(x?'<option value="out">→ do rezerwy</option><option value="absent">✖ nie przyszedł – zastąp z rezerwy</option>':'');
@@ -2136,7 +2146,9 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
         const ed=opts.length?`<label><span>Kto ma to robić?</span><select data-ed="${ti}|${gi}|${ii}|${li}"><option value="">— wybierz —</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select></label>`:'';
         const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'p',x.p.id,ti,rix);
         const pin=x&&!ph.auto?` <button class="g pinb${pon?' on':''}" data-pin="p|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij to zadanie tej osobie'}">📌 <span>${pon?'Odepnij':'Przypnij'}</span></button>`:'';
-        const l=line(role,x,false,`p|${ti}|${gi}|${ii}|${li}`,ed+pin,pon);html+=l.h;t+=l.t;}));
+        const pk=`p|${ti}|${gi}|${ii}|${li}`;let spE='';   // SP zmienione tutaj zmienia się też w składzie
+        if(x&&!ph.auto&&!(role.sps||[]).length&&!(role.tags||[]).length)team.mem.forEach((m,mi)=>m.list.forEach((y,l)=>{if(y&&y.p.id===x.p.id){const k=`${ti}|${mi}|${l}`;spE=spSelOf(k,y)||(!y.p.sps.length&&openSk===pk?spPicker(k,y):'');}}));
+        const l=line(role,x,false,pk,spE+ed+pin,pon);html+=l.h;t+=l.t;}));
       if(t)txt+=`\n**${en(ph.g)}**\n`+t;});
     html+=tiles();
     if(team.nice.length){
@@ -2151,7 +2163,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
       o.head=[m.role.team?en(m.role.team).replace(/ TEAM$/,''):'',x.c.sp?.name||''].filter(Boolean).join(' · ');if(!m.role.psp&&brings(x.p)==='dmg')o.parts.push(en(PSP.dmg.label));
       if(!m.role.group&&m.role.curse&&CURSE_OF[x.c.sp?.id])o.parts.push('Curse '+CURSES[CURSE_OF[x.c.sp.id]].name+' '+tk.replace(/^curse /,'').replace(/\]\s*\[/g,' · '));
       else if(m.role.curse&&!CURSE_OF[x.c.sp?.id]){if(tk)o.parts.push(tk.replace(/\]\s*\[/g,' · '));}
-      else if(m.role.name!=='Damage Dealer'&&!m.role.psp)o.parts.push(en(m.role.name)+(tk?' '+tk.replace(/\]\s*\[/g,' · '):''));
+      else if(mr.name!=='Damage Dealer'&&!m.role.psp)o.parts.push(en(mr.name)+(tk?' '+tk.replace(/\]\s*\[/g,' · '):''));
       else if(tk)o.parts.push(tk.replace(/\]\s*\[/g,' · '));
       if(mr.psp&&PSP[mr.psp])o.parts.push(en(PSP[mr.psp].label.replace(' (pies)',''))+(mr.task?' '+mr.task:''));}));
     tm.phases.forEach(g=>g.items.forEach(it=>it.list.forEach(x=>{if(!x)return;const o=get(x.p);if(!o.head)o.head=x.c.sp?.name||'';const tk=x.task??it.role.task??'';
@@ -2179,6 +2191,8 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     (()=>{const np=new Set(pinsOf(raid).filter(q=>S.players.some(p=>p.id===q.pid&&p.active)).map(q=>q.k==='d'?q.pid+'|m':q.pid+'|'+(q.k==='p'?'p'+q.ri:'m'))).size;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})()+wl;
 }
 let pickCls='';   // klasa wybrana w otwartym miejscu (gracz bez podanego SP)
+function spSelOf(key,x){const L=x?x.p.sps.map(id=>spById(id)).filter(Boolean):[];
+  return L.length>1?`<label><span>Zmień SP</span><select data-esp="${key}"><option value="">${esc(x.c.sp?.name||'SP…')}</option>${L.filter(sp=>sp.id!==x.c.sp?.id).map(sp=>`<option value="${sp.id}">${esc(sp.name)} (${esc(ELS[sp.el]||sp.el)})</option>`).join('')}</select></label>`:'';}
 function spPicker(key,x){const cur=x.c.sp,cl=pickCls||cur?.cls||x.p.cls||'';
   const L=S.sps.filter(sp=>sp.cls===cl).sort((a,b)=>(b.el===cur?.el)-(a.el===cur?.el)||a.name.localeCompare(b.name));
   return `<div class="spk"><span class="small mut">Klasa gracza</span><div class="vsg" role="group" aria-label="Klasa gracza">${CLASSES.map(c=>`<button class="g${c===cl?' on':''}" data-pcls="${esc(c)}" aria-pressed="${c===cl}">${esc(c)}</button>`).join('')}</div>${cl?`<div class="spg">${L.map(sp=>`<button class="g${sp.id===cur?.id?' on':''}" data-pesp="${key}" data-sp="${sp.id}">${spIcon(sp)}<span>${esc(sp.name)}</span></button>`).join('')}</div>`:''}</div>`;}
