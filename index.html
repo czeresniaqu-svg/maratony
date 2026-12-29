@@ -148,7 +148,7 @@ tr.off td{opacity:.4}
 .spk{display:grid;gap:6px}.spk .vsg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.spk .vsg button{padding:8px 6px;font-size:13px}.spg{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:6px}.spg button{min-width:0;line-height:1.15;display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:13px;text-align:left;text-transform:none;letter-spacing:0}.spk button.on{border-color:var(--acc);color:var(--acc)}
 .ske button.pinb{opacity:1;padding:8px 10px;font-size:13px;justify-self:start}
 .gp>.hlp{border-top:1px solid var(--line);padding:8px 12px}
-.bn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.bn>b{min-width:150px}
+.bn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.bn{cursor:pointer}.bn:hover,.bnw.open>.bn{background:#24302b}.bn>.nm{min-width:150px;background:none;border:0;padding:0;color:var(--tx);font:600 16px/1.25 "Barlow",sans-serif;text-align:left;cursor:inherit;overflow-wrap:anywhere}
 /* gracze: jedna linijka na osobę, edycja po kliknięciu */
 .ic{display:inline-block;flex:none;width:36px;height:36px;background:var(--pan2) var(--spr);background-size:900% 600%}
 .ic.sp{height:39px;background-size:324px 216px;background-repeat:no-repeat;border-bottom:3px solid var(--c,#888)}
@@ -2173,7 +2173,11 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
       o.parts.push(where+lab+(tk&&tk.toLowerCase()!==lab.toLowerCase()?' '+tk.replace(/\]\s*\[/g,' · '):''));})));
     const rows=[...who.values()].filter(o=>o.parts.length);if(!rows.length)return;
     txt+=`**WHO DOES WHAT${res.length>1?' – Team '+(ti+1):''}**\n`+rows.sort((a,b)=>a.p.name.localeCompare(b.p.name)).map(o=>`${o.p.name} – ${[o.head,...o.parts].filter(Boolean).join(' · ')}`).join('\n')+'\n\n';});
-  if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>`<div class="bn"><b>${esc(p.name)}</b><span class="ics">${p.sps.map(spById).filter(Boolean).slice(0,6).map((q,i)=>spIcon(q,!i)).join('')}${p.sps.length>6?`<span class="mut">+${p.sps.length-6}</span>`:''}</span><span class="ics">${Object.keys(PSP).filter(k=>p.psp.includes(k)).map(pspIcon).join('')}</span></div>`).join('')}</div>`;
+  if(bench.length){html+=`<div class="card"><h2>Rezerwa (${bench.length})</h2>${bench.map(p=>{const k='b|'+p.id,op=openSk===k;
+      // miejsca: najpierw puste, potem zajęte (ta osoba idzie do rezerwy)
+      const seats=res.flatMap((tm,ti)=>tm.mem.flatMap((m,mi)=>m.list.map((x,li)=>({x,m,k:`${ti}|${mi}|${li}`,t:res.length>1?_t('Drużyna ','Team ')+(ti+1)+' · ':''})))).sort((a,b)=>!!a.x-!!b.x);
+      const lab=o=>o.t+(o.m.role.team?o.m.role.team.split(' ')[0]+' ':'')+(o.x?`${_t('za: ','for: ')}${o.x.p.name} (${o.x.c.sp?.name||o.m.role.name})`:`${_t('puste miejsce','empty slot')} (${en(o.m.role.name)})`);
+      return `<div class="bnw${op?' open':''}"><div class="bn" data-sk="${k}"><button class="nm" aria-expanded="${op}">${esc(p.name)}</button><span class="ics">${p.sps.map(spById).filter(Boolean).slice(0,6).map((q,i)=>spIcon(q,!i)).join('')}${p.sps.length>6?`<span class="mut">+${p.sps.length-6}</span>`:''}</span><span class="ics">${Object.keys(PSP).filter(k=>p.psp.includes(k)).map(pspIcon).join('')}</span></div>${op&&seats.length?`<div class="ske"><label><span>${_t('Na które miejsce ma wejść?','Which slot should they take?')}</span><select data-bin="${esc(p.id)}"><option value="">— wybierz —</option>${seats.map(o=>`<option value="${o.k}">${esc(lab(o))}</option>`).join('')}</select></label></div>`:''}</div>`;}).join('')}</div>`;
     txt+=`**Reserve:** ${bench.map(p=>p.name).join(', ')}\n`;}
   {const lg=curseLegend(txt.split('\n'));if(lg)txt+='\n*'+lg+'*\n';}
   if(raid.curseDim||raid.dimPhases)txt+='\n**PHASES**\n'+DIM_PHASES.map(([k,t])=>k+' – '+t).join('\n')+'\n';
@@ -2206,6 +2210,14 @@ $('#aout').addEventListener('click',e=>{const r=e.target.closest('[data-sk]');if
 $('#aout').addEventListener('change',e=>{if(e.target.value)openSk=null;},true);
 // ręczna zmiana osoby na zadaniu (przed startem maratonu). Jeśli wybrany gracz ma już zadanie w tej fazie – zamieniają się.
 // ręczna zmiana w składzie: SP gracza albo zamiana miejsc (skład ↔ skład, skład ↔ rezerwa)
+// gracz z rezerwy na wskazane miejsce; kto tam był, idzie do rezerwy
+function benchIn(pid,key){const {res,bench,raid}=lastRes,[ti,mi,li]=key.split('|').map(Number),tm=res[ti],A=tm.mem[mi],xA=A.list[li],B=bench.find(p=>p.id===pid);if(!B)return false;
+  bench.splice(bench.indexOf(B),1);A.list[li]={p:B,c:fitFor(B,A.role,null)};
+  if(xA){bench.push(xA.p);phaseSwapT(tm,xA.p,B);setPin(raid,{k:'out',pid:xA.p.id,ti,ri:-1});}
+  setPin(raid,{k:'m',pid:B.id,ti,ri:raid.roles.indexOf(A.role),sp:A.list[li].c.sp?.id||''});return true;}
+$('#aout').addEventListener('change',e=>{const s=e.target.closest('[data-bin]');if(!s||!lastRes||!s.value)return;const key=s.value;if(!benchIn(s.dataset.bin,key))return;
+  openSk='m|'+key;lastRes.edited=true;annotateRes(lastRes.raid,lastRes.res);renderRes();   // zostaje otwarty, żeby od razu dało się zmienić SP
+  const n=document.querySelector(`[data-sk="m|${key}"] .nm`);n?.focus({preventScroll:true});n?.scrollIntoView({block:'nearest'});});
 $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-esp],[data-emv]');if(!sel||!lastRes||!sel.value)return;
   const {res,bench,raid}=lastRes;const [ti,mi,li]=(sel.dataset.esp||sel.dataset.emv).split('|').map(Number),tm=res[ti],A=tm.mem[mi],xA=A.list[li];
   const phaseSwap=(from,to)=>phaseSwapT(tm,from,to);
@@ -2213,8 +2225,7 @@ $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-esp],
   if(sel.dataset.esp){const sp=spById(sel.value);if(!xA||!sp)return;setSpT(tm,xA,sp);pinM(xA,A.role);}
   else if(sel.value==='absent'){if(!xA)return;markAbsent(xA.p);return;}
   else if(sel.value==='out'){if(!xA)return;A.list[li]=null;bench.push(xA.p);phaseSwap(xA.p,null);setPin(raid,{k:'out',pid:xA.p.id,ti,ri:-1});}
-  else if(sel.value.startsWith('b:')){const B=bench.find(p=>p.id===sel.value.slice(2));if(!B)return;bench.splice(bench.indexOf(B),1);
-    A.list[li]={p:B,c:fitFor(B,A.role,null)};if(xA){bench.push(xA.p);phaseSwap(xA.p,B);setPin(raid,{k:'out',pid:xA.p.id,ti,ri:-1});}pinM(A.list[li],A.role);}
+  else if(sel.value.startsWith('b:')){if(!benchIn(sel.value.slice(2),`${ti}|${mi}|${li}`))return;}
   else{const [mj,lj]=sel.value.slice(2).split('|').map(Number),Bm=tm.mem[mj],xB=Bm.list[lj];if(!xB)return;
     Bm.list[lj]=xA?{p:xA.p,c:fitFor(xA.p,Bm.role,xA.c)}:null;A.list[li]={p:xB.p,c:fitFor(xB.p,A.role,xB.c)};pinM(A.list[li],A.role);pinM(Bm.list[lj],Bm.role);}
   lastRes.edited=true;annotateRes(raid,res);renderRes();});
