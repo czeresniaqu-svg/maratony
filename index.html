@@ -209,7 +209,8 @@ nav .menu>div{gap:0;padding:6px 0;top:100%;left:0;right:auto;min-width:180px}nav
     <details class="hlp"><summary>Jak wpisać gracza ręcznie?</summary>
       <p class="small mut">Jeden gracz w linii: <code>Iorweth, dark gunner, scout, psp: ele</code><br>
       Pierwsze SP to główne, kolejne zapasowe. PSP: <code>ele</code> <code>pri</code> <code>sec</code> <code>jinn</code> <code>all</code> albo nazwa karty. Żywioł: <code>żywioł: cień</code>.<br>
-      Z czatu gry strona czyta zapisy typu <code>Nick: serk 1 2 3 jinn</code> (1 = PRI, 2 = SEC, 3 = ELE). Przy pierwszym screenie pobiera ok. 10 MB.</p></details>
+      Z czatu gry strona czyta zapisy typu <code>Nick: serk 1 2 3 jinn</code> (1 = PRI, 2 = SEC, 3 = ELE). Przy pierwszym screenie pobiera ok. 10 MB.<br>
+      <code>Nick dd</code> <span>= gracz bierze Dmg PSP zamiast debuffa.</span></p></details>
     <div id="emojiMap"></div>
     <div class="row" style="margin-top:8px"><img id="ocrImg" alt="" style="max-width:100%;max-height:140px;display:none"></div>
     <div id="ocrStatus" class="small mut"></div>
@@ -1020,14 +1021,19 @@ $('#quickAdd').onclick=()=>{
     if(!msgs.length)$('#quick').value='';
     return;
   }
-  for(const l of lines){
+  const ddN=[];
+  for(const l0 of lines){
+    // „Nick dd” = bierze Dmg PSP, o ile nie podano innego PSP (samo „dd” nie może trafić w skrót SP)
+    const DD=/([\s,;:|])dd(?:[\s-]*psp)?(?=$|[\s,;|])/gi,dd=DD.test(l0),l=dd?l0.replace(DD,'$1').replace(/[\s,;:|]+$/,''):l0;
     let r=parseLine(l);if(!r)continue;
     if(!l.includes(',')&&!l.includes(';')&&!l.includes('|')){const c=parseChat(l);if(c)r={p:c.p,errs:c.unknown.map(w=>'"'+w+'"')};}
+    const only=dd&&PSP.dmg&&!r.p.psp.length;if(only)r.p.psp=['dmg'];
     mergePlayer(r.p)==='add'?added++:upd++;
+    if(only){const x=findPlayer(r.p.name);if(x)x.psp=['dmg'];ddN.push(r.p.name);}   // zapamiętane debuffy ustępują, wrócą z następnym zapisem
     if(r.errs.length)msgs.push(r.p.name+': nie rozpoznano '+r.errs.join(', '));
   }
   save();renderPlayers();
-  $('#quickMsg').innerHTML=`Dodano ${added}, zaktualizowano ${upd}.`+(msgs.length?'<br><span style="color:var(--bad)">'+msgs.map(esc).join('<br>')+'</span>':'');
+  $('#quickMsg').innerHTML=`Dodano ${added}, zaktualizowano ${upd}.`+(ddN.length?` <span>Dmg PSP: ${esc(ddN.join(', '))}</span>`:'')+(msgs.length?'<br><span style="color:var(--bad)">'+msgs.map(esc).join('<br>')+'</span>':'');
   if(!msgs.length)$('#quick').value='';
 };
 $('#quickMsg').addEventListener('click',e=>{const b=e.target.closest('[data-gone]');if(!b)return;const ids=b.dataset.gone.split(',');
@@ -1906,6 +1912,7 @@ function assign(raid,teams){
   res.forEach((tm,t)=>{tm.nice=nice.map(k=>({k,list:players.filter(p=>inTeam(p)&&teamIdx(p)===t&&p.psp.includes(k))}));});
   const brings=p=>carry.get(p.id)||(()=>{const i=at.get(p.id);const r=i!==undefined?R[mSlots[i].ri]:null;if(r&&r.psp&&r.psp!=='+extra'&&p.psp.includes(r.psp))return r.psp;
     const own=p.psp.filter(k=>k!=='dmg');   // Dmg PSP tylko ręcznie (przycisk w składzie), nikomu z góry
+    if(!own.length)return p.psp[0]||'';   // podał tylko Dmg PSP
     if(raid.dmgRest)return own[0]||'';
     if(raid.curseDim||raid.dimPhases)return ['ele','pri'].find(k=>own.includes(k))||'';
     return own.find(k=>nice.includes(k))||own[0]||'';})();
@@ -1961,7 +1968,8 @@ let lastRes=null;
 // S.pins[raidId] = [{k:'m' (miejsce w składzie + SP) | 'p' (zadanie w fazie) | 'out' (do rezerwy), pid, ti (drużyna), ri (indeks pozycji w szablonie), sp}]
 const pinsOf=raid=>((S.pins??={})[raid.id]??=[]);
 // k:'d' = gracz niesie Dmg PSP (Mad March, Eliza): nie dostaje zadań z innym PSP
-const hasDmg=(raid,p)=>pinsOf(raid).some(q=>q.k==='d'&&q.pid===p.id);
+const onlyDmg=p=>p.psp.length===1&&p.psp[0]==='dmg';   // sam tak podał w zapisie
+const hasDmg=(raid,p)=>onlyDmg(p)||pinsOf(raid).some(q=>q.k==='d'&&q.pid===p.id);
 // Crusher: miejsce ma PSP w szablonie – przy Dmg PSP pokazujemy je jako „Dmg PSP” bez czasu rzucania
 const effRole=(raid,role,x)=>x&&role.psp&&!role.group&&hasDmg(raid,x.p)?{...role,name:'Dmg PSP',psp:'dmg',task:''}:role;
 function setPin(raid,pin){const L=pinsOf(raid);const same=q=>q.pid===pin.pid&&(pin.k==='p'?(q.k==='p'&&q.ri===pin.ri&&q.ti===pin.ti):pin.k==='d'?q.k==='d':q.k!=='p'&&(pin.k==='out'||q.k!=='d'));
@@ -2118,7 +2126,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
           const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'m',x.p.id,ti,rix);
           const pin=x?` <button class="g pinb${pon?' on':''}" data-pin="m|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij: zostanie na tym miejscu (z tym SP) przy ponownym układaniu'}">📌 <span>${pon?'Odepnij':'Przypnij'}</span></button>`:'';
           const don=x&&hasDmg(raid,x.p);
-          const dmg=x&&PSP.dmg?` <button class="g pinb${don?' on':''}" data-dmgp="${key}" aria-pressed="${!!don}" title="PSP na obrażenia (Mad March, Eliza) zamiast debuffa">${don?'Zdejmij Dmg PSP':'Daj Dmg PSP'}</button>`:'';
+          const dmg=x&&PSP.dmg&&!onlyDmg(x.p)?` <button class="g pinb${don?' on':''}" data-dmgp="${key}" aria-pressed="${!!don}" title="PSP na obrażenia (Mad March, Eliza) zamiast debuffa">${don?'Zdejmij Dmg PSP':'Daj Dmg PSP'}</button>`:'';
           const l=line(role,x,true,'m|'+key,spSel+spPick+mvSel+pin+dmg,pon);html+=l.h;txt+=l.t;});});}
     // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP – jeśli zadanie go wymaga)
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
@@ -4318,7 +4326,7 @@ const EN_DICT={'Nowi na liście:':'New on the list:','Nie ma ich na nowej liści
  'Usunąć tę sesję z historii?':'Delete this session from history?','Przywrócić domyślną bazę SP, PSP i rajdy? Gracze zostaną.':'Restore the default SP, PSP and raid database? Players will be kept.',
 };
 // teksty z liczbami / nazwami
-Object.assign(EN_DICT,{'Klasa gracza':'Player\'s class','Daj Dmg PSP':'Give Dmg PSP','Zdejmij Dmg PSP':'Remove Dmg PSP','PSP na obrażenia (Mad March, Eliza) zamiast debuffa':'Damage PSP (Mad March, Eliza) instead of a debuff','Dodaj graczy':'Add players','Wklej tu zapisy z Discorda albo screen czatu z gry (Ctrl+V)':'Paste Discord sign-ups or a game chat screenshot here (Ctrl+V)','Wybierz screen':'Choose screenshot',
+Object.assign(EN_DICT,{'Klasa gracza':'Player\'s class','Daj Dmg PSP':'Give Dmg PSP','= gracz bierze Dmg PSP zamiast debuffa.':'= the player brings a Dmg PSP instead of a debuff.','Zdejmij Dmg PSP':'Remove Dmg PSP','PSP na obrażenia (Mad March, Eliza) zamiast debuffa':'Damage PSP (Mad March, Eliza) instead of a debuff','Dodaj graczy':'Add players','Wklej tu zapisy z Discorda albo screen czatu z gry (Ctrl+V)':'Paste Discord sign-ups or a game chat screenshot here (Ctrl+V)','Wybierz screen':'Choose screenshot',
  'Jak wpisać gracza ręcznie?':'How do I type a player in?','Jeden gracz w linii:':'One player per line:','Pierwsze SP to główne, kolejne zapasowe. PSP:':'The first SP is the main one, the rest are backups. PSP:','albo nazwa karty. Żywioł:':'or a card name. Element:',
  'Z czatu gry strona czyta zapisy typu':'From game chat the site reads sign-ups like','(1 = PRI, 2 = SEC, 3 = ELE). Przy pierwszym screenie pobiera ok. 10 MB.':'(1 = PRI, 2 = SEC, 3 = ELE). The first screenshot downloads about 10 MB.',
  '+ Gracz':'+ Player','Nowa lista':'New list','Więcej ▾':'More ▾','Dalej: skład →':'Next: team →','O tym rajdzie':'About this raid','Rajd, pod który zapisujesz':'Raid you are signing up for','Obecny':'Present',
