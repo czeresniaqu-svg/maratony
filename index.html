@@ -2108,13 +2108,13 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     const G1=G[G.length-1],rl=role.psp?(pk?'':'<small>dodatkowy PSP</small>'):`<small>${esc(rn)}</small>`,pi=pk?pspIcon(pk):'';
     if(!x&&role.optional){G1.opt.push(row('<span class="ic no" style="border-color:var(--line2)"></span>','<span class="mut">wolne</span>',rl+task,pi));return {h:'',t:''};}
     if(!x){G1.rows.push(row('<span class="ic no"></span>','<span class="bad">— brak —</span>',rl+task,pi));return {h:'',t:`[${en(role.name)}] – *(empty)*${role.task?' **['+role.task+']**':''}\n`};}
-    const bk=showPsp?brings(x.p):'';
+    const bk=showPsp&&PSP[brings(x.p)]?brings(x.p):'';
     const sn=x.c.sp?.name||(x.c.guess?(role.psp||rn==='Damage Dealer'?'':rn):'—'),same=role.psp||rn==='Damage Dealer'||norm(rn).includes(norm(sn));
     G1.rows.push(row(spIcon(x.c.sp)||'<span class="ic no"></span>',`${esc(x.p.name)} ${starsHtml(x.p)}`,
       `<small><span>${esc(sn)}</span>${same?'':` · <span>${esc(rn)}</span>`}${x.c.fallback?' <span class="bad">awaryjnie</span>':''}${x.c.noPsp?' <span class="bad">bez PSP</span>':''}</small>`+task,
       pi||(bk&&rn!=='Damage Dealer'?pspIcon(bk):'')));
     return {h:'',
-            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)].label:rn)}] ${x.p.name}${x.c.sp||!x.c.guess?' – '+(x.c.sp?.name||'?'):''}${x.c.fallback&&!x.c.extra?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${tk?' **['+tk+']**':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}\n`};
+            t:`[${en(role.psp==='+extra'?PSP[realPsp(x.p,role)]?.label||rn:rn)}] ${x.p.name}${x.c.sp||!x.c.guess?' – '+(x.c.sp?.name||'?'):''}${x.c.fallback&&!x.c.extra?' (backup)':''}${x.c.noPsp?' (no PSP)':''}${tk?' **['+tk+']**':''}${bk&&!role.psp?' | PSP: '+en(PSP[bk].label):''}\n`};
   };
   const head=(g,el,sum)=>{G.push({g,el,sum,rows:[],opt:[]});return '';};
   const tiles=()=>`<div class="gr">${G.filter(o=>o.rows.length||o.opt.length).map(o=>`<div class="gp ${o.rows.length>8?'w':''} ${o.el?'el-'+o.el:''}"><h3><span>${esc(o.g)}</span>${o.sum!=null?`<b title="Suma gwiazdek">★${o.sum}</b>`:''}</h3><div class="gl">${o.rows.join('')}</div>${o.opt.length?`<details class="hlp"${o.opt.some(q=>q.includes('sk open'))?' open':''}><summary>Wolne miejsca dodatkowe: ${o.opt.length}</summary><div class="gl">${o.opt.join('')}</div></details>`:''}</div>`).join('')}</div>`;
@@ -2155,14 +2155,14 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     html+=tiles();
     if(team.nice.length){
       html+=`<p class="mut small" style="margin:14px 0 0">Mile widziane PSP w składzie: ${team.nice.map(n=>pspBadge(n.k)+' '+(n.list.length?esc(n.list.map(p=>p.name).join(', ')):'—')).join(' &nbsp; ')}</p>`;
-      txt+=`\n${team.nice.map(n=>en(PSP[n.k].label)+': '+(n.list.length?n.list.map(p=>p.name).join(', '):'—')).join(' | ')}\n`;
+      txt+=`\n${team.nice.map(n=>en(PSP[n.k]?.label||n.k)+': '+(n.list.length?n.list.map(p=>p.name).join(', '):'—')).join(' | ')}\n`;
     }
     html+='</div>';txt+='\n';
   });
   // ściąga: każdy gracz w jednej linii – drużyna/grupa, SP, PSP z fazami, klątwa, voke itd.
   res.forEach((tm,ti)=>{const who=new Map(),get=p=>{if(!who.has(p.id))who.set(p.id,{p,parts:[]});return who.get(p.id);};
     tm.mem.forEach(m=>m.list.forEach(x=>{if(!x)return;const o=get(x.p),mr=effRole(raid,m.role,x);const tk=memTask(mr,x);
-      o.head=[m.role.team?en(m.role.team).replace(/ TEAM$/,''):'',x.c.sp?.name||''].filter(Boolean).join(' · ');if(!m.role.psp&&brings(x.p)==='dmg')o.parts.push(en(PSP.dmg.label));
+      o.head=[m.role.team?en(m.role.team).replace(/ TEAM$/,''):'',x.c.sp?.name||''].filter(Boolean).join(' · ');if(!m.role.psp&&brings(x.p)==='dmg')o.parts.push(en(PSP.dmg?.label||'Dmg PSP'));
       if(!m.role.group&&m.role.curse&&CURSE_OF[x.c.sp?.id])o.parts.push('Curse '+CURSES[CURSE_OF[x.c.sp.id]].name+' '+tk.replace(/^curse /,'').replace(/\]\s*\[/g,' · '));
       else if(m.role.curse&&!CURSE_OF[x.c.sp?.id]){if(tk)o.parts.push(tk.replace(/\]\s*\[/g,' · '));}
       else if(mr.name!=='Damage Dealer'&&!m.role.psp)o.parts.push(en(mr.name)+(tk?' '+tk.replace(/\]\s*\[/g,' · '):''));
