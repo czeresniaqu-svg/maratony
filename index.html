@@ -1177,7 +1177,7 @@ document.addEventListener('paste',e=>{
 const T3_SKIP=/^(top|dmg|damage|obrazenia|obrażenia|ranking|rank|miejsce|place|nick|gracz|player|total|razem|lp)$/i;
 // dopasowanie nicku do znanych graczy (też z archiwum): dokładnie, I/l/1, potem drobne literówki OCR
 function matchName(n){
-  if(!n)return null;const ex=findPlayer(n);if(ex)return ex;
+  if(!n)return null;const ex=findPlayer(n)||S.players.find(p=>(p.ign||[]).some(a=>nickKey(a)===nickKey(n)));if(ex)return ex;
   const ocrKey=x=>nameKey(x).replace(/rn/g,'m').replace(/ri/g,'n').replace(/cl/g,'d').replace(/vv/g,'w').replace(/[^a-z0-9ąćęłńóśźż]/g,'');  // typowe pomyłki OCR
   const k=ocrKey(n);let best=null,bd=99;
   for(const p of S.players){const d=lev(k,ocrKey(p.name));if(d<bd){bd=d;best=p;}}
@@ -1350,6 +1350,7 @@ function playerRow(p,HS){
 function playerEdit(p,HS){
   return `<div class="ple">
     <div class="row" style="margin:0;gap:14px;align-items:end"><label class="f">Nick<input data-f="name" value="${esc(p.name)}"></label>
+      <label class="f">${_t('Nick w grze (jeśli inny)','In-game nick (if different)')}<input data-f="ign" value="${esc((p.ign||[]).join(' '))}"></label>
       <label class="f">Damage${starsSelect(p,'data-f="stars"').replace('padding:2px 4px','')}</label>${suggBtn(p,HS)}
       <label class="f">Żywioł<select data-f="el"><option value="">auto (${ELS[spById(p.sps[0])?.el||'none']})</option>${Object.entries(ELS).map(([k,v])=>`<option value="${k}" ${p.el===k?'selected':''}>${v}</option>`).join('')}</select></label>
       <label class="f">Tagi<input data-f="tags" value="${esc(p.tags.join(' '))}" placeholder="opcjonalnie" style="width:110px"></label></div>
@@ -1363,6 +1364,7 @@ $('#ptable').addEventListener('change',e=>{
   const f=e.target.dataset.f;
   if(f==='active'){p.active=e.target.checked;if(p.active)p.signedAt=signStamp();}
   else if(f==='name'){p.name=e.target.value.trim();splitNick(p);}
+  else if(f==='ign'){p.ign=e.target.value.trim().split(/\s+/).filter(Boolean);if(!p.ign.length)delete p.ign;}
   else if(f==='stars')p.stars=e.target.value?+e.target.value:undefined;
   else if(f==='el')p.el=e.target.value;
   else if(f==='tags')p.tags=e.target.value.toLowerCase().split(/[\s,]+/).filter(Boolean);
@@ -2570,83 +2572,165 @@ async function liveMeter(seId,file){
   if(!file||!file.type.startsWith('image/'))return;const se=S.history.find(x=>x.id===seId);
   const st=m=>{liveMsg['ocr'+seId]=m;const el=document.querySelector(`[data-live="${seId}"] [data-livestatus]`);if(el)el.textContent=m;};
   try{const r=await readMeter(file,st);const miss=[];
-    const ids=r.rows.map(x=>{if(!x)return '';const p=matchName(x.name);if(p&&se.team.includes(p.id))return p.id;miss.push(x.name);return '';});
-    S.live.picks[seId]=ids.filter(Boolean).length?ids:[];liveOcr[seId]={ids:ids.slice(),dmg:r.rows.map(x=>x?.dmg??null),pct:r.rows.map(x=>x?.pct??null)};
+    const ids=r.rows.map(x=>{if(!x)return '';const p=matchTeam(x.name,se);if(p&&se.team.includes(p.id))return p.id;miss.push(x.name);return '';});
+    S.live.picks[seId]=ids.filter(Boolean).length?ids:[];liveOcr[seId]={ids:ids.slice(),raw:r.rows.map(x=>x?.name||''),dmg:r.rows.map(x=>x?.dmg??null),pct:r.rows.map(x=>x?.pct??null)};
     liveMsg['ocr'+seId]=(ids.filter(Boolean).length===3?'Odczytano top 3 – sprawdź i zatwierdź.':'Odczytano '+ids.filter(Boolean).length+' z 3 – popraw klikając nicki.')+(miss.length?' Spoza składu / nieznane: '+miss.join(', '):'');
     save();renderLive();
   }catch(e){st('Błąd odczytu: '+(e.message||e));}
 }
 function confirmRun(se){
-  if(auto?.pending?.se===se.id&&!auto.finalizing)auto.pending=null;
-  const pk=S.live.picks[se.id]||[];if(!pk.some(Boolean))return false;
-  const run={top:[pk[0]||'',pk[1]||'',pk[2]||'']};const o=liveOcr[se.id];
-  if(o&&o.ids.every((id,i)=>!id||id===run.top[i])){run.dmg=o.dmg;run.pct=o.pct;}
+  const pk=S.live.picks[se.id]||[],o=liveOcr[se.id];if(!pk.some(Boolean)&&!o?.raw?.some(Boolean))return false;
+  const run={top:[pk[0]||'',pk[1]||'',pk[2]||'']};
+  if(o&&o.ids.every((id,i)=>!id||id===run.top[i])){run.dmg=o.dmg;run.pct=o.pct;if(o.raw?.some((n,i)=>n&&!run.top[i]))run.raw=o.raw;}
   delete liveOcr[se.id];se.runs.push(run);S.live.picks[se.id]=[];delete liveMsg['ocr'+se.id];return true;
 }
 /* ===================== TRYB AUTOMATYCZNY: przechwytywanie ekranu (jak stream) ===================== */
 // Tylko piksele z udostępnionego okna/monitora (getDisplayMedia) – bez logów i pamięci gry.
-// Koniec rajdu = okienko Damage Meter nie zmienia się przez AUTO_CFG.stableMs (po bossie ~20 s zbierania dropu).
-const AUTO_CFG={tickMs:2000,stableMs:12000,diff:0.004,gone:0.3};   // gone = tyle pikseli musi się zmienić, by uznać, że okienko zniknęło (wyjście z rajdu)   // diff = odsetek pikseli, które wyraźnie się zmieniły
-let auto=null;   // {se,stream,video,timer,lastSig,since,doneSig,lastTop,busy}
-function autoSig(c){const W=Math.min(240,c.width),H=Math.max(1,Math.round(c.height*W/c.width));const t=document.createElement('canvas');t.width=W;t.height=H;const x=t.getContext('2d');x.drawImage(c,0,0,W,H);
-  const d=x.getImageData(0,0,W,H).data,o=new Uint8Array(W*H);let col=0;
-  for(let i=0;i<o.length;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);o[i]=(r+g+b)/3;
-    if(mx>120&&mx-mn>90&&b<mx*0.55)col++;}           // nasycone żółte/zielone/pomarańczowe piksele = wypełnione paski obrażeń
-  o.bars=col/o.length;return o;}
-// odsetek pikseli zmienionych o więcej niż 25 poziomów jasności (zmiana jednej liczby obrażeń już się liczy)
-const sigDiff=(a,b)=>{if(!a||!b||a.length!==b.length)return 1;let n=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>25)n++;return n/a.length;};
-function autoCrop(){const v=auto.video,r=S.autoRegion;if(!v.videoWidth||!r)return null;
-  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w*v.videoWidth));c.height=Math.max(1,Math.round(r.h*v.videoHeight));
-  c.getContext('2d').drawImage(v,r.x*v.videoWidth,r.y*v.videoHeight,c.width,c.height,0,0,c.width,c.height);return c;}
+// Okienko Damage Meter jest półprzezroczyste, a za nim ciągle rusza się gra, więc patrzymy wyłącznie na kolorowe paski i liczby na nich.
+// Koniec rajdu = liczby stały co najmniej endMs (zbieranie dropu), a potem się wyzerowały albo okienko zniknęło.
+const AUTO_CFG={tickMs:2000,endMs:12000};
+let auto=null;   // {se,stream,video,timer, cur (trwający rajd), last (już zapisany), hold/queue (zakończone, czekają na zatwierdzenie)}
+// paski gracza: ciągły żółty/pomarańczowy/zielony odcinek (biały tekst może go przerywać), wszystkie zaczynają się w tym samym x
+function findBars(c){
+  const W=c.width,H=c.height,d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data,B=[];let cur=null;
+  for(let y=0;y<H;y++){let bs=-1,bl=0,st=-1,end=-1,dark=0,lit=0;
+    const close=()=>{if(st>=0&&end-st+1>bl){bl=end-st+1;bs=st;}st=-1;dark=lit=0;};
+    for(let x=0;x<W;x++){const i=(y*W+x)*4,r=d[i],g=d[i+1],b=d[i+2],m=Math.max(r,g);
+      if(m>85&&b<m*0.55&&m-b>60&&g>r*0.35){if(st<0)st=x;end=x;dark=lit=0;}
+      else if(st>=0){if(Math.min(r,g,b)<70&&m<95){if(++dark>2)close();}else if(++lit>10)close();}}
+    close();
+    if(bl>=24){if(cur&&y-cur.y1<=2&&Math.abs(cur.x-bs)<=3){cur.y1=y;cur.len=Math.max(cur.len,bl);cur.n++;}else{if(cur)B.push(cur);cur={x:bs,y0:y,y1:y,len:bl,n:1};}}}
+  if(cur)B.push(cur);
+  // tekst z cieniem przerywa odcinki w środku paska, więc wysokość bierzemy z czystego koloru przy lewym brzegu
+  const col=(x,y)=>{const i=(y*W+x)*4,r=d[i],g=d[i+1],b=d[i+2],m=Math.max(r,g);return m>85&&b<m*0.6&&m-b>50&&g>r*0.35;};
+  const edge=(x,y)=>{let n=0;for(let k=1;k<=4;k++)if(x+k<W&&col(x+k,y))n++;return n>=2;},ok=[];
+  for(const b of B){if(b.y1-b.y0<1)continue;const my=(b.y0+b.y1)>>1;let u=my,v=my;while(u>0&&edge(b.x,u-1))u--;while(v<H-1&&edge(b.x,v+1))v++;
+    const o=ok.find(o=>Math.abs(o.x-b.x)<=4&&u<=o.y1&&v>=o.y0);if(o){o.len=Math.max(o.len,b.len);o.y0=Math.min(o.y0,u);o.y1=Math.max(o.y1,v);o.h=o.y1-o.y0+1;}
+    else if(v-u>=6)ok.push({x:b.x,y0:u,y1:v,h:v-u+1,len:b.len});}
+  let best=[];
+  for(const b of ok){const g=ok.filter(o=>Math.abs(o.x-b.x)<=4&&Math.abs(o.h-b.h)<=Math.max(3,b.h*0.35));if(g.length>best.length)best=g;}
+  best.sort((a,b)=>a.y0-b.y0);
+  if(!best.length)return [];const w=Math.max(...best.map(b=>b.len));
+  return w/best[0].h<4?[]:best.map(b=>({x:b.x,y:b.y0,w,h:b.h,len:b.len}));}
+// podpis: gdzie na paskach jest jasny tekst + długości pasków
+function barSig(c,bars){const x=c.getContext('2d',{willReadFrequently:true}),o=[];
+  for(const b of bars.slice(0,3)){const d=x.getImageData(b.x,b.y,Math.min(b.w,c.width-b.x),b.h).data;for(let i=0;i<d.length;i+=4)o.push(Math.min(d[i],d[i+1],d[i+2])>125?1:0);}
+  return o;}
+function sameSig(a,b){if(!a||!b||Math.abs(a.length-b.length)>a.length*0.05)return false;if(a.length!==b.length)return false;let n=0,t=0;for(let i=0;i<a.length;i++){t+=a[i];if(a[i]!==b[i])n++;}return n<=Math.max(2,t*0.02);}
+const MUL={K:1e3,M:1e6,B:1e9};
+function parseBar(t){
+  const v=[...t.matchAll(/(\d{1,4}(?:\s?[.,]\s?\d{1,2})?)\s*([KMB])(?![\p{L}])/giu)].pop()||null,p=t.match(/(\d{1,2})\s?[.,\s]?\s?(\d)\s*%/);
+  let head=(v?t.slice(0,v.index):t.replace(/\(?\d[\d.,]*\s*%?\)?\s*$/,'')).trim(),rank=null;
+  const r=head.match(/^[^0-9A-Za-z]*([1-9lI|])\s*[.,:]\s*/)||head.match(/^[^0-9A-Za-z]*([1-9])\s+(?=\S)/)||head.match(/^[^0-9A-Za-z]*([1-9])(?=[A-Za-z]{2})/);
+  if(r){rank=/\d/.test(r[1])?+r[1]:1;head=head.slice(r[0].length);}
+  const name=(head.split(/\s+/).map(w=>w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')).find(w=>w.length>=2)||'').replace(/^5(?=[a-z])/,'S').replace(/^0(?=[a-z])/,'O');
+  let num=v?v[1].replace(/\s/g,'').replace(',','.'):'';if(/^\d{3,4}$/.test(num))num=num.slice(0,-1)+'.'+num.slice(-1);   // okienko zawsze ma jedną cyfrę po kropce, a OCR potrafi kropkę zgubić
+  return {rank,name:/\p{L}/u.test(name)?name:'',val:v?+num*MUL[v[2].toUpperCase()]:null,dmg:v?num+v[2].toUpperCase():null,pct:p?+(p[1]+'.'+p[2]):null};}
+async function readBars(c,bars,pass){
+  const w=await getOcr(),out=[];await w.setParameters({tessedit_pageseg_mode:'7'});
+  for(const b of bars.slice(0,3)){const cc=document.createElement('canvas');cc.width=Math.min(b.w,c.width-b.x);cc.height=Math.min(b.h+2,c.height-b.y+1);cc.getContext('2d').drawImage(c,b.x,b.y-1,cc.width,cc.height,0,0,cc.width,cc.height);
+    let g=prepMeter(cc,[4,5,3,6][pass%4]*Math.max(0.5,14/b.h));if(pass%2)g=otsuCanvas(g);
+    const pad=document.createElement('canvas');pad.width=g.width+40;pad.height=g.height+24;const x=pad.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,pad.width,pad.height);x.drawImage(g,20,12);
+    out.push(parseBar((await w.recognize(pad)).data.text.trim()));}
+  await w.setParameters({tessedit_pageseg_mode:'3'});return out;}
+// nick z okienka → gracz ze składu. Na Discordzie nicki bywają inne niż w grze: literówki, dopiski, inny zapis (Iorweth / Iorvaeth)
+const nickKey=x=>nameKey(x).replace(/rn/g,'m').replace(/ri/g,'n').replace(/cl/g,'d').replace(/vv/g,'w').replace(/[^\p{L}\p{N}]/gu,'');
+function matchTeam(n,se){
+  if(!n)return null;const k=nickKey(n),T=se.team.map(id=>S.players.find(p=>p.id===id)).filter(Boolean);
+  const al=S.players.filter(p=>(p.ign||[]).some(a=>nickKey(a)===k));if(al.length)return al.find(p=>T.includes(p))||al[0];
+  const thr=k.length>=7?2:k.length>=4?1:0;
+  const sc=p=>Math.min(...[p.name,...(p.ign||[])].map(a=>{const f=nickKey(a);if(f===k)return 0;let s=lev(k,f);
+    if(Math.min(k.length,f.length)>=4&&(f.includes(k)||k.includes(f)))s=Math.min(s,0.5);
+    for(const t of a.split(/[^\p{L}\p{N}]+/u)){const q=nickKey(t);if(q.length>=4&&q!==f)s=Math.min(s,q===k?0.3:lev(k,q)+0.4);}
+    return s;}));
+  const L=T.map(p=>({p,s:sc(p)})).filter(x=>x.s<=thr+0.4).sort((a,b)=>a.s-b.s);
+  return !L.length||L[1]&&L[1].s===L[0].s?null:L[0].p;}
+const topIds=(names,se)=>{const seen=new Set();return names.map(n=>{const p=matchTeam(n,se);if(!p||seen.has(p.id)||!se.team.includes(p.id))return '';seen.add(p.id);return p.id;});};
+async function autoFrame(){   // zasłonięta karta: klatka prosto ze strumienia, bo <video> może się wtedy nie odświeżać
+  const v=auto.video;if(document.hidden&&window.ImageCapture){try{return await new ImageCapture(auto.stream.getVideoTracks()[0]).grabFrame();}catch(e){}}
+  return v.videoWidth?v:null;}
+function cropOf(f){const r=S.autoRegion,W=f?.videoWidth||f?.width,H=f?.videoHeight||f?.height;if(!W||!r)return null;
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w*W));c.height=Math.max(1,Math.round(r.h*H));
+  c.getContext('2d',{willReadFrequently:true}).drawImage(f,r.x*W,r.y*H,c.width,c.height,0,0,c.width,c.height);return c;}
 function autoStatus(m){auto&&(auto.status=m);const el=document.querySelector('[data-autostatus]');if(el)el.textContent=m;}
+function autoView(c){if(auto&&c)auto.view=c;const el=document.querySelector('[data-autoview]');if(!el||!auto?.view)return;
+  if(c||!el.firstChild){const v=auto.view,k=Math.min(1.5,260/v.width,150/v.height),t=document.createElement('canvas');t.width=v.width*k;t.height=v.height*k;t.getContext('2d').drawImage(v,0,0,t.width,t.height);el.replaceChildren(t);}}
 async function autoStart(seId){
   try{
     if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Ta przeglądarka nie obsługuje udostępniania ekranu.');
     const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false});
     const video=document.createElement('video');video.muted=true;video.srcObject=stream;await video.play();
-    auto={se:seId,stream,video,timer:null,lastSig:null,since:Date.now(),doneSig:null,lastTop:'',busy:false,status:''};
+    auto={se:seId,stream,video,timer:null,busy:false,status:'',queue:[],miss:0};
     stream.getVideoTracks()[0].addEventListener('ended',()=>autoStop());
-    renderLive();
+    renderLive();getOcr().catch(e=>autoStatus('🎥 '+_t('Błąd odczytu: ','Read error: ')+(e.message||e)));
     if(!S.autoRegion)autoPickRegion();else autoRun();
   }catch(e){if(e.name!=='NotAllowedError')alert('Nie udało się włączyć trybu automatycznego: '+(e.message||e));}
 }
-function autoRun(){clearInterval(auto.timer);auto.timer=setInterval(autoTick,AUTO_CFG.tickMs);autoStatus('🎥 Obserwuję okienko Damage Meter…');}
-function autoStop(){if(!auto)return;clearInterval(auto.timer);auto.stream.getTracks().forEach(t=>t.stop());auto=null;$('#autoOverlay')?.remove();renderLive();}
+// zegar w workerze: zwykły setInterval przeglądarka spowalnia, gdy karta jest zasłonięta grą
+function autoRun(){auto.timer?.();const tick=()=>autoTick().catch(e=>{if(auto){auto.busy=false;autoStatus('🎥 '+_t('Błąd odczytu: ','Read error: ')+(e.message||e));}});
+  try{const w=new Worker(URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${AUTO_CFG.tickMs})`])));w.onmessage=tick;auto.timer=()=>w.terminate();}
+  catch(e){const t=setInterval(tick,AUTO_CFG.tickMs);auto.timer=()=>clearInterval(t);}
+  autoStatus('🎥 '+_t('Szukam pasków obrażeń…','Looking for damage bars…'));}
+function autoStop(){if(!auto)return;if(auto.cur&&S.autoConfirm&&auto.cur.still>=AUTO_CFG.endMs)autoEnd();
+  auto.timer?.();auto.stream.getTracks().forEach(t=>t.stop());auto=null;$('#autoOverlay')?.remove();renderLive();}
 async function autoTick(){
-  if(!auto||auto.busy||!S.live)return;const c=autoCrop();if(!c)return;
-  const sig=autoSig(c),now=Date.now();
-  auto.peak=Math.max(auto.peak||0,sig.bars);
-  if(sigDiff(sig,auto.lastSig)>AUTO_CFG.diff){
-    // jest odczytany wynik czekający na koniec rajdu: okienko zniknęło (duża zmiana) = wyjście z rajdu -> zapisz;
-    // drobne zmiany = rajd trwa dalej (to była tylko przerwa) -> odrzuć odczyt
-    if(auto.pending){const p=auto.pending,se=S.history.find(x=>x.id===p.se);auto.pending=null;
-      if(sigDiff(sig,p.sig)>AUTO_CFG.gone&&se&&S.live){S.live.picks[se.id]=p.ids;liveOcr[se.id]=p.ocr;confirmRun(se);
-        liveMsg['ocr'+se.id]=`🔔 Zapisano automatycznie rajd #${se.runs.length}: ${p.names}`;save();renderLive();}
-      else if(se){liveMsg['ocr'+se.id]='🎥 Rajd trwał dalej – poprzedni odczyt odrzucony.';auto.doneSig=null;renderLive();}}
-    auto.lastSig=sig;auto.since=now;autoStatus('🎥 Rajd w toku – okienko się zmienia…');return;}
-  const st=now-auto.since;
-  if(st<AUTO_CFG.stableMs){autoStatus(`🎥 Okienko stoi od ${Math.round(st/1000)} s…`);return;}
-  if(sigDiff(sig,auto.doneSig)<=AUTO_CFG.diff){autoStatus(auto.zero?'🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) – czekam…':'🎥 Czekam na kolejny rajd…');return;}   // ten stan już odczytany
-  // wszyscy mają 0 (np. przejście do boss roomu): paski prawie puste względem tego, co było w walce -> to nie koniec rajdu
-  if(sig.bars<Math.max(0.01,0.35*(auto.peak||0))){auto.doneSig=sig;auto.zero=true;autoStatus('🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) – czekam…');return;}
-  auto.zero=false;
-  auto.busy=true;auto.doneSig=sig;autoStatus('🎥 Okienko stoi – odczytuję wynik…');
-  try{
-    const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));const file=new File([blob],'auto.png',{type:'image/png'});
-    const se=S.history.find(x=>x.id===auto.se);const r=await readMeter(file);
-    const ids=r.rows.map(x=>{if(!x)return '';const p=matchName(x.name);return p&&se.team.includes(p.id)?p.id:'';});
-    if(ids.filter(Boolean).length>=2){   // nowy stabilny stan po zmianach = nowy rajd (nawet z tym samym top 3)
-      auto.peak=0;S.live.picks[se.id]=ids;liveOcr[se.id]={ids:ids.slice(),dmg:r.rows.map(x=>x?.dmg??null),pct:r.rows.map(x=>x?.pct??null)};
-      const names=ids.filter(Boolean).map(pname).join(' / ');
-      if(S.autoConfirm){auto.pending={se:se.id,sig,ids:ids.slice(),ocr:liveOcr[se.id],names};   // zapis dopiero po zamknięciu okienka (wyjście z rajdu)
-        liveMsg['ocr'+se.id]=`🔔 Wynik: ${names} – zapiszę sam po wyjściu z rajdu (gdy okienko zniknie).`;}
-      else liveMsg['ocr'+se.id]=`🔔 Wykryto koniec rajdu: ${names} – sprawdź i zatwierdź.`;
-      save();renderLive();
-      autoStatus('🎥 Odczytano wynik – czekam na kolejny rajd…');
-    }else autoStatus('🎥 Czekam na kolejny rajd…');
-  }catch(e){autoStatus('🎥 Błąd odczytu: '+(e.message||e));}
-  auto.busy=false;
+  if(!auto||auto.busy||!S.live||!S.autoRegion)return;const A=auto,se=S.history.find(x=>x.id===A.se);if(!se)return;
+  A.busy=true;try{
+    const c=cropOf(await autoFrame());if(!c||auto!==A)return;autoView(c);
+    const bars=findBars(c),now=Date.now();
+    if(bars.length<2){A.miss++;A.sig=null;
+      if(A.miss>=2){A.start=null;if(A.cur)autoEnd();if(A.last)A.last.gone=true;}
+      if(A.miss>=2)autoStatus('🎥 '+_t('Nie widzę pasków obrażeń – czekam na rajd. Jeśli rajd trwa, kliknij „Zmień obszar”.','No damage bars visible – waiting for a raid. If a raid is running, click “Change area”.'));return;}
+    A.miss=0;const sig=barSig(c,bars);
+    if(!sameSig(sig,A.sig)){A.sig=sig;A.since=now;A.reads=[];}
+    if(A.reads.length<6){const r=await readBars(c,bars,A.reads.length);if(auto!==A)return;A.reads.push(r);}
+    // ten sam obraz czytany kilka razy: wygrywa najczęstszy odczyt
+    const vote=(f,w=()=>1)=>{const m=new Map();for(const v of f)if(v)m.set(v,(m.get(v)||0)+w(v)+(m.has(v)?0:0.01));return [...m].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;};
+    const rows=[0,1,2].map(i=>{const R=A.reads.map(r=>r[i]).filter(x=>x&&(!x.rank||x.rank<=3));if(!R.length)return null;
+      const dm=vote(R.map(x=>x.dmg),v=>/\./.test(v)?1:0.4);return {name:vote(R.map(x=>{const p=matchTeam(x.name,se);return p?p.name:x.name;}))||'',dmg:dm,val:R.find(x=>x.dmg===dm)?.val??null,pct:vote(R.map(x=>x.pct))};});
+    A.seen=rows;const v=rows[0]?.val,txt=rows.map((r,i)=>r?`${i+1}. ${r.name||'?'} ${r.dmg||''}`:'').filter(Boolean).join(' · ');
+    if(!v||!rows.some(r=>r?.name)){autoStatus('🎥 '+_t('Widzę paski, ale nie odczytałem liczb: ','Bars found, but the numbers are unreadable: ')+(txt||'—'));return;}
+    // odczyt musi się zgadzać sam ze sobą: obrażenia / procent dają tę samą sumę dla 1. i 2. miejsca (łapie „221M” zamiast „22.1M”)
+    const [a,...rest]=rows,fits=b=>{if(!b?.val||b.val>a.val*1.02)return false;const q=a.pct&&b.pct?(a.val/a.pct)/(b.val/b.pct):1;return q<1.35&&q>0.74;};
+    if(rest.some(b=>b?.val)&&!rest.some(fits)){autoStatus('🎥 '+_t('Liczby się nie zgadzają, czytam jeszcze raz: ','Numbers do not add up, reading again: ')+txt);return;}
+    rest.forEach(b=>{if(b?.val&&!fits(b))b.dmg=b.val=null;});
+    if(A.cur&&v<A.cur.v*0.6){if((A.low=(A.low||0)+1)<2)return;autoEnd();}
+    A.low=0;
+    const L=A.last;if(!A.cur&&L&&v>=L.v*0.97&&(!L.gone||v<=L.v*1.02)){L.v=Math.max(L.v,v);autoStatus('🎥 '+_t('Ten rajd jest już zapisany – czekam na następny.','This raid is already saved – waiting for the next one.'));return;}
+    if(!A.cur){if(A.start&&v>=A.start*0.6){A.cur={v,rows,still:0};A.start=null;}else{A.start=v;return;}}
+    Object.assign(A.cur,{v,rows,still:now-A.since});
+    autoShow(se);
+    autoStatus('🎥 '+txt+(A.cur.still>=AUTO_CFG.endMs?' – '+_t('koniec rajdu','raid finished'):''));
+  }finally{A.busy=false;}
 }
+const liveBusy=()=>!!document.activeElement?.closest?.('#live select,#live [data-ign]');   // nie przerysowuj karty pod otwartą listą
+// bieżący odczyt od razu w zaznaczeniu; ręcznie poprawione zaznaczenie zostaje
+function autoPut(se,rows){const raw=rows.map(r=>r?.name||''),ids=topIds(raw,se),pk=S.live.picks[se.id]||[],eq=(x,y)=>[0,1,2].every(i=>(x?.[i]||'')===(y?.[i]||''));
+  const changed=!eq(raw,liveOcr[se.id]?.raw)||!eq(ids,auto?.set);
+  if(pk.some(Boolean)&&!eq(pk,auto.set)&&auto.set!==undefined&&!liveOcr[se.id]?.fresh)return false;
+  S.live.picks[se.id]=ids.slice();while(S.live.picks[se.id].length&&!S.live.picks[se.id].at(-1))S.live.picks[se.id].pop();
+  auto.set=ids.slice();liveOcr[se.id]={ids:ids.slice(),raw,dmg:rows.map(r=>r?.dmg??null),pct:rows.map(r=>r?.pct??null)};return changed;}
+function autoShow(se){if(auto.hold||S.live.picks[se.id]?.some(Boolean)&&auto.set===undefined)return;
+  if(autoPut(se,auto.cur.rows)&&!liveBusy()){save();renderLive();}}
+function autoEnd(){const A=auto,C=A.cur,se=S.history.find(x=>x.id===A.se);A.cur=null;if(!C||!se)return;
+  if(C.still<AUTO_CFG.endMs){autoStatus('🎥 '+_t('Liczniki wyzerowane (przejście między pokojami) – czekam…','Counters reset (moving between rooms) – waiting…'));return;}
+  A.last={v:C.v};
+  if(S.autoConfirm){if(A.hold){A.queue.push(C.rows);return;}
+    autoPut(se,C.rows);const nm=C.rows.map(r=>r?.name||'?').join(' / ');if(confirmRun(se))liveMsg['ocr'+se.id]='🔔 '+_t(`Zapisano sam rajd #${se.runs.length}: ${nm}`,`Raid #${se.runs.length} saved automatically: ${nm}`);}
+  else if(A.hold){A.queue.push(C.rows);}
+  else{A.hold=true;autoPut(se,C.rows);liveMsg['ocr'+se.id]='🔔 '+_t('Koniec rajdu – sprawdź i zatwierdź.','Raid finished – check and confirm.');}
+  save();if(!liveBusy())renderLive();}
+// po „Zatwierdź” / „Wyczyść”: ten rajd jest załatwiony, na jego miejsce wchodzi następny z kolejki
+function autoDone(se){if(!auto||auto.se!==se.id)return;auto.set=undefined;
+  if(auto.hold){auto.hold=false;const n=auto.queue.shift();if(n){auto.hold=true;S.live.picks[se.id]=[];autoPut(se,n);liveMsg['ocr'+se.id]='🔔 '+_t('Kolejny zakończony rajd – sprawdź i zatwierdź.','Another finished raid – check and confirm.');}}
+  else if(auto.cur){auto.last={v:auto.cur.v};auto.cur=null;}}
+// nick z okienka, którego nie ma w składzie: wskazujesz raz, strona pamięta
+function ignHtml(se){const o=liveOcr[se.id],L=new Set();o?.raw?.forEach((n,i)=>{if(n&&!o.ids[i]&&!S.live.picks[se.id]?.[i])L.add(n);});se.runs.forEach(r=>r.raw?.forEach((n,i)=>{if(n&&!r.top[i])L.add(n);}));
+  if(!L.size)return '';const opt=se.team.map(id=>`<option value="${id}">${esc(pname(id))}</option>`).join('');
+  return `<div class="alerts" style="margin:8px 0">${[...L].map(n=>`<div class="al al-mid"><label>${_t('W okienku jest nick','The meter shows')} <b>${esc(n)}</b>${_t(', którego nie mam w składzie. Kto to?',', who is not in this team. Who is it?')} <select data-ign="${esc(n)}"><option value="">— wybierz —</option>${opt}</select></label></div>`).join('')}</div>`;}
+function ignSet(se,n,id){const p=S.players.find(x=>x.id===id);if(!p)return;const k=nickKey(n);S.players.forEach(q=>{if(q.ign)q.ign=q.ign.filter(a=>nickKey(a)!==k);});p.ign=[...(p.ign||[]),n];
+  se.runs.forEach(r=>r.raw?.forEach((x,i)=>{if(x&&!r.top[i]&&nickKey(x)===k&&!r.top.includes(id))r.top[i]=id;}));
+  const o=liveOcr[se.id],pk=S.live.picks[se.id]??=[];o?.raw?.forEach((x,i)=>{if(x&&!pk[i]&&nickKey(x)===k&&!pk.includes(id)){while(pk.length<i)pk.push('');pk[i]=id;o.ids[i]=id;if(auto?.set)auto.set[i]=id;}});}
 // zaznaczanie obszaru okienka Damage Meter na podglądzie
 function autoPickRegion(){
   if(!auto)return;$('#autoOverlay')?.remove();
@@ -2654,18 +2738,22 @@ function autoPickRegion(){
   ov.style.cssText='position:fixed;inset:0;background:#000c;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px';
   ov.innerHTML=`<div style="color:#fff;font-weight:700">Zaznacz myszką okienko <span style="color:var(--acc)">Damage Meter</span> (przeciągnij prostokąt), potem „Gotowe”.</div>
     <canvas style="max-width:95vw;max-height:75vh;cursor:crosshair;border:1px solid #555"></canvas>
+    <div data-found style="color:#fff;min-height:20px"></div>
     <div class="row"><button class="b" data-ok>Gotowe</button><button class="g" data-cancel>Anuluj</button></div>`;
   document.body.appendChild(ov);
   const cv=ov.querySelector('canvas'),x=cv.getContext('2d');let sel=S.autoRegion?{...S.autoRegion}:null,drag=null;
   const draw=()=>{const v=auto?.video;if(!v||!v.videoWidth)return;cv.width=v.videoWidth;cv.height=v.videoHeight;x.drawImage(v,0,0);
-    if(sel){x.strokeStyle='#e0a63a';x.lineWidth=Math.max(2,cv.width/400);x.strokeRect(sel.x*cv.width,sel.y*cv.height,sel.w*cv.width,sel.h*cv.height);}};
+    if(sel){x.strokeStyle='#e0a63a';x.lineWidth=Math.max(2,cv.width/400);x.strokeRect(sel.x*cv.width,sel.y*cv.height,sel.w*cv.width,sel.h*cv.height);
+      // od razu widać, czy w zaznaczeniu są paski
+      if(!drag&&sel.w>0.01&&sel.h>0.01){const c=document.createElement('canvas');c.width=sel.w*v.videoWidth;c.height=sel.h*v.videoHeight;c.getContext('2d').drawImage(v,sel.x*v.videoWidth,sel.y*v.videoHeight,c.width,c.height,0,0,c.width,c.height);const n=findBars(c).length;
+        ov.querySelector('[data-found]').textContent=n>1?_t(`Widzę paski obrażeń: ${n} ✔`,`Damage bars found: ${n} ✔`):_t('Nie widzę tu pasków obrażeń. Jeśli nikt jeszcze nie bije, to normalne.','No damage bars here. That is normal if nobody is fighting yet.');}}};
   const iv=setInterval(draw,500);draw();
   const pos=e=>{const b=cv.getBoundingClientRect();return {x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height};};
   cv.onmousedown=e=>{drag=pos(e);sel=null;};
   cv.onmousemove=e=>{if(!drag)return;const p=pos(e);sel={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)};draw();};
   cv.onmouseup=()=>{drag=null;};
   ov.querySelector('[data-ok]').onclick=()=>{if(!sel||sel.w<0.01||sel.h<0.01)return alert('Zaznacz prostokąt z okienkiem Damage Meter.');
-    S.autoRegion=sel;save();clearInterval(iv);ov.remove();if(auto){auto.lastSig=null;auto.doneSig=null;autoRun();}};
+    S.autoRegion=sel;save();clearInterval(iv);ov.remove();if(auto){auto.sig=null;autoRun();}};
   ov.querySelector('[data-cancel]').onclick=()=>{clearInterval(iv);ov.remove();if(auto&&S.autoRegion)autoRun();else autoStop();};
 }
 function renderLive(){
@@ -2678,10 +2766,12 @@ function renderLive(){
       <div class="dropzone" data-livezone="${se.id}" style="padding:8px;justify-content:flex-start">
         <div class="pastebox" contenteditable="true" spellcheck="false" data-ph="Wklej screen top 3 (Ctrl+V)" data-ph2="✔ Teraz wciśnij Ctrl+V" style="min-width:220px;padding:8px 12px"></div>
         <button class="g" data-clip>Wklej ze schowka</button>
-        ${auto&&auto.se===se.id?`<button class="g" data-autostop>Zatrzymaj tryb auto</button><button class="g" data-autoregion>Zmień obszar</button>`:`<button class="g" data-autostart title="Udostępniasz okno gry jak na streamie; strona sama wykrywa koniec rajdu (okienko Damage Meter stoi ~12 s) i odczytuje top 3">🎥 Tryb automatyczny (beta)</button>`}
+        ${auto&&auto.se===se.id?`<button class="g" data-autostop>Zatrzymaj tryb auto</button><button class="g" data-autoregion>Zmień obszar</button>`:`<button class="g" data-autostart title="Udostępniasz okno gry jak na streamie; strona czyta paski Damage Meter na bieżąco i sama wykrywa koniec rajdu">🎥 Tryb automatyczny (beta)</button>`}
         <label class="small"><input type="checkbox" data-autoconfirm ${S.autoConfirm?'checked':''}> zatwierdzaj sam</label>
         <span class="small" style="color:var(--acc)" data-autostatus>${auto&&auto.se===se.id?esc(auto.status||''):''}</span>
-        <span class="small mut" data-livestatus>${esc(liveMsg['ocr'+se.id]||'')}</span></div>
+        <span class="small mut" data-livestatus>${esc(liveMsg['ocr'+se.id]||'')}</span>
+        ${auto&&auto.se===se.id?'<div data-autoview style="line-height:0"></div>':''}</div>
+      ${ignHtml(se)}
       <p class="mut small">…albo kliknij 3 graczy w kolejności z okienka obrażeń: pierwszy klik = 🥇, drugi = 🥈, trzeci = 🥉. Kliknięcie ponownie odznacza.</p>
       <div>${se.team.map(id=>{const i=pk.indexOf(id);return `<button class="pick ${i>=0?'on':''}" data-pick="${id}"><span class="medal">${i>=0?MEDAL[i]:'▫'}</span>${esc(pname(id))}</button>`;}).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="b" data-confirm ${pk.length?'':'disabled style="opacity:.5"'}>✔ Zatwierdź rajd #${se.runs.length+1}</button>
@@ -2691,9 +2781,12 @@ function renderLive(){
       ${se.runs.length?`<details style="margin-top:8px" open><summary class="small">Wyniki na bieżąco</summary>${statTable(sessionStats([se]).filter(r=>r.pts))}</details>`:''}
       ${S.live.comp?.[se.id]?compHtml(se,S.live.comp[se.id]):''}
     </div>`;}).join('')+`<div class="row"><button class="b" id="liveEnd" style="background:var(--bad);color:#fff">Koniec maratonu</button></div>`;
+  autoView();
   document.querySelectorAll('[data-livezone]').forEach(z=>setupPasteZone(z,f=>liveMeter(z.dataset.livezone,f)));
 }
-$('#live').addEventListener('change',e=>{if(e.target.hasAttribute('data-autoconfirm')){S.autoConfirm=e.target.checked;save();return;}const id=e.target.dataset.lstars;if(!id)return;const p=S.players.find(x=>x.id===id);if(!p)return;
+$('#live').addEventListener('change',e=>{if(e.target.hasAttribute('data-autoconfirm')){S.autoConfirm=e.target.checked;save();return;}
+  if(e.target.dataset.ign!==undefined){const se=S.history.find(x=>x.id===e.target.closest('[data-live]').dataset.live);if(e.target.value&&se){ignSet(se,e.target.dataset.ign,e.target.value);e.target.blur();save();renderLive();}return;}
+  const id=e.target.dataset.lstars;if(!id)return;const p=S.players.find(x=>x.id===id);if(!p)return;
   p.stars=e.target.value?+e.target.value:undefined;save();renderLive();});
 $('#live').addEventListener('click',e=>{
   if(e.target.closest('#liveEnd')){if(confirm('Zakończyć maraton i podliczyć wyniki?'))endMarathon();return;}
@@ -2705,7 +2798,7 @@ $('#live').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.pick){const i=pk.indexOf(b.dataset.pick);if(i>=0)pk[i]='';else{const e=pk.findIndex(x=>!x);if(e>=0)pk[e]=b.dataset.pick;else if(pk.length<3)pk.push(b.dataset.pick);}
     while(pk.length&&!pk[pk.length-1])pk.pop();}
-  else if(b.hasAttribute('data-confirm')){if(!confirmRun(se))return;}
+  else if(b.hasAttribute('data-confirm')){if(!confirmRun(se))return;autoDone(se);}
   else if(b.hasAttribute('data-autostart')){autoStart(se.id);return;}
   else if(b.hasAttribute('data-autostop')){autoStop();return;}
   else if(b.hasAttribute('data-autoregion')){autoPickRegion();return;}
@@ -2725,7 +2818,7 @@ $('#live').addEventListener('click',e=>{
   else if(b.hasAttribute('data-imgdl')||b.hasAttribute('data-imgcp')){const t=`${se.raid} – ${new Date().toISOString().slice(0,10)}`,sec=S.live.img?.[se.id]||sectionsFromComp(S.live.comp[se.id]);
     b.hasAttribute('data-imgdl')?downloadRoster(t,sec):copyRoster(t,sec);return;}
   else if(b.hasAttribute('data-copycomp')){navigator.clipboard.writeText(compText(se,S.live.comp[se.id])).then(()=>alert('Skopiowano!'));return;}
-  else if(b.hasAttribute('data-clear'))S.live.picks[se.id]=[];
+  else if(b.hasAttribute('data-clear')){S.live.picks[se.id]=[];delete liveOcr[se.id];delete liveMsg['ocr'+se.id];autoDone(se);}
   else if(b.hasAttribute('data-undo')){if(confirm('Usunąć wynik ostatniego rajdu?'))se.runs.pop();}
   else return;
   save();renderLive();
@@ -4320,9 +4413,9 @@ const EN_DICT={'Nowi na liście:':'New on the list:','Nie ma ich na nowej liści
  'Platform mini (drugi MA)':'Platform mini (second MA)','Start mini / Platform mini / Phase 2 (2× MA: jeden Start mini, drugi Platform mini)':'Start mini / Platform mini / Phase 2 (2× MA: one Start mini, the other Platform mini)',
  // okienka
  'Najpierw ułóż skład.':'Build a team first.','Wklej ze schowka':'Paste from clipboard','🎥 Tryb automatyczny (beta)':'🎥 Auto mode (beta)','Zatrzymaj tryb auto':'Stop auto mode','Zmień obszar':'Change area','zatwierdzaj sam':'confirm automatically',
- 'Udostępniasz okno gry jak na streamie; strona sama wykrywa koniec rajdu (okienko Damage Meter stoi ~12 s) i odczytuje top 3':'You share the game window like a stream; the page detects the end of the raid (Damage Meter window unchanged for ~12 s) and reads the top 3',
- '🎥 Obserwuję okienko Damage Meter…':'🎥 Watching the Damage Meter window…','🎥 Rajd w toku – okienko się zmienia…':'🎥 Raid in progress – window changing…','🎥 Czekam na kolejny rajd…':'🎥 Waiting for the next raid…','🎥 Rajd trwał dalej – poprzedni odczyt odrzucony.':'🎥 The raid continued – previous reading discarded.','🎥 Liczniki wyzerowane (przerwa / przejście między pokojami) – czekam…':'🎥 Counters reset (break / moving between rooms) – waiting…','🎥 Okienko stoi – odczytuję wynik…':'🎥 Window unchanged – reading the result…',
- '🎥 Odczytano wynik – czekam na kolejny rajd…':'🎥 Result read – waiting for the next raid…','Gotowe':'Done','Zaznacz prostokąt z okienkiem Damage Meter.':'Select a rectangle around the Damage Meter window.',
+ 'Udostępniasz okno gry jak na streamie; strona czyta paski Damage Meter na bieżąco i sama wykrywa koniec rajdu':'You share the game window like on a stream; the page reads the Damage Meter bars live and detects the end of the raid by itself.',
+ 
+ 'Gotowe':'Done','Zaznacz prostokąt z okienkiem Damage Meter.':'Select a rectangle around the Damage Meter window.',
  'Zaznacz myszką okienko':'Drag a rectangle around the','(przeciągnij prostokąt), potem „Gotowe”.':'window, then click “Done”.','Ta przeglądarka nie obsługuje udostępniania ekranu.':'This browser does not support screen sharing.','kto pierwszy, ten lepszy':'first come, first served','Kolejność zapisu':'Sign-up order',
  'Przy nadmiarze chętnych wchodzą wcześniej zapisani – o ile pasują do składu (dopasowanie SP/żywiołu/PSP ma pierwszeństwo)':'When there are too many players, earlier sign-ups get in – as long as they fit (SP/element/PSP fit comes first)',
  'Śr. % dmg':'Avg % dmg','Pobierz grafikę':'Download image','Debuffy:':'Debuffs:','Klątwy (od 13.12.2026)':'Curses (since 13.12.2026)','Stare debuffy SP':'Old SP debuffs','Kopiuj grafikę':'Copy image',
@@ -4380,7 +4473,7 @@ const EN_RE=[
  [/^Maraton trwa$/,'Marathon in progress'],[/^Rajd #(\d+)$/,'Raid #$1'],[/^✔ Zatwierdź rajd #(\d+)$/,'✔ Confirm raid #$1'],[/^Zapisane rajdy: (\d+)$/,'Saved raids: $1'],
  [/^(\d+) rajdów$/,(m,n)=>n+(n==='1'?' raid':' raids')],[/^\((\d+) rajdów\)$/,(m,n)=>'('+n+(n==='1'?' raid)':' raids)')],[/^Pominięte linijki \(nie wyglądają na zapis\): (\d+)$/,'Skipped lines (not sign-ups): $1'],
  [/^PSP: (.+)$/,(m,a)=>'PSP: '+trEN(a)],[/^Usunąć rajd (.+)\?$/,'Delete raid $1?'],[/^Usunąć SP (.+)\?$/,'Delete SP $1?'],[/^Usunąć PSP (.+)\?$/,'Delete PSP $1?'],[/^Usunąć (.+)\?$/,'Delete $1?'],
- [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],[/^🔔 Wynik: (.+) – zapiszę sam po wyjściu z rajdu \(gdy okienko zniknie\)\.$/,'🔔 Result: $1 – will be saved automatically after leaving the raid (when the window disappears).'],[/^🎥 Okienko stoi od (\d+) s…$/,'🎥 Window unchanged for $1 s…'],[/^🎥 Błąd odczytu: (.+)$/,'🎥 Read error: $1'],
+ [/^Poprawiono (\d+) graczy\.$/,'Fixed $1 players.'],
  [/^🔔 Wykryto koniec rajdu: (.+) – sprawdź i zatwierdź\.$/,'🔔 End of raid detected: $1 – check and confirm.'],[/^🔔 Zapisano automatycznie rajd #(\d+): (.+)$/,'🔔 Raid #$1 saved automatically: $2'],
  [/^Nie udało się włączyć trybu automatycznego: (.+)$/,'Could not start auto mode: $1'],[/^top 3: (\d+) \/ oczekiwane ([\d.]+)$/,'top 3: $1 / expected $2'],
  [/^Sugerowane z historii: top 3 (\d+)× w (\d+) rajdach \(oczekiwane ([\d.]+)\)(?:, śr\. ([\d.]+)% dmg)?$/,(m,a,b,c,d)=>`Suggested from history: top 3 ${a}× in ${b} raids (expected ${c})`+(d?`, avg ${d}% dmg`:'')],
