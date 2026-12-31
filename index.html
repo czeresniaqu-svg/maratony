@@ -626,10 +626,11 @@ const nezaRoles=()=>[
   {group:'PSP',name:'Jinn',count:1,tags:[],sps:[],psp:'jinn',task:'room 1'},
   ...[['Akhenaton','akh'],['Ragnar / Nezarun','shadowfall'],['Lucy / Cheongbi','hip']].flatMap(([n,k])=>[W1,W2].map(w=>({group:'PSP',name:n,count:1,tags:[],sps:[],psp:k,task:w,optional:true})))];
 // Crusher Nezarun (20 os.): 4 teamy po 5, w teamie tylko SP jego żywiołu.
+const CRUSH_T1='Start mobs / Platform mobs / Phase 1 / Phase 3',CRUSH_T2='Start mini / Platform mini / Phase 2';
 const ELEM_TEAMS=[
  ['FIRE TEAM','fire',[['PRI','pri','Start mobs / Platform mobs / Phase 1 / Phase 3'],['SEC','sec','Start mobs / Phase 1'],['ELE','ele','Start mobs / Platform mini / Phase 2'],['Ragnar / Nezarun','shadowfall','Start mini / Platform mini / Phase 2'],['Jinn','jinn','Platform mobs']]],
  ['WATER TEAM','water',[['PRI','pri','Start mobs / Platform mobs / Phase 1 / Phase 3'],['PRI','pri','Start mini / Platform mini / Phase 2'],['SEC','sec','Start mini / Phase 2'],['ELE','ele','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Jinn','jinn','Platform mobs']]],
- ['SHADOW TEAM','shadow',[['ELE','ele','Start mini / Platform mini / Phase 2'],['PRI','pri','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Ragnar / Nezarun','shadowfall','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Akhenaton','akh','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Jinn','jinn','Platform mobs']]],
+ ['SHADOW TEAM','shadow',[['ELE','ele','Start mobs / Platform mobs / Phase 1 / Phase 3'],['PRI','pri','Start mini / Platform mini / Phase 2'],['Ragnar / Nezarun','shadowfall','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Akhenaton','akh','Start mobs / Platform mobs / Phase 1 / Phase 3'],['Jinn','jinn','Platform mobs']]],
  ['LIGHT TEAM','light',[['PRI','pri','Start mobs / Platform mobs / Phase 1 / Phase 3'],['SEC','sec','Platform mobs / Phase 3'],['ELE','ele','Start mini / Platform mini / Phase 2'],['Akhenaton','akh','Start mini / Platform mini / Phase 2'],['Jinn','jinn','Platform mobs']]]];
 const A1='Start mobs / Start mini / Platform mini / Phase 2',A2='Platform mobs / Phase 1',B1='Start mobs / Platform mobs / Phase 1',B2='Start mini / Platform mini / Phase 2',C1='Start mini / Phase 1',C2='Platform mini / Phase 2';
 const ELEM_SPDEB=[['Crusader',['crusader'],A1],['Crusader',['crusader'],A2],['Wild Keeper',['wild-keeper'],A1],['Wild Keeper',['wild-keeper'],A2],
@@ -744,7 +745,7 @@ function curseRaid(d){const p=CURSE_PATCH[d.id];if(!p)return clone(d);return {..
 const DEFAULT_RAIDS = [
  {id:'giant-arma',tplV:4,name:'Giant Arma',bossEl:'light',prefEl:'shadow',pspNice:[],note:'Uzupełnij z wiki (moduły na 70/40/20% HP).',roles:armaRoles()},
  {id:'ultimate-arma',tplV:8,name:'Ultimate Giant Arma',bossEl:'fire',prefEl:'water',pspNice:[],note:UARMA_NOTE,roles:uarmaRoles()},
- {id:'elemental',tplV:6,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.',roles:elemRoles()},
+ {id:'elemental',tplV:7,name:'Crusher Nezarun',bossEl:'none',prefEl:'',prefTag:'debuff',pspNice:[],note:'Boss bez żywiołu (×1 wszystko) – nie da się go zrobić inaczej niż na 4 wyspach elementów. 20 os. = 4 teamy po 5 (Fire/Water/Shadow/Light). W teamie tylko SP jego żywiołu, najlepiej z debuffami (Crus, WK, Holy, Serk/DK, DG, DW, War, Des, DF). Debuffy SP zależą od składu – zawsze Start mobs.',roles:elemRoles()},
  {id:'dimensio',tplV:3,name:'Dr Dimensio',bossEl:'none',prefEl:'',pspNice:[],dimPhases:true,note:'16 os. w grupach żywiołów (Fire 4, Water 6, Shadow 3, Light 3). Shadow i Light: debuffy SP (Holy na totem, WK, Zerk, DG). PSP rotują po fazach P1–P6, Jinn tylko bez Warriora.',roles:dimRoles()},
  {id:'nezarun',tplV:1,name:'Nezarun',bossEl:'shadow',prefEl:'light',pspNice:[],note:'Boss mroczny – DD na SP światła (×1,5). 15 os. 9 debufferów SP (WK×2, Crus/Ren×2, Holy×2, Des [L1+L2], Serk [L3+portal], DG) + 6 DD na SP światła. Każdy debuff 2×: room 1 + boss 2 albo boss 1 + boss 3.',roles:nezaRoles()},
  {id:'pollutus',tplV:2,name:'Pollutus',bossEl:'none',prefEl:'',pspNice:[],dmgRest:true,note:'8 os. Przyciski: Scout skacze przez ścianę, debuffer (np. Destroyer) bierze ten przy portalu, resztę klika grupa po drodze. Pokój 1: PRI, SEC, ELE na moby i Jinn na voke, pozostałe PSP na bossa. Boss bez żywiołu, więc SP dowolne. Przy 80% i 20% HP jest nietykalny, aż padną Parts of Pollutus: jeden cios zabiera im 4% HP, więc pomagają też pety i partnerzy.',roles:pollRoles()},
@@ -792,6 +793,8 @@ function migrate(s){
   for(const r of s.raids||[]){if(OLD&&r.id==='giant-arma'&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
     if(r.id==='ultimate-arma'&&(r.tplV||0)<8){r.roles=uarmaRoles();r.note=UARMA_NOTE;r.bossEl='fire';r.prefEl='water';r.tplV=8;}   // dwa zestawy PSP zamiast sekcji ze zwykłej Army
     if(OLD&&r.id==='elemental'&&(r.tplV||0)<6){r.roles=elemRoles();r.tplV=6;}   // Destroyerzy: jeden Start mobs, drugi Start mini (cooldown)
+    if(r.id==='elemental'&&(r.tplV||0)<7){r.tplV=7;const f=k=>(r.roles||[]).find(x=>x.team==='SHADOW TEAM'&&x.psp===k),e=f('ele'),q=f('pri');   // mrok: PRI na Phase 2, ELE na Phase 1/3 (mniej PRI naraz)
+      if(e?.task===CRUSH_T2&&q?.task===CRUSH_T1){e.task=CRUSH_T1;q.task=CRUSH_T2;}}
     if(r.id==='elemental')for(const ro of r.roles||[]){if((ro.task||'').includes('(2× MA'))Object.assign(ro,{task:'Start mini / Phase 2',taskSolo:'Start mini / Platform mini / Phase 2'});else if(ro.task==='Platform mini (drugi MA)')ro.task='Platform mini';}
     // Ultimate Arma była zapisana jako świetlista – jest ognista, więc DD na SP wody
     if(r.id==='ultimate-arma'&&r.bossEl==='light'){r.bossEl='fire';r.prefEl='water';for(const ro of r.roles||[])if(ro.elPref==='shadow')ro.elPref='water';}
@@ -1972,7 +1975,7 @@ function runAssign(raid,teams,note){const n=S.players.filter(p=>p.active).length
   try{ASSIGNING=true;dm.forEach(([p])=>p.psp=['dmg']);A=assign(raid,teams);ch=applyPins(raid,A.res,A.bench);
     A.res.forEach(tm=>tm.mem.forEach(m=>m.list.forEach(x=>{if(x?.c.noPsp&&hasDmg(raid,x.p))x.c={...x.c,noPsp:false};})));}finally{ASSIGNING=false;dm.forEach(([p,o])=>p.psp=o);}
   const {res,bench,brings}=A;
-  if(ch||pinsOf(raid).some(q=>q.k==='s'))annotateRes(raid,res);   // przypięte decyzje wracają na swoje miejsca
+  if(ch||pinsOf(raid).some(q=>q.k==='s'||q.k==='t'))annotateRes(raid,res);   // przypięte decyzje wracają na swoje miejsca
   lastRes={raid,res,bench,brings,teams,noSp,n,size,edited:!!ch||!!note,note:note||''};renderRes();}
 // „Nie przyszedł”: gracz wypada (nieobecny), wszyscy pozostali zostają tam, gdzie są (chwilowo przypięci), a na wolne miejsce
 // i jego zadania wchodzi najlepiej pasujący gracz z rezerwy. Twoje własne przypięcia zostają bez zmian.
@@ -1995,15 +1998,30 @@ const hasDmg=(raid,p)=>onlyDmg(p)||pinsOf(raid).some(q=>q.k==='d'&&q.pid===p.id)
 const effRole=(raid,role,x)=>x?.c?.extra&&!role.group?{...role,name:'Damage Dealer',task:'',curse:''}:x&&role.psp&&!role.group&&hasDmg(raid,x.p)?{...role,name:'Dmg PSP',psp:'dmg',task:''}:x&&role.psp&&!role.group?pspSwapped(raid,role,x.p):role;
 // Zamiana samych PSP między dwoma graczami (np. z różnych wysp): każdy zostaje na swoim miejscu, a PSP z czasem rzucania bierze z miejsca drugiego.
 // pin k:'s' {pid, ti, home: miejsce gracza, ri: miejsce, z którego ma PSP}
-function pspSwapped(raid,role,p){const q=pinsOf(raid).find(q=>q.k==='s'&&q.pid===p.id&&raid.roles[q.home]===role),o=q&&raid.roles[q.ri];return o?.psp?{...role,name:o.name,psp:o.psp,task:o.task}:role;}
+function pspSwapped(raid,role,p){const q=pinsOf(raid).find(q=>q.k==='s'&&q.pid===p.id&&raid.roles[q.home]===role),o=q&&raid.roles[q.ri];const e=o?.psp?{...role,name:o.name,psp:o.psp,task:o.task}:role;
+  const t=pinsOf(raid).find(q=>q.k==='t'&&q.pid===p.id&&raid.roles[q.home]===role&&q.psp===e.psp);return t?{...e,task:t.task}:e;}
+// Rozłożenie czasów PSP (Crusher): każde PSP po równo na „mobs / Phase 1 / Phase 3” i „mini / Phase 2”, dwa takie same na wyspie nigdy razem,
+// przy jak najmniejszej liczbie zmian. SEC, Jinn i Dmg PSP mają własne czasy – zostają. Wynik: pin k:'t' {pid, ti, home, psp, task}.
+const canSpread=raid=>raid.roles.filter(r=>!r.group&&r.team&&r.psp&&[CRUSH_T1,CRUSH_T2].includes(r.task)).length>3;
+function spreadTimes(raid,tm,ti){const L=[],fix=[];
+  tm.mem.forEach(m=>m.list.forEach(x=>{if(!x||!m.role.psp||m.role.group)return;const e=effRole(raid,m.role,x),k=/Phase 2/.test(e.task)?1:/Phase [13]/.test(e.task)?0:-1;if(k<0)return;
+    (['sec','jinn','dmg','+extra'].includes(e.psp)?fix:L).push({x,m,e,k,g:m.role.team});}));
+  if(!L.length||L.length>18)return [];const gs=[...new Set(L.map(o=>o.g))],ps=[...new Set(L.map(o=>o.e.psp))];
+  const gi=L.map(o=>gs.indexOf(o.g)),pi=L.map(o=>ps.indexOf(o.e.psp)),base=gs.map(g=>[0,1].map(k=>fix.filter(o=>o.g===g&&o.k===k).length));let best=0,bc=1e9;
+  for(let b=0;b<1<<L.length;b++){const P=ps.map(()=>[0,0]),G=base.map(a=>a.slice()),same={};let c=0;
+    for(let i=0;i<L.length;i++){const k=b>>i&1;P[pi[i]][k]++;G[gi[i]][k]++;if(k!==L[i].k)c+=1;const h=gi[i]+'|'+pi[i]+'|'+k;if(same[h])c+=30;same[h]=1;}
+    for(const [a,z] of P)c+=12*Math.max(0,Math.abs(a-z)-1)+(z>a?1.5:0);for(const [a,z] of G)c+=1.5*Math.max(0,Math.abs(a-z)-1);
+    if(c<bc){bc=c;best=b;}}
+  const ch=[];L.forEach((o,i)=>{const k=best>>i&1;if(k===o.k)return;setPin(raid,{k:'t',pid:o.x.p.id,ti,home:raid.roles.indexOf(o.m.role),psp:o.e.psp,task:k?CRUSH_T2:CRUSH_T1});ch.push(o.x.p.name);});return ch;}
 // po przestawieniu kogoś zamiana traci sens (PSP by się powtórzyło) – usuwamy ją; potem od nowa: kto nie ma swojego PSP
 let ASSIGNING=false;   // w trakcie układania gracze nie są jeszcze na przypiętych miejscach
 function syncPspSwaps(raid,res){let L=ASSIGNING?[]:pinsOf(raid).filter(q=>q.k==='s');
   if(L.length){const seat=q=>res[q.ti]?.mem.some(m=>raid.roles.indexOf(m.role)===q.home&&m.list.some(x=>x?.p.id===q.pid));let ok=L.filter(q=>seat(q)&&!hasDmg(raid,{id:q.pid,psp:[]})),n;
     do{n=ok.length;ok=ok.filter(q=>ok.some(z=>z.ti===q.ti&&z.home===q.ri)&&ok.some(z=>z.ti===q.ti&&z.ri===q.home));}while(ok.length<n);
     if(ok.length<L.length)unpin(raid,q=>q.k==='s'&&!ok.includes(q));}
+  if(!ASSIGNING&&pinsOf(raid).some(q=>q.k==='t'))unpin(raid,q=>q.k==='t'&&!res[q.ti]?.mem.some(m=>raid.roles.indexOf(m.role)===q.home&&m.list.some(x=>x?.p.id===q.pid&&effRole(raid,m.role,x).psp===q.psp)));
   res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.psp&&m.role.pspSoft)m.list.forEach(x=>{if(!x||hasDmg(raid,x.p))return;const k=effRole(raid,m.role,x).psp;x.c={...x.c,noPsp:k!=='+extra'&&!x.p.psp.includes(k)};});}));}
-function setPin(raid,pin){const L=pinsOf(raid);const same=q=>q.pid===pin.pid&&(pin.k==='p'?(q.k==='p'&&q.ri===pin.ri&&q.ti===pin.ti):pin.k==='d'||pin.k==='s'?q.k===pin.k:q.k!=='p'&&(pin.k==='out'||!['d','s'].includes(q.k)));
+function setPin(raid,pin){const L=pinsOf(raid);const same=q=>q.pid===pin.pid&&(pin.k==='p'?(q.k==='p'&&q.ri===pin.ri&&q.ti===pin.ti):['d','s','t'].includes(pin.k)?q.k===pin.k:q.k!=='p'&&(pin.k==='out'||!['d','s','t'].includes(q.k)));
   for(let i=L.length-1;i>=0;i--)if(same(L[i]))L.splice(i,1);L.push(pin);save();}
 function unpin(raid,f){const L=pinsOf(raid);for(let i=L.length-1;i>=0;i--)if(f(L[i]))L.splice(i,1);save();}
 const isPinned=(raid,k,pid,ti,ri)=>pinsOf(raid).some(q=>q.k===k&&q.pid===pid&&q.ti===ti&&q.ri===ri);
@@ -2150,7 +2168,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   const head=(g,el,sum)=>{G.push({g,el,sum,rows:[],opt:[]});return '';};
   const tiles=()=>`<div class="gr">${G.filter(o=>o.rows.length||o.opt.length).map(o=>`<div class="gp ${o.rows.length>8?'w':''} ${o.el?'el-'+o.el:''}"><h3><span>${esc(o.g)}</span>${o.sum!=null?`<b title="Suma gwiazdek">★${o.sum}</b>`:''}</h3><div class="gl">${o.rows.join('')}</div>${o.opt.length?`<details class="hlp"${o.opt.some(q=>q.includes('sk open'))?' open':''}><summary>Wolne miejsca dodatkowe: ${o.opt.length}</summary><div class="gl">${o.opt.join('')}</div></details>`:''}</div>`).join('')}</div>`;
   res.forEach((team,ti)=>{
-    html+=`<div class="card team"><h2><span>${esc(raid.name)} – Drużyna ${ti+1}</span><span class="mut small">${raid.prefEl?'cel: '+elBadge(raid.prefEl):''}</span></h2>`;G=[];
+    html+=`<div class="card team"><h2><span>${esc(raid.name)} – Drużyna ${ti+1}</span><span class="mut small">${raid.prefEl?'cel: '+elBadge(raid.prefEl):''}</span></h2>${canSpread(raid)?`<div class="row" style="margin:0 0 10px"><button class="g" data-spread="${ti}" title="${_t('Po ręcznych zmianach: rozkłada te same PSP na różne fazy, zostawiając graczy i ich PSP bez zmian','After manual changes: spreads equal PSPs over different phases, keeping players and their PSPs')}">${_t('Rozłóż czasy PSP','Spread PSP times')}</button><span class="small mut" role="status">${lastRes.spread?.ti===ti?esc(lastRes.spread.t):''}</span></div>`:''}`;G=[];
     txt+=`**${raid.name}${teams>1?' – Team '+(ti+1):''}**\n`;
     if(team.mem.length){const sub=team.mem.some(m=>m.role.team);let lastSub=null;
       if(!sub){html+=head('SKŁAD');txt+='\n**TEAM**\n';}
@@ -2230,7 +2248,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP – każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
     (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'')+
     (lastRes.edited?' <span class="small" style="color:var(--acc)">ręcznie zmienione (grafika i tekst uwzględniają zmiany)</span>':'')+
-    (()=>{const np=new Set(pinsOf(raid).filter(q=>S.players.some(p=>p.id===q.pid&&p.active)).map(q=>q.k==='d'?q.pid+'|m':q.pid+'|'+(q.k==='p'?'p'+q.ri:'m'))).size;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})()+wl;
+    (()=>{const np=new Set(pinsOf(raid).filter(q=>q.k!=='t'&&S.players.some(p=>p.id===q.pid&&p.active)).map(q=>q.k==='d'?q.pid+'|m':q.pid+'|'+(q.k==='p'?'p'+q.ri:'m'))).size;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})()+wl;
 }
 let pickCls='';   // klasa wybrana w otwartym miejscu (gracz bez podanego SP)
 function spSelOf(key,x){const L=x?x.p.sps.map(id=>spById(id)).filter(Boolean):[];
@@ -2291,12 +2309,16 @@ $('#aout').addEventListener('click',e=>{const b=e.target.closest('[data-dmgp]');
       const q=tm.mem.flatMap(o=>o.role.psp?[]:o.list.filter(Boolean).map(z=>z.p)).find(p=>p.id!==x.p.id&&!hasDmg(raid,p)&&!has(p,()=>true)&&!has(p,h=>h===g&&'any')&&eligibleSp(p,it.role));
       if(q)it.list[k]={p:q,c:eligibleSp(q,it.role)};}));});}
   lastRes.edited=true;annotateRes(raid,res);renderRes();document.querySelector(`[data-dmgp="${b.dataset.dmgp}"]`)?.focus({preventScroll:true});});
+// „Rozłóż czasy PSP”
+$('#aout').addEventListener('click',e=>{const b=e.target.closest('[data-spread]');if(!b||!lastRes)return;const {raid,res}=lastRes,ti=+b.dataset.spread,ch=spreadTimes(raid,res[ti],ti);
+  annotateRes(raid,res);lastRes.edited=true;lastRes.spread={ti,t:ch.length?_t('Zmienione czasy: ','Times changed: ')+ch.join(', '):_t('Czasy są już dobrze rozłożone.','Times are already spread well.')};renderRes();lastRes.spread=null;document.querySelector(`[data-spread="${ti}"]`)?.focus({preventScroll:true});});
 // szablon drużyny na czas maratonu, już z zamienionymi PSP
 function compRoles(raid,tm){const R=clone(raid.roles);tm.mem.forEach(m=>m.list.forEach(x=>{const e=x&&m.role.psp&&!m.role.group&&pspSwapped(raid,m.role,x.p);if(e&&e!==m.role)Object.assign(R[raid.roles.indexOf(m.role)],{name:e.name,psp:e.psp,task:e.task});}));return R;}
 // zamiana samych PSP (z czasem rzucania) między dwoma miejscami w drużynie
 $('#aout').addEventListener('change',e=>{const s=e.target.closest('[data-psw]');if(!s||!lastRes||!s.value)return;const {raid,res}=lastRes,[ti,mi,li]=s.dataset.psw.split('|').map(Number),[mj,lj]=s.value.split('|').map(Number);
   const A=res[ti].mem[mi],B=res[ti].mem[mj],x=A.list[li],y=B.list[lj];if(!x||!y)return;
   const R=raid.roles,src=(m,z)=>pinsOf(raid).find(q=>q.k==='s'&&q.pid===z.p.id&&R[q.home]===m.role)?.ri??R.indexOf(m.role),a=src(A,x),b=src(B,y);
+  unpin(raid,q=>q.k==='t'&&(q.pid===x.p.id||q.pid===y.p.id));
   for(const [m,z,ri] of [[A,x,b],[B,y,a]]){const home=R.indexOf(m.role);setPin(raid,{k:'m',pid:z.p.id,ti,ri:home,sp:z.c.sp?.id||''});if(ri===home)unpin(raid,q=>q.k==='s'&&q.pid===z.p.id);else setPin(raid,{k:'s',pid:z.p.id,ti,home,ri});}
   lastRes.edited=true;openSk='m|'+s.dataset.psw;annotateRes(raid,res);renderRes();document.querySelector(`[data-psw="${s.dataset.psw}"]`)?.focus({preventScroll:true});});
 // 📌 przypnij / odepnij
