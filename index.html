@@ -636,7 +636,7 @@ const ELEM_SPDEB=[['Crusader',['crusader'],A1],['Crusader',['crusader'],A2],['Wi
   ['Holy Mage',['holy-mage'],B1],['Holy Mage',['holy-mage'],B2],['Berserker / DK',['berserker','dragon-knight'],C1],['Berserker / DK',['berserker','dragon-knight'],C2],
   ['Dark Gunner',['dark-gunner'],C1],['Dark Gunner',['dark-gunner'],C2],['Demon Warrior',['demon-warrior'],B2],['Warrior',['warrior'],'Voke 90 mobs · '+B1,'Voke 90 + 45 mobs · '+B1],['Warrior',['warrior'],'Voke 45 mobs · '+B2,'Voke 90 + 45 mobs · '+B2],
   ['Destroyer',['destroyer'],B1],['Destroyer',['destroyer'],B2],['Draconic Fist',['draconic-fist'],'Start mobs / Phase 2'],
-  ['Mystic Arts',['mystic-arts'],'Start mini / Platform mini / Phase 2 (2× MA: jeden Start mini, drugi Platform mini)'],['Mystic Arts',['mystic-arts'],'Platform mini (drugi MA)']];
+  ['Mystic Arts',['mystic-arts'],'Start mini / Phase 2','Start mini / Platform mini / Phase 2'],['Mystic Arts',['mystic-arts'],'Platform mini']];
 const ELEM_DEB_SPS=[...new Set(ELEM_SPDEB.flatMap(x=>x[1]))].filter(x=>x!=='mystic-arts');
 const elemRoles=()=>[
   ...ELEM_TEAMS.flatMap(([team,el,rows])=>rows.map(([name,psp,task])=>({group:'',team,el,name,count:1,tags:[],sps:[],spsPref:ELEM_DEB_SPS,psp,pspSoft:true,task}))),
@@ -792,6 +792,7 @@ function migrate(s){
   for(const r of s.raids||[]){if(OLD&&r.id==='giant-arma'&&(r.tplV||0)<4){r.roles=armaRoles();r.tplV=4;}
     if(r.id==='ultimate-arma'&&(r.tplV||0)<8){r.roles=uarmaRoles();r.note=UARMA_NOTE;r.bossEl='fire';r.prefEl='water';r.tplV=8;}   // dwa zestawy PSP zamiast sekcji ze zwykłej Army
     if(OLD&&r.id==='elemental'&&(r.tplV||0)<6){r.roles=elemRoles();r.tplV=6;}   // Destroyerzy: jeden Start mobs, drugi Start mini (cooldown)
+    if(r.id==='elemental')for(const ro of r.roles||[]){if((ro.task||'').includes('(2× MA'))Object.assign(ro,{task:'Start mini / Phase 2',taskSolo:'Start mini / Platform mini / Phase 2'});else if(ro.task==='Platform mini (drugi MA)')ro.task='Platform mini';}
     // Ultimate Arma była zapisana jako świetlista – jest ognista, więc DD na SP wody
     if(r.id==='ultimate-arma'&&r.bossEl==='light'){r.bossEl='fire';r.prefEl='water';for(const ro of r.roles||[])if(ro.elPref==='shadow')ro.elPref='water';}
     if(r.id==='pollutus'&&(r.tplV||0)<2)Object.assign(r,clone(DEFAULT_RAIDS.find(x=>x.id==='pollutus')));   // PSP w pokoju 1 i na bossie
@@ -1553,6 +1554,7 @@ function assign(raid,teams){
   function can(p,si){
     const sl=pSlots[si];
     if(!fits.get(p.id)[sl.ri])return false;
+    if(isDebRole(raid,R[sl.ri]))return false;   // debuffy SP wynikają z gotowych wysp (syncDebuffs)
     if(memRi.length&&!memFlex.get(p.id))return false;
     if(teamOf.has(p.id)?teamOf.get(p.id)!==sl.team:teamN[sl.team]>=size)return false;
     const k=cdKey(p,sl.ri);if(k&&used.has(k))return false;
@@ -1719,9 +1721,12 @@ function assign(raid,teams){
     for(let t=0;t<teams;t++){
       const idx=mSlots.map((sl,i)=>i).filter(i=>mSlots[i].team===t&&R[mSlots[i].ri].team&&owner[i]);
       const groups=[...new Set(idx.map(i=>R[mSlots[i].ri].team))];if(groups.length<2)continue;
+      const debKeys=[...new Set(R.filter(r=>isDebRole(raid,r)).map(r=>r.sps.join('|')))].map(k=>k.split('|'));
       const cost=()=>{const sum={};for(const g of groups)sum[g]=0;let pref=0,q=0;
         for(const i of idx){const p=owner[i],r=R[mSlots[i].ri];sum[r.team]+=starsOf(p);if(p.prefEl&&r.el===p.prefEl)pref++;q+=fits.get(p.id)[mSlots[i].ri].noPsp?1:0;}
-        const v=Object.values(sum),m=v.reduce((a,b)=>a+b,0)/v.length;return v.reduce((a,b)=>a+(b-m)**2,0)-0.5*pref+50*q;};
+        // debuffy SP: pierwszy danego rodzaju wart lekkiej nierówności gwiazdek, drugi mniej; mocnych graczy szkoda na debuff
+        let deb=0;for(const key of debKeys){idx.map(i=>[owner[i],fits.get(owner[i].id)[mSlots[i].ri].sp?.id]).filter(([,id])=>key.includes(id)).map(([p])=>({3:1,4:.7,5:.4})[Math.max(3,starsOf(p))]).sort((a,b)=>b-a).slice(0,2).forEach((w,k)=>{deb+=w*(k?0.8:2.5);});}
+        const v=Object.values(sum),m=v.reduce((a,b)=>a+b,0)/v.length;return v.reduce((a,b)=>a+(b-m)**2,0)-0.5*pref+50*q-deb;};
       let cur=cost(),improved=true,guard=0;
       while(improved&&guard++<200){improved=false;
         for(let x=0;x<idx.length&&!improved;x++)for(let y=x+1;y<idx.length&&!improved;y++){
@@ -1740,6 +1745,12 @@ function assign(raid,teams){
       }
     }
   }
+  // Crusher: słabszy gracz (do 3★) z kilkoma SP tego samego żywiołu bierze to, którego debuffa jeszcze brakuje
+  {const keys=[...new Set(R.filter(r=>isDebRole(raid,r)).map(r=>r.sps.join('|')))].map(k=>k.split('|')),all=keys.flat();
+   if(keys.length)for(const key of keys)for(let t=0;t<teams;t++){const mine=mSlots.map((sl,i)=>i).filter(i=>mSlots[i].team===t&&owner[i]),spAt=i=>fits.get(owner[i].id)[mSlots[i].ri].sp?.id;
+     if(mine.some(i=>key.includes(spAt(i))))continue;
+     const i=mine.filter(i=>starsOf(owner[i])<=3&&!all.includes(spAt(i))&&owner[i].sps.some(id=>key.includes(id)&&spById(id)?.el===R[mSlots[i].ri].el)).sort((a,b)=>starsOf(owner[a])-starsOf(owner[b]))[0];if(i===undefined)continue;
+     const p=owner[i],idx=p.sps.findIndex(id=>key.includes(id)&&spById(id)?.el===R[mSlots[i].ri].el);fits.get(p.id)[mSlots[i].ri]={...fits.get(p.id)[mSlots[i].ri],sp:spById(p.sps[idx]),idx};}}
   // ---- 3) Dopełnienie pustych zadań ludźmi ze składu (te same zasady)
   if(memRi.length){
     used.clear();busy.clear();teamOf.clear();refc.clear();pin.clear();pspAt.clear();optAt.clear();teamN.fill(0);
@@ -2013,11 +2024,21 @@ function applyPins(raid,res,bench){const L=pinsOf(raid);let ch=0;const P=id=>S.p
       ph.items.forEach(o=>o.list.forEach((y,k)=>{if(y&&y.p.id===p.id)o.list[k]=cur&&eligibleSp(cur.p,o.role)?{p:cur.p,c:eligibleSp(cur.p,o.role)}:null;}));
       it.list[l]={p,c:eligibleSp(p,it.role)||fitFor(p,it.role,null)};ch++;break;}}
   return ch;}
+// Wyspy żywiołów (Crusher): w trakcie rajdu nie ma zmiany SP, więc debuff SP rzuca tylko ten, kto tym SP gra na swojej wyspie
+const isDebRole=(raid,r)=>r.group==='SP DEBUFFS'&&!!(r.sps||[]).length&&!r.psp&&raid.roles.some(x=>!x.group&&x.el);
+function syncDebuffs(raid,res){res.forEach((tm,ti)=>{const M=new Map(tm.mem.flatMap(m=>m.list.filter(Boolean).map(x=>[x.p.id,x])));
+  tm.phases.forEach(g=>{const its=g.items.filter(it=>isDebRole(raid,it.role));if(!its.length)return;const on=new Set(),off=tm.debOff||new Set(),pinned=it=>it.list[0]&&isPinned(raid,'p',it.list[0].p.id,ti,raid.roles.indexOf(it.role));
+    its.forEach(it=>it.list.forEach((x,k)=>{const m=x&&M.get(x.p.id);if(!m||!it.role.sps.includes(m.c.sp?.id)||on.has(x.p.id)){it.list[k]=null;return;}on.add(x.p.id);it.list[k]={...x,c:{...m.c,noPsp:false}};}));
+    // sam na danym SP = pierwszy opis z listy
+    its.forEach((it,i)=>{if(it.list.length!==1||it.list[0])return;const n=its.slice(i+1).find(o=>o.role.name===it.role.name&&o.list[0]&&!pinned(o));if(n){it.list[0]=n.list[0];n.list[0]=null;}});
+    its.forEach(it=>it.list.forEach((x,k)=>{if(x)return;const c=[...M.values()].filter(m=>it.role.sps.includes(m.c.sp?.id)&&!on.has(m.p.id)&&!off.has(m.p.id)).sort((a,b)=>starsOf(a.p)-starsOf(b.p))[0];
+      if(c){on.add(c.p.id);it.list[k]={p:c.p,c:{...c.c,noPsp:false}};}}));});});}
 // Opisy zadań liczone z gotowego składu (po ułożeniu i po każdej ręcznej zmianie): solo, klątwy Crushera, voke, dźwignie Nezaruna
 function annotateRes(raid,res){
   // jeden gracz = jedno SP: zadanie z PSP pokazuje to samo SP, którym gra w składzie (także po ręcznej zmianie i przypięciu)
   res.forEach(tm=>{const M=new Map(tm.mem.flatMap(m=>m.list.filter(Boolean).map(x=>{if(x.c.extra&&(m.role.sps||[]).includes(x.c.sp?.id))x.c={...x.c,extra:false,fallback:false};return [x.p.id,x.c];})));
     tm.phases.forEach(g=>{if(!g.auto)g.items.forEach(it=>{if(!(it.role.sps||[]).length&&!(it.role.tags||[]).length)it.list.forEach(x=>{const c=x&&M.get(x.p.id);if(c)x.c={...x.c,sp:c.sp,idx:c.idx};});});});});
+  syncDebuffs(raid,res);
   res.forEach(tm=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x)delete x.task;}));
     tm.phases.forEach(ph=>ph.items.forEach(it=>it.list.forEach((x,k)=>{if(!x)return;if(x.auto)it.list[k]=null;else{delete x.task;if(it.role.taskShow)x.task=it.role.taskShow;}})));});
   // Arma (klątwy): sekcja CURSES – kto rzuca klątwę i w której fazie. Każdy rzuca raz (CD 30 s ≈ cały rajd).
@@ -2144,8 +2165,8 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
     team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
       ph.items.forEach(({role,list},ii)=>list.forEach((x,li)=>{if(!x&&!role.optional)missingPh++;
-        const opts=ph.auto?[]:pool.filter(p=>eligibleSp(p,role)&&(!x||p.id!==x.p.id));
-        const ed=opts.length?`<label><span>Kto ma to robić?</span><select data-ed="${ti}|${gi}|${ii}|${li}"><option value="">— wybierz —</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select></label>`:'';
+        const deb=isDebRole(raid,role),opts=ph.auto?[]:pool.filter(p=>(deb?team.mem.some(m=>m.list.some(y=>y&&y.p.id===p.id&&role.sps.includes(y.c.sp?.id))):eligibleSp(p,role))&&(!x||p.id!==x.p.id));
+        const ed=opts.length||deb&&x?`<label><span>Kto ma to robić?</span><select data-ed="${ti}|${gi}|${ii}|${li}"><option value="">— wybierz —</option>${x?'<option value="-">— nikt —</option>':''}${opts.map(p=>{const busy=ph.items.some(it=>it.list.some(y=>y&&y.p.id===p.id));return `<option value="${p.id}">${esc(p.name)} (${esc(eligibleSp(p,role).sp?.name||'')})${busy?' ⇄':''}</option>`;}).join('')}</select></label>`:'';
         const rix=raid.roles.indexOf(role),pon=x&&isPinned(raid,'p',x.p.id,ti,rix);
         const pin=x&&!ph.auto?` <button class="g pinb${pon?' on':''}" data-pin="p|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij to zadanie tej osobie'}">📌 <span>${pon?'Odepnij':'Przypnij'}</span></button>`:'';
         const pk=`p|${ti}|${gi}|${ii}|${li}`;let spE='';   // SP zmienione tutaj zmienia się też w składzie
@@ -2233,8 +2254,9 @@ $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-esp],
   lastRes.edited=true;annotateRes(raid,res);renderRes();});
 $('#aout').addEventListener('change',e=>{const sel=e.target.closest('[data-ed]');if(!sel||!lastRes||!sel.value)return;
   const [ti,gi,ii,li]=sel.dataset.ed.split('|').map(Number),ph=lastRes.res[ti].phases[gi],it=ph.items[ii],cur=it.list[li];
-  if(sel.value==='-'){it.list[li]=null;}
-  else{const p=S.players.find(x=>x.id===sel.value);if(!p)return;
+  const tmE=lastRes.res[ti];
+  if(sel.value==='-'){if(isDebRole(lastRes.raid,it.role)&&cur)(tmE.debOff??=new Set()).add(cur.p.id);it.list[li]=null;}
+  else{const p=S.players.find(x=>x.id===sel.value);if(!p)return;tmE.debOff?.delete(p.id);
     // zamiana w tej samej fazie: dotychczasowy gracz wchodzi na miejsce wybranego (jeśli pasuje), inaczej miejsce zostaje puste
     ph.items.forEach(o=>o.list.forEach((y,k)=>{if(y&&y.p.id===p.id&&!(o===it&&k===li)){o.list[k]=cur&&eligibleSp(cur.p,o.role)?{p:cur.p,c:eligibleSp(cur.p,o.role)}:null;}}));
     // PSP: jeden gracz = jedno PSP w rajdzie; gdy wybrany ma już inne PSP w innej fazie, ostrzeż
