@@ -2439,10 +2439,91 @@ function sectionsFromRes(raid,res,bench,brings){
     tm.phases.forEach(ph=>{const rows=[];ph.items.forEach(({role,list})=>list.forEach(x=>{if(!x&&role.optional)return;rows.push(rowFrom(role,x?.p,x?.c,{task:x?.task}));}));
       if(rows.length)out.push({title:pre+en(ph.g),rows});});
   });
+  if(GRID_CFG[raid.id]&&S.debuffMode!=='curses')res.forEach((tm,ti)=>{const g=tm.mem.length&&gridFromTeam(raid,tm,brings);if(g)bands[ti].grid=g;});
   if(raid.dimPhases||raid.curseDim)bands[bands.length-1].sections.push({title:'PHASES',rows:DIM_PHASES.map(([k,t])=>({chip:k,chipColor:'#4a5168',name:t,sp:'',el:'none',stars:0,task:''}))});
   if(bench.length)bands[bands.length-1].sections.push({title:'RESERVE',rows:bench.map(p=>({chip:'',name:p.name,sp:p.sps.map(id=>spById(id)?.name).filter(Boolean).join(' / '),el:spById(p.sps[0])?.el||'none',stars:starsOf(p)}))});
   return bands;
 }
+// Grafika-tabela: każdy gracz w jednym wierszu, kolumny = momenty rajdu; w kratce PSP w swoim kolorze, debuff z SP („SP”/„BA”) albo dźwignia / guzik.
+// cols: [nagłówek, podpis, wzorzec w opisie zadania]; by: faza z szablonu → kolumna (gdy samo zadanie nie mówi, kiedy); act: kolumna dźwigni / guzików
+const GRID_CFG={
+  'elemental':{cols:[['START','Mobs',/Start mobs/],['START','Mini',/Start mini/],['PLATFORM','Mobs',/Platform mobs/],['PLATFORM','Mini',/Platform mini/],['BOSS','Phase 1',/Phase 1/],['BOSS','Phase 2',/Phase 2/],['BOSS','Phase 3',/Phase 3/]]},
+  'nezarun':{cols:[['MOBS','Room 1',/room 1/i],['BOSS','Boss 1',/boss 1/i],['BOSS','Boss 2',/boss 2/i],['BOSS','Boss 3',/boss 3/i],['LEVERS','']],act:4,actT:'levers'},
+  'ultimate-arma':{cols:[['MOBS','Room 1',/Room 1|Rooms/],['MOBS','Room 2',/Room 2|Rooms/],['MOBS','Room 3',/Room 3|Rooms/],['BOSS','Boss 1',/Boss 1/],['BOSS','Boss 2',/Boss 2/]]},
+  'giant-arma':{cols:[['START',''],['MID',''],['BOSS',''],['LEVERS','']],by:{START:0,MID:1,BOSS:2},act:3,actT:'levers'},
+  'dimensio':{cols:[['NEZARUN','P1 · 100%',/P1/],['NEZARUN','P2 · pillars',/P2/],['DIMENSIO','P3 · 100%',/P3/],['DIMENSIO','P4 · 1st mobs',/P4/],['DIMENSIO','P5 · 50%',/P5/],['DIMENSIO','P6 · 2nd mobs',/P6/]],cw:98},
+  'pollutus':{cols:[['BUTTON',''],['ROOM 1',''],['BOSS','']],by:{'ROOM 1':1,BOSS:2},act:0,actT:'button'}};
+const GRID_PSP=['pri','sec','ele','akh','shadowfall','hip','venus','dmg','jinn'];
+function gridFromTeam(raid,tm,brings){const cfg=GRID_CFG[raid.id],n=cfg.cols.length,hits=t=>cfg.cols.map((q,k)=>q[2]?.test(t)?k:-1).filter(k=>k>=0);
+  const byP=new Map(),mk=()=>({cells:Array.from({length:n},()=>[]),note:[],span:null,k:''});
+  const put=(r,k,q)=>{if(!r.cells[k].some(z=>z.t===q.t))r.cells[k].push(q);};
+  const pspQ=(k,name)=>({t:(PSP_CAP[k]||PSP[k]?.label||en(name)||'').toUpperCase(),c:PSP[k]?.color||'#8f988f'});
+  // części opisu bez PSP: czasy debuffa z SP, dźwignie / guziki, a reszta słownie przy SP
+  const own=(r,task)=>String(task||'').split(/\]\s*\[| · /).map(t=>t.trim()).filter(Boolean).forEach(t=>{const v=t.match(/^Voke ([\d +]+) mobs$/),h=hits(t);
+    if(v)r.note.push('voke '+v[1]);else if(/^Voke Platform mobs$/.test(t))r.note.push('voke');
+    else if(cfg.act!==undefined&&/^L\d/.test(t))put(r,cfg.act,{t:t.toUpperCase().replace('PORTAL','PT'),act:1});
+    else if(cfg.act!==undefined&&/^Button/.test(t))put(r,cfg.act,{t:/wall/.test(t)?'BEHIND WALL':'NEXT TO PORTAL',act:1});
+    else if(h.length)h.forEach(k=>put(r,k,{t:'SP',sp:1}));else r.note.push(t==='BA'?'BA':t.charAt(0).toLowerCase()+t.slice(1));});
+  const withPsp=(r,k,name,task)=>{const q=pspQ(k,name),h=hits(task||'');r.k||=k;
+    if(h.length){const opt=/when needed/.test(task);h.forEach(c=>put(r,c,opt?{...q,opt:1}:q));if(/Voke|voke/.test(task))r.note.push(/Platform mobs$/.test(task)?'voke':'voke');}
+    else if(task||k==='dmg')r.span={...q,x:task||''};};
+  const groups=[...new Set(tm.mem.map(m=>m.role.team||''))],cards=groups.map(g=>{const ms=tm.mem.filter(m=>(m.role.team||'')===g);
+    return {title:en(g),el:ms[0].role.el||'',stars:0,rows:ms.flatMap(m=>m.list.map(x=>{const r=mk(),e=effRole(raid,m.role,x);
+      if(!x){r.empty=true;if(e.psp)withPsp(r,e.psp,e.name,e.task);return r;}
+      Object.assign(r,{name:x.p.name,sp:x.c.sp?.name||'',el:x.c.sp?.el||'none',stars:starsOf(x.p)});byP.set(x.p.id,r);const task=x.task??e.task??'';
+      if(e.psp)withPsp(r,e.psp,e.name,task);else own(r,task);return r;}))};});
+  tm.phases.forEach(ph=>ph.items.forEach(({role,list})=>list.forEach(x=>{const task=x?.task||role.task||'';
+    if(!x){if(!role.optional){const seat=cards.flatMap(q=>q.rows).find(q=>q.empty&&!q.span&&!q.cells.some(z=>z.length)),r=seat||mk();r.empty=true;if(!seat)r.lost=1;const c=cfg.by?.[ph.g];if(role.psp){if(c!==undefined)put(r,c,pspQ(role.psp,role.name));else withPsp(r,role.psp,role.name,task);}else own(r,task);if(!seat)cards[cards.length-1].rows.push(r);}return;}
+    const r=byP.get(x.p.id);if(!r)return;const k=role.psp?realPsp(x.p,role):'',c=cfg.by?.[ph.g];
+    if(c!==undefined){if(k){put(r,c,pspQ(k,role.name));r.k||=k;if(/Voke/.test(task))r.note.push('voke');}if(task==='BA')put(r,c,{t:'BA',sp:1});return;}
+    if(k)withPsp(r,k,role.name,task);else own(r,task);})));
+  tm.mem.forEach(m=>m.list.forEach(x=>{const r=x&&byP.get(x.p.id);if(!r)return;const k=r.k?'':m.role.psp?'':brings(x.p);if(k&&PSP[k]){r.k=k;r.bring=pspQ(k,'');}}));
+  // bez wysp: jedna drużyna w dwóch równych tabelach, ułożona wg PSP
+  const out=[];for(const c of cards){c.stars=c.rows.reduce((a,r)=>a+(r.stars||0),0);if(c.title){out.push(c);continue;}
+    const first=r=>{const i=r.cells.findIndex(q=>q.length);return i<0?9:i;},ord=r=>{const i=GRID_PSP.indexOf(r.k);return (r.empty?100:0)+(i<0?20:i);};
+    c.rows.sort((a,b)=>ord(a)-ord(b)||first(a)-first(b));const half=Math.ceil(c.rows.length/2);out.push({...c,title:'TEAM',stars:0,rows:c.rows.slice(0,half)},{...c,title:'TEAM',stars:0,rows:c.rows.slice(half)});}
+  for(const r of byP.values())r.cells.forEach(q=>q.sort((a,b)=>(a.sp?1:0)-(b.sp?1:0)));
+  return out.map(c=>({...c,cfg:raid.id}));}
+function drawGrid(title,bands){const cfg=GRID_CFG[bands[0].grid[0].cfg],COLS=cfg.cols,N=COLS.length,S2=2,pad=36,gap=22,titleH=124,nameW=212,cw=cfg.cw||(N>=7?78:N>=5?92:118),headH=70,rh=52,colW=16+nameW+cw*N+10,footH=44,bandH=46;
+  const cardH=c=>headH+c.rows.length*rh+8,hs=bands.map(b=>{let h=b.title?bandH:0;for(let i=0;i<b.grid.length;i+=2)h+=Math.max(...b.grid.slice(i,i+2).map(cardH))+gap;return h;});
+  const rez=bands.flatMap(b=>b.sections.filter(s=>s.title==='RESERVE').flatMap(s=>s.rows.map(r=>r.name))),rezH=rez.length?34:0;
+  const W=pad*2+colW*2+gap,H=titleH+hs.reduce((a,b)=>a+b,0)+rezH+footH-10;
+  const cv=document.createElement('canvas');cv.width=W*S2;cv.height=H*S2;const x=cv.getContext('2d');x.scale(S2,S2);const F=IMG_F,FC=IMG_FC,ls=v=>{if('letterSpacing' in x)x.letterSpacing=v;};
+  const fit=(t,w)=>{if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…';};
+  drawYggBg(x,W,H,titleH);const m=String(title).match(/^(.*?)\s+[—–]\s+(\d{4})-(\d\d)-(\d\d)$/),MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],rowsAll=bands.flatMap(b=>b.grid.flatMap(c=>c.rows)),n=rowsAll.filter(r=>!r.empty).length;
+  drawYggEmblem(x,pad+30,titleH/2-4,30);x.textBaseline='alphabetic';x.fillStyle='#e6e1d3';x.font=`700 46px ${FC}`;ls('1px');x.fillText(fit((m?m[1]:String(title)).toUpperCase(),W-pad*2-90),pad+78,titleH/2+6);
+  x.font=`500 15px ${F}`;ls('0.5px');x.fillStyle='#c9a55e';x.fillText(['Yggdrasil',m?`${+m[4]} ${MON[+m[3]-1]} ${m[2]}`:'',n+' players'].filter(Boolean).join('   ·   '),pad+80,titleH/2+30);ls('0px');x.textBaseline='middle';
+  // plakietka; left=true: x to lewa krawędź; zwraca szerokość
+  const pill=(q,cx,cy,left)=>{x.font=`700 15px ${FC}`;ls('0.5px');const t=fit(q.t,cw-12),w=Math.max(q.sp?34:44,x.measureText(t).width+14),h=20;if(left)cx+=w/2;x.beginPath();x.roundRect(cx-w/2,cy-h/2,w,h,4);x.lineWidth=1;
+    if(q.sp){x.fillStyle='rgba(230,225,211,.10)';x.fill();x.strokeStyle='rgba(230,225,211,.55)';x.stroke();x.fillStyle='#e6e1d3';}
+    else if(q.act){x.fillStyle='rgba(201,165,94,.14)';x.fill();x.strokeStyle='#c9a55e';x.stroke();x.fillStyle='#e9c987';}
+    else if(q.opt){x.setLineDash([4,3]);x.strokeStyle=q.c;x.stroke();x.setLineDash([]);x.fillStyle=q.c;}
+    else{x.fillStyle=q.c;x.fill();x.fillStyle='#0b100f';}
+    x.textAlign='center';x.fillText(t,cx,cy+1);x.textAlign='left';ls('0px');return w;};
+  let by=titleH;bands.forEach((b,bi)=>{let y=by;if(b.title){x.font=`700 24px ${FC}`;ls('2px');x.fillStyle='#e6e1d3';x.fillText(b.title,pad,y+bandH/2-4);ls('0px');y+=bandH;}
+    for(let i=0;i<b.grid.length;i+=2){const pr=b.grid.slice(i,i+2),ph=Math.max(...pr.map(cardH));pr.forEach((c,ci)=>{const X=pad+ci*(colW+gap),col=c.el?EL_COL[c.el]:'#c9a55e',h=c.el?cardH(c):ph,gx=X+16+nameW;
+        x.fillStyle='rgba(11,16,15,.86)';x.fillRect(X,y,colW,h);x.fillStyle=col;x.fillRect(X,y,colW,3);
+        x.font=`700 24px ${FC}`;ls('1.5px');x.fillText(c.title,X+16,y+(c.stars?30:37));ls('0px');if(c.stars){x.font=`500 13px ${F}`;x.fillStyle='#8f988f';x.fillText('★'+c.stars,X+16,y+54);}
+        let alt=0;for(let k=0;k<N;){const g=COLS[k][0];let e=k;while(e<N&&COLS[e][0]===g)e++;if(alt++%2){x.fillStyle='rgba(230,225,211,.045)';x.fillRect(gx+k*cw,y+3,(e-k)*cw,h-3);}
+          x.font=`700 15px ${FC}`;ls('1.5px');x.fillStyle='#c9a55e';x.textAlign='center';x.fillText(g,gx+(k+e)/2*cw,y+(COLS[k][1]?24:37));ls('0px');k=e;}
+        x.font=`500 14px ${F}`;x.fillStyle='#b4b9ae';COLS.forEach((q,k)=>x.fillText(q[1],gx+(k+.5)*cw,y+50));x.textAlign='left';
+        c.rows.forEach((r,ri)=>{const ry=y+headH+ri*rh,mid=ry+rh/2;x.fillStyle='rgba(230,225,211,.12)';x.fillRect(X+16,ry,colW-32,1);
+          if(r.empty){x.font=`italic 500 16px ${F}`;x.fillStyle='#c7766a';x.fillText(fit(r.lost?'nobody':'empty',nameW-10),X+16,mid);}
+          else{if(!c.el){x.fillStyle=EL_COL[r.el]||'#888';x.fillRect(X,ry+8,3,rh-16);}
+            x.font=`600 18px ${F}`;x.fillStyle='#f0ecdf';x.fillText(fit(r.name,nameW-10),X+16,mid-9);x.font=`400 14px ${F}`;x.fillStyle='#a3aaa1';const s=fit(r.sp,nameW-10);x.fillText(s,X+16,mid+13);
+            const note=[...new Set(r.note)].join(', ');if(note){const sw=x.measureText(s+'  ').width;x.font=`600 14px ${F}`;x.fillStyle='#e8c74a';x.fillText(fit('· '+note,nameW-sw-4),X+16+sw,mid+13);}}
+          const full=r.cells.some(q=>q.length);
+          if(r.span&&!r.cells.some(q=>q.some(z=>!z.sp&&!z.act))){const w=pill(r.span,gx+cw/2-24,mid,true);x.font=`500 15px ${F}`;x.fillStyle='#b4b9ae';x.fillText(r.span.x,gx+cw/2-24+w+10,mid+1);if(!full)return;}
+          else if(r.bring&&!full){const w=pill({...r.bring,opt:1},gx+cw/2-24,mid,true);x.font=`500 15px ${F}`;x.fillStyle='#8f988f';x.fillText('spare PSP',gx+cw/2-24+w+10,mid+1);return;}
+          r.cells.forEach((q,k)=>{const cx=gx+(k+.5)*cw;if(!q.length){if(!r.span){x.fillStyle='rgba(230,225,211,.16)';x.fillRect(cx-5,mid,10,1);}return;}q.slice(0,2).forEach((z,zi)=>pill(z,cx,q.length>1?mid-11.5+zi*23:mid));});});});
+      y+=ph+gap;}
+    by+=hs[bi];});
+  if(rez.length){x.font=`500 15px ${F}`;x.fillStyle='#a3aaa1';x.fillText(fit('Reserve: '+rez.join(', '),W-pad*2),pad,by+8);by+=rezH;}
+  const all=rowsAll.flatMap(r=>[...r.cells.flat(),...(r.bring&&!r.cells.some(q=>q.length)?[{opt:1}]:[])]),has=f=>all.some(f),L=[[{t:'PRI',c:PSP.pri?.color||'#888'},'cast this PSP debuff']];
+  if(has(q=>q.t==='SP'))L.push([{t:'SP',sp:1},'cast the debuff of your SP']);if(has(q=>q.t==='BA'))L.push([{t:'BA',sp:1},'Break Armor']);
+  if(has(q=>q.act))L.push([{t:cfg.actT==='levers'?'L1':'BUTTON',act:1},cfg.actT==='levers'?'your levers'+(has(q=>/PT/.test(q.t))?' (PT = portal)':''):'your button']);if(rowsAll.some(r=>r.cells.flat().some(q=>q.opt)))L.push([{t:'PRI',c:PSP.pri?.color||'#888',opt:1},'only when needed']);
+  let lx=pad;for(const [q,t] of L){const w=pill(q,lx,by+8,true);x.font=`500 15px ${F}`;x.fillStyle='#b4b9ae';x.fillText(t,lx+w+8,by+9);lx+=w+8+x.measureText(t).width+28;}
+  return cv;}
 function sectionsFromComp(comp){
   const groups=[...new Set(comp.slots.map(s=>grpOf(comp,s)))];const sub=groups.some(Boolean);
   return [{title:'',sections:groups.map(g=>{const rows=comp.slots.filter(s=>grpOf(comp,s)===g).map(sl=>{const r=comp.roles[sl.ri],p=S.players.find(x=>x.id===sl.pid);
@@ -2454,6 +2535,7 @@ function sectionsFromComp(comp){
 const IMG_F='"Barlow",system-ui,"Segoe UI",Roboto,Arial,sans-serif',IMG_FC='"Barlow Condensed","Arial Narrow",'+'system-ui,sans-serif';
 const fontsReady=()=>Promise.all(['400 14px Barlow','600 14px Barlow','700 14px Barlow','600 14px "Barlow Condensed"','700 14px "Barlow Condensed"'].map(f=>document.fonts?.load(f).catch(()=>0))).catch(()=>0);
 function drawRoster(title,bands){
+  if(bands.length&&bands.every(b=>b.grid?.length))return drawGrid(title,bands);
   const S2=2,gap=22,pad=36,rowH=36,headH=44,titleH=124,bandH=46;
   // długie zadanie (Crusher: harmonogram wysp, Nezarun: pokoje + dźwignie) idzie do osobnej linii pod nickiem
   const mx=document.createElement('canvas').getContext('2d');mx.font=`700 14px ${IMG_FC}`;
