@@ -1969,10 +1969,10 @@ function runAssign(raid,teams,note){const n=S.players.filter(p=>p.active).length
   const noSp=S.players.filter(p=>p.active&&!p.archived&&!p.sps.length);
   // kto ma ustawione Dmg PSP, na czas układania nie ma innych PSP – zadania dostają pozostali
   const dm=S.players.filter(p=>hasDmg(raid,p)).map(p=>[p,p.psp]);let A,ch=0;
-  try{dm.forEach(([p])=>p.psp=['dmg']);A=assign(raid,teams);ch=applyPins(raid,A.res,A.bench);
-    A.res.forEach(tm=>tm.mem.forEach(m=>m.list.forEach(x=>{if(x?.c.noPsp&&hasDmg(raid,x.p))x.c={...x.c,noPsp:false};})));}finally{dm.forEach(([p,o])=>p.psp=o);}
+  try{ASSIGNING=true;dm.forEach(([p])=>p.psp=['dmg']);A=assign(raid,teams);ch=applyPins(raid,A.res,A.bench);
+    A.res.forEach(tm=>tm.mem.forEach(m=>m.list.forEach(x=>{if(x?.c.noPsp&&hasDmg(raid,x.p))x.c={...x.c,noPsp:false};})));}finally{ASSIGNING=false;dm.forEach(([p,o])=>p.psp=o);}
   const {res,bench,brings}=A;
-  if(ch)annotateRes(raid,res);   // przypięte decyzje wracają na swoje miejsca
+  if(ch||pinsOf(raid).some(q=>q.k==='s'))annotateRes(raid,res);   // przypięte decyzje wracają na swoje miejsca
   lastRes={raid,res,bench,brings,teams,noSp,n,size,edited:!!ch||!!note,note:note||''};renderRes();}
 // „Nie przyszedł”: gracz wypada (nieobecny), wszyscy pozostali zostają tam, gdzie są (chwilowo przypięci), a na wolne miejsce
 // i jego zadania wchodzi najlepiej pasujący gracz z rezerwy. Twoje własne przypięcia zostają bez zmian.
@@ -1980,7 +1980,7 @@ function markAbsent(p){const {raid,res,teams}=lastRes;const keep=clone(pinsOf(ra
   res.forEach((tm,ti)=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x&&x.p.id!==p.id)setPin(raid,{k:'m',pid:x.p.id,ti,ri:raid.roles.indexOf(m.role),sp:x.c.sp?.id||''});}));
     tm.phases.forEach(g=>{if(g.auto)return;g.items.forEach(it=>it.list.forEach(x=>{if(x&&x.p.id!==p.id)setPin(raid,{k:'p',pid:x.p.id,ti,ri:raid.roles.indexOf(it.role)});}));});});
   p.active=false;save();
-  runAssign(raid,teams,'');S.pins[raid.id]=keep;save();
+  runAssign(raid,teams,'');const left=pinsOf(raid).filter(q=>q.k==='s').map(q=>q.pid);S.pins[raid.id]=keep.filter(q=>q.k!=='s'||left.includes(q.pid));save();
   const now=lastRes.res.flatMap(tm=>[...tm.mem.flatMap(m=>m.list),...tm.phases.flatMap(g=>g.items.flatMap(it=>it.list))].filter(Boolean).map(x=>x.p));
   const inn=[...new Map(now.filter(q=>!before.has(q.id)).map(q=>[q.id,q])).values()];
   lastRes.edited=true;lastRes.note=`${p.name} nie przyszedł (oznaczony jako nieobecny). `+(inn.length?`Na jego miejsce: ${inn.map(q=>q.name).join(', ')}.`:'Nikt z rezerwy nie pasuje – miejsce zostaje puste.');renderRes();}
@@ -1992,8 +1992,18 @@ const pinsOf=raid=>((S.pins??={})[raid.id]??=[]);
 const onlyDmg=p=>p.psp.length===1&&p.psp[0]==='dmg';   // sam tak podał w zapisie
 const hasDmg=(raid,p)=>onlyDmg(p)||pinsOf(raid).some(q=>q.k==='d'&&q.pid===p.id);
 // Crusher: miejsce ma PSP w szablonie – przy Dmg PSP pokazujemy je jako „Dmg PSP” bez czasu rzucania
-const effRole=(raid,role,x)=>x?.c?.extra&&!role.group?{...role,name:'Damage Dealer',task:'',curse:''}:x&&role.psp&&!role.group&&hasDmg(raid,x.p)?{...role,name:'Dmg PSP',psp:'dmg',task:''}:role;
-function setPin(raid,pin){const L=pinsOf(raid);const same=q=>q.pid===pin.pid&&(pin.k==='p'?(q.k==='p'&&q.ri===pin.ri&&q.ti===pin.ti):pin.k==='d'?q.k==='d':q.k!=='p'&&(pin.k==='out'||q.k!=='d'));
+const effRole=(raid,role,x)=>x?.c?.extra&&!role.group?{...role,name:'Damage Dealer',task:'',curse:''}:x&&role.psp&&!role.group&&hasDmg(raid,x.p)?{...role,name:'Dmg PSP',psp:'dmg',task:''}:x&&role.psp&&!role.group?pspSwapped(raid,role,x.p):role;
+// Zamiana samych PSP między dwoma graczami (np. z różnych wysp): każdy zostaje na swoim miejscu, a PSP z czasem rzucania bierze z miejsca drugiego.
+// pin k:'s' {pid, ti, home: miejsce gracza, ri: miejsce, z którego ma PSP}
+function pspSwapped(raid,role,p){const q=pinsOf(raid).find(q=>q.k==='s'&&q.pid===p.id&&raid.roles[q.home]===role),o=q&&raid.roles[q.ri];return o?.psp?{...role,name:o.name,psp:o.psp,task:o.task}:role;}
+// po przestawieniu kogoś zamiana traci sens (PSP by się powtórzyło) – usuwamy ją; potem od nowa: kto nie ma swojego PSP
+let ASSIGNING=false;   // w trakcie układania gracze nie są jeszcze na przypiętych miejscach
+function syncPspSwaps(raid,res){let L=ASSIGNING?[]:pinsOf(raid).filter(q=>q.k==='s');
+  if(L.length){const seat=q=>res[q.ti]?.mem.some(m=>raid.roles.indexOf(m.role)===q.home&&m.list.some(x=>x?.p.id===q.pid));let ok=L.filter(q=>seat(q)&&!hasDmg(raid,{id:q.pid,psp:[]})),n;
+    do{n=ok.length;ok=ok.filter(q=>ok.some(z=>z.ti===q.ti&&z.home===q.ri)&&ok.some(z=>z.ti===q.ti&&z.ri===q.home));}while(ok.length<n);
+    if(ok.length<L.length)unpin(raid,q=>q.k==='s'&&!ok.includes(q));}
+  res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.psp&&m.role.pspSoft)m.list.forEach(x=>{if(!x||hasDmg(raid,x.p))return;const k=effRole(raid,m.role,x).psp;x.c={...x.c,noPsp:k!=='+extra'&&!x.p.psp.includes(k)};});}));}
+function setPin(raid,pin){const L=pinsOf(raid);const same=q=>q.pid===pin.pid&&(pin.k==='p'?(q.k==='p'&&q.ri===pin.ri&&q.ti===pin.ti):pin.k==='d'||pin.k==='s'?q.k===pin.k:q.k!=='p'&&(pin.k==='out'||!['d','s'].includes(q.k)));
   for(let i=L.length-1;i>=0;i--)if(same(L[i]))L.splice(i,1);L.push(pin);save();}
 function unpin(raid,f){const L=pinsOf(raid);for(let i=L.length-1;i>=0;i--)if(f(L[i]))L.splice(i,1);save();}
 const isPinned=(raid,k,pid,ti,ri)=>pinsOf(raid).some(q=>q.k===k&&q.pid===pid&&q.ti===ti&&q.ri===ri);
@@ -2038,7 +2048,7 @@ function annotateRes(raid,res){
   // jeden gracz = jedno SP: zadanie z PSP pokazuje to samo SP, którym gra w składzie (także po ręcznej zmianie i przypięciu)
   res.forEach(tm=>{const M=new Map(tm.mem.flatMap(m=>m.list.filter(Boolean).map(x=>{if(x.c.extra&&(m.role.sps||[]).includes(x.c.sp?.id))x.c={...x.c,extra:false,fallback:false};return [x.p.id,x.c];})));
     tm.phases.forEach(g=>{if(!g.auto)g.items.forEach(it=>{if(!(it.role.sps||[]).length&&!(it.role.tags||[]).length)it.list.forEach(x=>{const c=x&&M.get(x.p.id);if(c)x.c={...x.c,sp:c.sp,idx:c.idx};});});});});
-  syncDebuffs(raid,res);
+  syncPspSwaps(raid,res);syncDebuffs(raid,res);
   res.forEach(tm=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x)delete x.task;}));
     tm.phases.forEach(ph=>ph.items.forEach(it=>it.list.forEach((x,k)=>{if(!x)return;if(x.auto)it.list[k]=null;else{delete x.task;if(it.role.taskShow)x.task=it.role.taskShow;}})));});
   // Arma (klątwy): sekcja CURSES – kto rzuca klątwę i w której fazie. Każdy rzuca raz (CD 30 s ≈ cały rajd).
@@ -2071,7 +2081,7 @@ function annotateRes(raid,res){
   // Crusher (klątwy po teamach): każdy w teamie żywiołu rzuca klątwę swojego SP; drugi z tą samą klątwą w teamie – +15 s
   // Crusher: voke na każdej wyspie – Warrior z teamu (zastępuje Jinna), a bez Warriora Jinn z teamu
   if(raid.curseTeams)res.forEach(tm=>{for(const T of CRUSH_VOKE){const ms=tm.mem.filter(m=>m.role.team===T);
-    const pick=ms.flatMap(m=>m.list.filter(x=>x&&x.c.sp?.id==='warrior').map(x=>({x,m})))[0]||ms.filter(m=>m.role.psp==='jinn').flatMap(m=>m.list.filter(x=>x&&!hasDmg(raid,x.p)).map(x=>({x,m})))[0];
+    const pick=ms.flatMap(m=>m.list.filter(x=>x&&x.c.sp?.id==='warrior').map(x=>({x,m})))[0]||ms.flatMap(m=>m.list.filter(x=>x&&effRole(raid,m.role,x).psp==='jinn').map(x=>({x,m})))[0];
     if(pick){const base=pick.x.task||pick.m.role.task||'';pick.x.task=(base?base+' · ':'')+'Voke';}}});
   // Crusher: rozpiska klątw na wyspie (CD 30 s, działa 15 s) – osoby z tą samą klątwą w teamie dzielą się etapami i fazami bossa.
   //          Minimum 2 na klątwę pilnowane w całym rajdzie (krok 3d); sama osoba na wyspie rzuca co CD.
@@ -2097,7 +2107,7 @@ function raidWarnings(raid,res){const W=[],add=(lvl,t)=>{if(!W.some(w=>w.t===t))
     const all=[...mem.map(o=>o.x),...tm.phases.flatMap(g=>g.items.flatMap(it=>it.list.filter(Boolean)))];
     tm.mem.forEach(m=>m.list.forEach(x=>{if(!x&&!m.role.optional)add('bad',pre+`puste miejsce: ${m.role.team?m.role.team+' – ':''}${m.role.name}`);}));
     tm.phases.forEach(g=>{if(g.auto)return;g.items.forEach(it=>it.list.forEach(x=>{if(!x&&!it.role.optional)add('bad',pre+`nikt nie robi: ${it.role.psp&&PSP[it.role.psp]?PSP[it.role.psp].label:it.role.name}${it.role.task?' ('+it.role.task+')':''}${g.g&&g.g!=='PSP'?' w '+g.g:''}`);}));});
-    for(const {x,m} of mem){if(x.c.noPsp)add('bad',pre+`${x.p.name} nie ma wymaganego PSP (${m.role.name})`);
+    for(const {x,m} of mem){if(x.c.noPsp)add('bad',pre+`${x.p.name} nie ma wymaganego PSP (${effRole(raid,m.role,x).name})`);
       else if(x.c.fallback)add('mid',pre+`${x.p.name} gra na zapasowym SP (${x.c.sp?.name||'?'}) zamiast ${m.role.sps?.length?m.role.sps.map(id=>spById(id)?.name||id).join(' / '):m.role.name}`);}
     // klątwy: każda z 4 powinna mieć 2 osoby (CD 30 s, działa 15 s)
     if(raid.curseTeams||raid.curseDim||raid.cV&&raid.roles.some(r=>r.curse)){const n={N:0,E:0,S:0,W:0},seen=new Set();
@@ -2108,7 +2118,7 @@ function raidWarnings(raid,res){const W=[],add=(lvl,t)=>{if(!W.some(w=>w.t===t))
       if(!all.some(y=>y.c.sp?.id==='holy-mage'))add('bad',pre+'brak Holy Mage – nikt nie postawi totemu ani nie wskrzesi');
       if(!all.some(y=>y.c.sp?.id==='warrior')&&!tm.phases.some(g=>g.items.some(it=>it.role.psp==='jinn'&&it.list.some(Boolean))))add('bad',pre+'nikt nie ściąga mobów (brak Warriora z voke i Jinna)');}
     if(raid.curseTeams)for(const T of CRUSH_VOKE){const ms=mem.filter(o=>o.m.role.team===T);if(!ms.length)continue;
-      if(!ms.some(o=>o.x.c.sp?.id==='warrior'||o.m.role.psp==='jinn'&&!hasDmg(raid,o.x.p)))add('bad',pre+`${T}: nikt nie robi voke (brak Warriora i Jinna na wyspie)`);}
+      if(!ms.some(o=>o.x.c.sp?.id==='warrior'||effRole(raid,o.m.role,o.x).psp==='jinn'))add('bad',pre+`${T}: nikt nie robi voke (brak Warriora i Jinna na wyspie)`);}
   });
   // bez powtórzeń: konkretne ostrzeżenie zastępuje ogólne
   const has=t=>W.some(w=>w.t.includes(t));
@@ -2160,7 +2170,12 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
           const pin=x?` <button class="g pinb${pon?' on':''}" data-pin="m|${ti}|${rix}|${x.p.id}" title="${pon?'Przypięte – kliknij, żeby odpiąć':'Przypnij: zostanie na tym miejscu (z tym SP) przy ponownym układaniu'}">📌 <span>${pon?'Odepnij':'Przypnij'}</span></button>`:'';
           const don=x&&hasDmg(raid,x.p);
           const dmg=x&&PSP.dmg&&!onlyDmg(x.p)?` <button class="g pinb${don?' on':''}" data-dmgp="${key}" aria-pressed="${!!don}" title="PSP na obrażenia (Mad March, Eliza) zamiast debuffa">${don?'Zdejmij Dmg PSP':'Daj Dmg PSP'}</button>`:'';
-          const l=line(role,x,true,'m|'+key,spSel+spPick+mvSel+pin+dmg,pon);html+=l.h;txt+=l.t;});});}
+          // zamiana samych PSP: najpierw ci, z którymi obaj mają potrzebne PSP
+          const myP=x&&!don&&role.psp&&role.psp!=='+extra'?effRole(raid,role,x).psp:'',cap=k=>PSP_CAP[k]||PSP[k]?.label||k;
+          const psOpts=!myP?[]:mates.filter(o=>o.y&&o.y!==x&&o.m.role.psp&&o.m.role.psp!=='+extra'&&!hasDmg(raid,o.y.p)).map(o=>({o,k:effRole(raid,o.m.role,o.y).psp})).filter(q=>q.k!==myP)
+            .map(q=>({...q,no:[!x.p.psp.includes(q.k)?x.p.name+_t(' nie ma ',' has no ')+cap(q.k):'',!q.o.y.p.psp.includes(myP)?q.o.y.p.name+_t(' nie ma ',' has no ')+cap(myP):''].filter(Boolean)})).sort((a,b)=>a.no.length-b.no.length);
+          const psSel=psOpts.length?`<label><span>${_t('Zamień PSP z','Swap PSP with')}</span><select data-psw="${key}"><option value="">— wybierz —</option>${psOpts.map(q=>`<option value="${q.o.mi}|${q.o.li}">${q.no.length?'✖':'✔'} ${esc(q.o.y.p.name)} (${esc((q.o.m.role.team?q.o.m.role.team.split(' ')[0]+' ':'')+cap(q.k))})${q.no.length?' – '+esc(q.no.join(', ')):''}</option>`).join('')}</select></label>`:'';
+          const l=line(role,x,true,'m|'+key,spSel+spPick+mvSel+psSel+pin+dmg,pon);html+=l.h;txt+=l.t;});});}
     // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP – jeśli zadanie go wymaga)
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
     team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
@@ -2206,7 +2221,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
   if(raid.curseDim||raid.dimPhases)txt+='\n**PHASES**\n'+DIM_PHASES.map(([k,t])=>k+' – '+t).join('\n')+'\n';
   $('#aout').innerHTML=html;lastText=txt;
   lastImg={title:`${raid.name} – ${new Date().toISOString().slice(0,10)}`,sections:sectionsFromRes(raid,res,bench,brings)};   // sections = pasy drużyn
-  lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:clone(raid.roles),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null,sp:x?.c.sp?.id||'',spOf:x?x.p.id:''})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
+  lastTeams={raid:raid.name,raidId:raid.id,comp:res.map(tm=>({roles:compRoles(raid,tm),slots:tm.mem.flatMap(m=>m.list.map(x=>({ri:raid.roles.indexOf(m.role),pid:x?x.p.id:null,sp:x?.c.sp?.id||'',spOf:x?x.p.id:''})))})),teams:res.map(tm=>{const ids=new Set();tm.mem.forEach(r=>r.list.forEach(x=>x&&ids.add(x.p.id)));
     if(!tm.mem.length)tm.phases.forEach(g=>g.items.forEach(i=>i.list.forEach(x=>x&&ids.add(x.p.id))));return [...ids];})};
   const warns=raidWarnings(raid,res).sort((a,b)=>(a.lvl==='bad'?0:1)-(b.lvl==='bad'?0:1));
   const wl=warns.length?`<details class="hlp" style="margin-top:8px" ${warns.length<=3?'open':''}><summary>Do sprawdzenia: ${warns.length}</summary><div class="alerts" style="margin-top:6px">${warns.map(w=>`<div class="al al-${w.lvl}">${esc(w.t[0].toUpperCase()+w.t.slice(1))}</div>`).join('')}</div></details>`:'';
@@ -2276,12 +2291,20 @@ $('#aout').addEventListener('click',e=>{const b=e.target.closest('[data-dmgp]');
       const q=tm.mem.flatMap(o=>o.role.psp?[]:o.list.filter(Boolean).map(z=>z.p)).find(p=>p.id!==x.p.id&&!hasDmg(raid,p)&&!has(p,()=>true)&&!has(p,h=>h===g&&'any')&&eligibleSp(p,it.role));
       if(q)it.list[k]={p:q,c:eligibleSp(q,it.role)};}));});}
   lastRes.edited=true;annotateRes(raid,res);renderRes();document.querySelector(`[data-dmgp="${b.dataset.dmgp}"]`)?.focus({preventScroll:true});});
+// szablon drużyny na czas maratonu, już z zamienionymi PSP
+function compRoles(raid,tm){const R=clone(raid.roles);tm.mem.forEach(m=>m.list.forEach(x=>{const e=x&&m.role.psp&&!m.role.group&&pspSwapped(raid,m.role,x.p);if(e&&e!==m.role)Object.assign(R[raid.roles.indexOf(m.role)],{name:e.name,psp:e.psp,task:e.task});}));return R;}
+// zamiana samych PSP (z czasem rzucania) między dwoma miejscami w drużynie
+$('#aout').addEventListener('change',e=>{const s=e.target.closest('[data-psw]');if(!s||!lastRes||!s.value)return;const {raid,res}=lastRes,[ti,mi,li]=s.dataset.psw.split('|').map(Number),[mj,lj]=s.value.split('|').map(Number);
+  const A=res[ti].mem[mi],B=res[ti].mem[mj],x=A.list[li],y=B.list[lj];if(!x||!y)return;
+  const R=raid.roles,src=(m,z)=>pinsOf(raid).find(q=>q.k==='s'&&q.pid===z.p.id&&R[q.home]===m.role)?.ri??R.indexOf(m.role),a=src(A,x),b=src(B,y);
+  for(const [m,z,ri] of [[A,x,b],[B,y,a]]){const home=R.indexOf(m.role);setPin(raid,{k:'m',pid:z.p.id,ti,ri:home,sp:z.c.sp?.id||''});if(ri===home)unpin(raid,q=>q.k==='s'&&q.pid===z.p.id);else setPin(raid,{k:'s',pid:z.p.id,ti,home,ri});}
+  lastRes.edited=true;openSk='m|'+s.dataset.psw;annotateRes(raid,res);renderRes();document.querySelector(`[data-psw="${s.dataset.psw}"]`)?.focus({preventScroll:true});});
 // 📌 przypnij / odepnij
 $('#aout').addEventListener('click',e=>{const b=e.target.closest('[data-pin]');if(!b||!lastRes)return;const [k,ti,ri,pid]=b.dataset.pin.split('|');const raid=lastRes.raid;
   if(isPinned(raid,k,pid,+ti,+ri))unpin(raid,q=>q.k===k&&q.pid===pid&&q.ti===+ti&&q.ri===+ri);
   else{let sp='';if(k==='m')for(const m of lastRes.res[+ti].mem)for(const x of m.list)if(x&&x.p.id===pid)sp=x.c.sp?.id||'';setPin(raid,{k,pid,ti:+ti,ri:+ri,sp});}
   renderRes();});
-$('#ainfo').addEventListener('click',e=>{if(!e.target.closest('[data-unpinall]')||!lastRes)return;unpin(lastRes.raid,()=>true);renderRes();});
+$('#ainfo').addEventListener('click',e=>{if(!e.target.closest('[data-unpinall]')||!lastRes)return;unpin(lastRes.raid,()=>true);annotateRes(lastRes.raid,lastRes.res);renderRes();});
 $('#afirst').checked=S.firstCome!==false;$('#afirst').onchange=e=>{S.firstCome=e.target.checked;save();};
 $('#ahist').checked=!!S.useHist;$('#ahist').onchange=e=>{S.useHist=e.target.checked;save();};
 let lastTeams=null;
