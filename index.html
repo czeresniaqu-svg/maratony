@@ -787,6 +787,7 @@ function migrate(s){
   }
   // Curse Rework cofnięty: wszyscy wracają na stare debuffy SP (zapisane wcześniej szablony, Dimensio i Nezarun z domyślnych)
   if(!s.debuffMode)s.debuffMode='old';
+  for(const k in s.pins||{})if(Array.isArray(s.pins[k]))s.pins[k]=s.pins[k].filter(q=>q.k!=='a');   // dawny wybór „PSP zamiast Jinna”
   if(!s.revertV){if(s.debuffMode==='curses'){const st=s.tplStore?.old||{};
       s.raids=(s.raids||[]).map(r=>{if(!CURSE_PATCH[r.id])return r;const d=DEFAULT_RAIDS.find(x=>x.id===r.id);
         if(st[r.id]&&!['dimensio','nezarun'].includes(r.id))return clone(st[r.id]);return {...clone(d),name:r.name,bossEl:r.bossEl,prefEl:r.prefEl,elV:r.elV};});}
@@ -1687,7 +1688,9 @@ function assign(raid,teams){
   }
   for(const p of [...new Set(ph.filter(Boolean))])if(!tryP(p,new Set())){ph.forEach((q,si)=>{if(q===p)ph[si]=null;});lock.delete(p.id);}
   const mFlex=new Map(players.map(p=>[p.id,p.sps.length?memFlex.get(p.id):1]));
-  const mOrder=mSlots.map((x,i)=>i).filter(i=>!owner[i]).sort((a,b)=>elig[mSlots[a].ri]-elig[mSlots[b].ri]||mSlots[a].team-mSlots[b].team);
+  // Crusher: Jinn musi być na każdej wyspie, więc jego miejsca obsadzamy przed innymi PSP
+  const jinSeat=ri=>!!R[ri].team&&R[ri].psp==='jinn';
+  const mOrder=mSlots.map((x,i)=>i).filter(i=>!owner[i]).sort((a,b)=>jinSeat(mSlots[b].ri)-jinSeat(mSlots[a].ri)||elig[mSlots[a].ri]-elig[mSlots[b].ri]||mSlots[a].team-mSlots[b].team);
   const wantsExtra=R.some(r=>r.psp==='+extra');
   const mScore=(p,sl)=>score(p,R[sl.ri],raid,fitOf(p,sl.ri))-mFlex.get(p.id)+p.psp.filter(k=>nice.includes(k)).length*2+p.psp.length*0.5+(wantsExtra&&p.psp.some(k=>PSP[k]?.extra)?1.5:0);
   // przejście 1: tylko pełne dopasowania (z wymaganym PSP); przejście 2: wolne miejsca awaryjnie (bez PSP)
@@ -1731,7 +1734,7 @@ function assign(raid,teams){
       const groups=[...new Set(idx.map(i=>R[mSlots[i].ri].team))];if(groups.length<2)continue;
       const debKeys=[...new Set(R.filter(r=>isDebRole(raid,r)).map(r=>r.sps.join('|')))].map(k=>k.split('|'));
       const cost=()=>{const sum={};for(const g of groups)sum[g]=0;let pref=0,q=0;
-        for(const i of idx){const p=owner[i],r=R[mSlots[i].ri];sum[r.team]+=starsOf(p);if(p.prefEl&&r.el===p.prefEl)pref++;q+=fits.get(p.id)[mSlots[i].ri].noPsp?1:0;}
+        for(const i of idx){const p=owner[i],r=R[mSlots[i].ri];sum[r.team]+=starsOf(p);if(p.prefEl&&r.el===p.prefEl)pref++;q+=fits.get(p.id)[mSlots[i].ri].noPsp?(jinSeat(mSlots[i].ri)?4:1):0;}
         // debuffy SP: pierwszy danego rodzaju wart lekkiej nierówności gwiazdek, drugi mniej; mocnych graczy szkoda na debuff
         let deb=0;for(const key of debKeys){idx.map(i=>[owner[i],fits.get(owner[i].id)[mSlots[i].ri].sp?.id]).filter(([,id])=>key.includes(id)).map(([p])=>({3:1,4:.7,5:.4})[Math.max(3,starsOf(p))]).sort((a,b)=>b-a).slice(0,2).forEach((w,k)=>{deb+=w*(k?0.8:2.5);});}
         const v=Object.values(sum),m=v.reduce((a,b)=>a+b,0)/v.length;return v.reduce((a,b)=>a+(b-m)**2,0)-0.5*pref+50*q-deb;};
@@ -2003,20 +2006,8 @@ const hasDmg=(raid,p)=>onlyDmg(p)||pinsOf(raid).some(q=>q.k==='d'&&q.pid===p.id)
 const effRole=(raid,role,x)=>x?.c?.extra&&!role.group?{...role,name:'Damage Dealer',task:'',curse:''}:x&&role.psp&&!role.group&&hasDmg(raid,x.p)?{...role,name:'Dmg PSP',psp:'dmg',task:''}:x&&role.psp&&!role.group?pspSwapped(raid,role,x):role;
 // Zamiana samych PSP między dwoma graczami (np. z różnych wysp): każdy zostaje na swoim miejscu, a PSP z czasem rzucania bierze z miejsca drugiego.
 // pin k:'s' {pid, ti, home: miejsce gracza, ri: miejsce, z którego ma PSP}
-function pspSwapped(raid,role,x){const p=x.p,q=pinsOf(raid).find(q=>q.k==='s'&&q.pid===p.id&&raid.roles[q.home]===role),o=q&&raid.roles[q.ri];let e=o?.psp?{...role,name:o.name,psp:o.psp,task:o.task}:role;if(e.psp==='jinn'&&x.c?.alt)e={...e,...x.c.alt};
+function pspSwapped(raid,role,x){const p=x.p,q=pinsOf(raid).find(q=>q.k==='s'&&q.pid===p.id&&raid.roles[q.home]===role),o=q&&raid.roles[q.ri];const e=o?.psp?{...role,name:o.name,psp:o.psp,task:o.task}:role;
   const t=pinsOf(raid).find(q=>q.k==='t'&&q.pid===p.id&&raid.roles[q.home]===role&&q.psp===e.psp);return t?{...e,task:crushTime(e.psp,/Phase 2/.test(t.task))}:e;}
-// Crusher: na wyspie z kimś na SP z voke Jinn jest zbędny – jego miejsce niesie inne PSP (x.c.alt), najpierw takie, którego wyspa i rajd mają najmniej.
-// Ręczny wybór: pin k:'a' {pid, ti, home, psp}; psp 'jinn' = jednak Jinn.
-const ALT_PSP=['shadowfall','akh','hip','ele','pri','sec'];
-function syncJinn(raid,res){if(!canSpread(raid))return;res.forEach((tm,ti)=>{const L=tm.mem.flatMap(m=>m.role.psp&&!m.role.group?m.list.filter(Boolean).map(x=>({m,x})):[]);L.forEach(o=>{if(o.x.c.alt||o.x.c.altOk)o.x.c={...o.x.c,alt:null,altOk:false};});
-  const jin=L.filter(o=>effRole(raid,o.m.role,o.x).psp==='jinn'),have=(g,k)=>L.filter(o=>(!g||o.m.role.team===g)&&effRole(raid,o.m.role,o.x).psp===k);
-  for(const o of jin){const g=o.m.role.team,v=L.filter(q=>q.m.role.team===g&&VOKE_SPS.includes(q.x.c.sp?.id)).sort((a,b)=>(b.x.c.sp.id==='warrior')-(a.x.c.sp.id==='warrior')||starsOf(a.x.p)-starsOf(b.x.p))[0];if(!v)continue;
-    const own=ALT_PSP.filter(k=>PSP[k]&&o.x.p.psp.includes(k));if(!own.length)continue;o.x.c={...o.x.c,altOk:true};
-    const pin=pinsOf(raid).find(q=>q.k==='a'&&q.pid===o.x.p.id&&q.home===raid.roles.indexOf(o.m.role))?.psp;if(pin==='jinn'&&o.x.p.psp.includes('jinn'))continue;
-    const val=k=>(have(g,k).length?0:10)-3*have('',k).length-ALT_PSP.indexOf(k)*0.1,k=own.includes(pin)?pin:own.sort((a,b)=>val(b)-val(a))[0];
-    const late=have('',k).filter(q=>/Phase 2/.test(effRole(raid,q.m.role,q.x).task)).length,b=late*2<have('',k).length;
-    o.x.c={...o.x.c,alt:{psp:k,name:raid.roles.find(r=>r.psp===k)?.name||PSP[k].label,task:crushTime(k,b)}};
-    if(v.x.c.sp.id!=='warrior')v.x.c={...v.x.c,vokeIsl:true};}});}
 // Rozłożenie czasów PSP (Crusher): każde PSP po równo na „mobs / Phase 1 / Phase 3” i „mini / Phase 2”, dwa takie same na wyspie nigdy razem,
 // przy jak najmniejszej liczbie zmian. SEC, Jinn i Dmg PSP mają własne czasy – zostają. Wynik: pin k:'t' {pid, ti, home, psp, task}.
 const canSpread=raid=>raid.roles.filter(r=>!r.group&&r.team&&r.psp&&[CRUSH_T1,CRUSH_T2].includes(r.task)).length>3;
@@ -2036,10 +2027,9 @@ function syncPspSwaps(raid,res){let L=ASSIGNING?[]:pinsOf(raid).filter(q=>q.k===
   if(L.length){const seat=q=>res[q.ti]?.mem.some(m=>raid.roles.indexOf(m.role)===q.home&&m.list.some(x=>x?.p.id===q.pid));let ok=L.filter(q=>seat(q)&&!hasDmg(raid,{id:q.pid,psp:[]})),n;
     do{n=ok.length;ok=ok.filter(q=>ok.some(z=>z.ti===q.ti&&z.home===q.ri)&&ok.some(z=>z.ti===q.ti&&z.ri===q.home));}while(ok.length<n);
     if(ok.length<L.length)unpin(raid,q=>q.k==='s'&&!ok.includes(q));}
-  res.forEach(tm=>tm.mem.forEach(m=>m.list.forEach(x=>{if(x?.c.vokeIsl)x.c={...x.c,vokeIsl:false};})));syncJinn(raid,res);
   if(!ASSIGNING&&pinsOf(raid).some(q=>q.k==='t'))unpin(raid,q=>q.k==='t'&&!res[q.ti]?.mem.some(m=>raid.roles.indexOf(m.role)===q.home&&m.list.some(x=>x?.p.id===q.pid&&effRole(raid,m.role,x).psp===q.psp)));
   res.forEach(tm=>tm.mem.forEach(m=>{if(m.role.psp&&m.role.pspSoft)m.list.forEach(x=>{if(!x||hasDmg(raid,x.p))return;const k=effRole(raid,m.role,x).psp;x.c={...x.c,noPsp:k!=='+extra'&&!x.p.psp.includes(k)};});}));}
-function setPin(raid,pin){const L=pinsOf(raid);const same=q=>q.pid===pin.pid&&(pin.k==='p'?(q.k==='p'&&q.ri===pin.ri&&q.ti===pin.ti):['d','s','t','a'].includes(pin.k)?q.k===pin.k:q.k!=='p'&&(pin.k==='out'||!['d','s','t','a'].includes(q.k)));
+function setPin(raid,pin){const L=pinsOf(raid);const same=q=>q.pid===pin.pid&&(pin.k==='p'?(q.k==='p'&&q.ri===pin.ri&&q.ti===pin.ti):['d','s','t'].includes(pin.k)?q.k===pin.k:q.k!=='p'&&(pin.k==='out'||!['d','s','t'].includes(q.k)));
   for(let i=L.length-1;i>=0;i--)if(same(L[i]))L.splice(i,1);L.push(pin);save();}
 function unpin(raid,f){const L=pinsOf(raid);for(let i=L.length-1;i>=0;i--)if(f(L[i]))L.splice(i,1);save();}
 const isPinned=(raid,k,pid,ti,ri)=>pinsOf(raid).some(q=>q.k===k&&q.pid===pid&&q.ti===ti&&q.ri===ri);
@@ -2087,8 +2077,6 @@ function annotateRes(raid,res){
   syncPspSwaps(raid,res);syncDebuffs(raid,res);
   res.forEach(tm=>{tm.mem.forEach(m=>m.list.forEach(x=>{if(x)delete x.task;}));
     tm.phases.forEach(ph=>ph.items.forEach(it=>it.list.forEach((x,k)=>{if(!x)return;if(x.auto)it.list[k]=null;else{delete x.task;if(it.role.taskShow)x.task=it.role.taskShow;}})));});
-  // Crusher: Jinna zastępuje voke kogoś z wyspy (Warrior ma to już w debuffach SP)
-  if(canSpread(raid))res.forEach(tm=>tm.mem.forEach(m=>m.list.forEach(x=>{if(x?.c.vokeIsl)x.task=[effRole(raid,m.role,x).task,'Voke Platform mobs'].filter(Boolean).join(' · ');})));
   // Arma (klątwy): sekcja CURSES – kto rzuca klątwę i w której fazie. Każdy rzuca raz (CD 30 s ≈ cały rajd).
   // East: Berserkerzy z pozycji Curse (START PRI, boss); reszta klątw (i East w MID) z SP graczy: najpierw ktoś, kto ma zadanie w tej fazie, potem najsłabszy.
   if(raid.armaCurse)res.forEach(tm=>{tm.phases=tm.phases.filter(g=>g.g!=='CURSES');
@@ -2209,12 +2197,11 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
           const don=x&&hasDmg(raid,x.p);
           const dmg=x&&PSP.dmg&&!onlyDmg(x.p)?` <button class="g pinb${don?' on':''}" data-dmgp="${key}" aria-pressed="${!!don}" title="PSP na obrażenia (Mad March, Eliza) zamiast debuffa">${don?'Zdejmij Dmg PSP':'Daj Dmg PSP'}</button>`:'';
           // zamiana samych PSP: najpierw ci, z którymi obaj mają potrzebne PSP
-          const myP=x&&!don&&!x.c.altOk&&role.psp&&role.psp!=='+extra'?effRole(raid,role,x).psp:'',cap=k=>PSP_CAP[k]||PSP[k]?.label||k;
-          const psOpts=!myP?[]:mates.filter(o=>o.y&&o.y!==x&&o.m.role.psp&&o.m.role.psp!=='+extra'&&!o.y.c.altOk&&!hasDmg(raid,o.y.p)).map(o=>({o,k:effRole(raid,o.m.role,o.y).psp})).filter(q=>q.k!==myP)
+          const myP=x&&!don&&role.psp&&role.psp!=='+extra'?effRole(raid,role,x).psp:'',cap=k=>PSP_CAP[k]||PSP[k]?.label||k;
+          const psOpts=!myP?[]:mates.filter(o=>o.y&&o.y!==x&&o.m.role.psp&&o.m.role.psp!=='+extra'&&!hasDmg(raid,o.y.p)).map(o=>({o,k:effRole(raid,o.m.role,o.y).psp})).filter(q=>q.k!==myP)
             .map(q=>({...q,no:[!x.p.psp.includes(q.k)?x.p.name+_t(' nie ma ',' has no ')+cap(q.k):'',!q.o.y.p.psp.includes(myP)?q.o.y.p.name+_t(' nie ma ',' has no ')+cap(myP):''].filter(Boolean)})).sort((a,b)=>a.no.length-b.no.length);
           const psSel=psOpts.length?`<label><span>${_t('Zamień PSP z','Swap PSP with')}</span><select data-psw="${key}"><option value="">— wybierz —</option>${psOpts.map(q=>`<option value="${q.o.mi}|${q.o.li}">${q.no.length?'✖':'✔'} ${esc(q.o.y.p.name)} (${esc((q.o.m.role.team?q.o.m.role.team.split(' ')[0]+' ':'')+cap(q.k))})${q.no.length?' – '+esc(q.no.join(', ')):''}</option>`).join('')}</select></label>`:'';
-          const altSel=x&&!don&&x.c.altOk?`<label><span>${_t('PSP zamiast Jinna (voke jest na wyspie)','PSP instead of Jinn (island has a voke)')}</span><select data-alt="${key}">${[...ALT_PSP,'jinn'].filter(k=>PSP[k]&&x.p.psp.includes(k)).map(k=>`<option value="${k}" ${k===effRole(raid,role,x).psp?'selected':''}>${esc(PSP[k].label)}</option>`).join('')}</select></label>`:'';
-          const l=line(role,x,true,'m|'+key,spSel+spPick+mvSel+psSel+altSel+pin+dmg,pon);html+=l.h;txt+=l.t;});});}
+          const l=line(role,x,true,'m|'+key,spSel+spPick+mvSel+psSel+pin+dmg,pon);html+=l.h;txt+=l.t;});});}
     // ręczna zmiana: lista graczy z tej drużyny, którzy pasują do zadania (SP; PSP – jeśli zadanie go wymaga)
     const pool=team.mem.length?team.mem.flatMap(m=>m.list.filter(Boolean).map(x=>x.p)):S.players.filter(p=>p.active&&!p.archived);
     team.phases.forEach((ph,gi)=>{html+=head(ph.g);let t='';
@@ -2269,7 +2256,7 @@ function renderRes(){const {raid,res,bench,teams,noSp,n,size}=lastRes;
     (missingPh?`<span style="color:var(--bad)">Nieobsadzone zadania w fazach: ${missingPh} (brak wolnej osoby z tym PSP/SP – każdy ma tylko 1 PSP na rajd).</span>`:'<span style="color:var(--ok)">Fazy obsadzone ✔</span>')+
     (noPspN?` <span style="color:var(--bad)">Miejsca bez wymaganego PSP: ${noPspN}.</span>`:'')+
     (lastRes.edited?' <span class="small" style="color:var(--acc)">ręcznie zmienione (grafika i tekst uwzględniają zmiany)</span>':'')+
-    (()=>{const np=new Set(pinsOf(raid).filter(q=>!['t','a'].includes(q.k)&&S.players.some(p=>p.id===q.pid&&p.active)).map(q=>q.k==='d'?q.pid+'|m':q.pid+'|'+(q.k==='p'?'p'+q.ri:'m'))).size;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})()+wl;
+    (()=>{const np=new Set(pinsOf(raid).filter(q=>q.k!=='t'&&S.players.some(p=>p.id===q.pid&&p.active)).map(q=>q.k==='d'?q.pid+'|m':q.pid+'|'+(q.k==='p'?'p'+q.ri:'m'))).size;return np?` <span class="small">📌 przypięte: ${np} (zostają przy „Ułóż skład”) <button class="g" data-unpinall style="padding:1px 8px">odepnij wszystko</button></span>`:'';})()+wl;
 }
 let pickCls='';   // klasa wybrana w otwartym miejscu (gracz bez podanego SP)
 function spSelOf(key,x){const L=x?x.p.sps.map(id=>spById(id)).filter(Boolean):[];
@@ -2330,9 +2317,6 @@ $('#aout').addEventListener('click',e=>{const b=e.target.closest('[data-dmgp]');
       const q=tm.mem.flatMap(o=>o.role.psp?[]:o.list.filter(Boolean).map(z=>z.p)).find(p=>p.id!==x.p.id&&!hasDmg(raid,p)&&!has(p,()=>true)&&!has(p,h=>h===g&&'any')&&eligibleSp(p,it.role));
       if(q)it.list[k]={p:q,c:eligibleSp(q,it.role)};}));});}
   lastRes.edited=true;annotateRes(raid,res);renderRes();document.querySelector(`[data-dmgp="${b.dataset.dmgp}"]`)?.focus({preventScroll:true});});
-$('#aout').addEventListener('change',e=>{const s=e.target.closest('[data-alt]');if(!s||!lastRes)return;const {raid,res}=lastRes,[ti,mi,li]=s.dataset.alt.split('|').map(Number),m=res[ti].mem[mi],x=m.list[li];if(!x)return;
-  unpin(raid,q=>q.k==='t'&&q.pid===x.p.id);setPin(raid,{k:'a',pid:x.p.id,ti,home:raid.roles.indexOf(m.role),psp:s.value});openSk='m|'+s.dataset.alt;
-  lastRes.edited=true;annotateRes(raid,res);renderRes();document.querySelector(`[data-alt="${s.dataset.alt}"]`)?.focus({preventScroll:true});});
 // „Rozłóż czasy PSP”
 $('#aout').addEventListener('click',e=>{const b=e.target.closest('[data-spread]');if(!b||!lastRes)return;const {raid,res}=lastRes,ti=+b.dataset.spread,ch=spreadTimes(raid,res[ti],ti);
   annotateRes(raid,res);lastRes.edited=true;lastRes.spread={ti,t:ch.length?_t('Zmienione czasy: ','Times changed: ')+ch.join(', '):_t('Czasy są już dobrze rozłożone.','Times are already spread well.')};renderRes();lastRes.spread=null;document.querySelector(`[data-spread="${ti}"]`)?.focus({preventScroll:true});});
