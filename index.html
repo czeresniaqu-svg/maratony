@@ -2430,13 +2430,10 @@ function sectionsFromRes(raid,res,bench,brings){
 }
 // Grafika-tabela: każdy gracz w jednym wierszu, kolumny = momenty rajdu; w kratce PSP w swoim kolorze, debuff z SP („SP”/„BA”) albo dźwignia / guzik.
 // cols: [nagłówek, podpis, wzorzec w opisie zadania]; by: faza z szablonu → kolumna (gdy samo zadanie nie mówi, kiedy); act: kolumna dźwigni / guzików
+// Tylko Crusher i Dimensio (wyspy / żywioły, każdy ma kilka terminów). W pozostałych rajdach czytelniejsza jest lista wg faz (START, MID, BOSS…).
 const GRID_CFG={
   'elemental':{cols:[['START','Mobs',/Start mobs/],['START','Mini',/Start mini/],['PLATFORM','Mobs',/Platform mobs/],['PLATFORM','Mini',/Platform mini/],['BOSS','Phase 1',/Phase 1/],['BOSS','Phase 2',/Phase 2/],['BOSS','Phase 3',/Phase 3/]]},
-  'nezarun':{cols:[['MOBS','Room 1',/room 1/i],['BOSS','Boss 1',/boss 1/i],['BOSS','Boss 2',/boss 2/i],['BOSS','Boss 3',/boss 3/i],['LEVERS','']],act:4,actT:'levers'},
-  'ultimate-arma':{cols:[['MOBS','Room 1',/Room 1|Rooms/],['MOBS','Room 2',/Room 2|Rooms/],['MOBS','Room 3',/Room 3|Rooms/],['BOSS','Boss 1',/Boss 1/],['BOSS','Boss 2',/Boss 2/]]},
-  'giant-arma':{cols:[['START',''],['MID',''],['BOSS',''],['LEVERS','']],by:{START:0,MID:1,BOSS:2},act:3,actT:'levers'},
-  'dimensio':{cols:[['NEZARUN','P1 · 100%',/P1/],['NEZARUN','P2 · pillars',/P2/],['DIMENSIO','P3 · 100%',/P3/],['DIMENSIO','P4 · 1st mobs',/P4/],['DIMENSIO','P5 · 50%',/P5/],['DIMENSIO','P6 · 2nd mobs',/P6/]],cw:98},
-  'pollutus':{cols:[['BUTTON',''],['ROOM 1',''],['BOSS','']],by:{'ROOM 1':1,BOSS:2},act:0,actT:'button'}};
+  'dimensio':{cols:[['NEZARUN','P1 · 100%',/P1/],['NEZARUN','P2 · pillars',/P2/],['DIMENSIO','P3 · 100%',/P3/],['DIMENSIO','P4 · 1st mobs',/P4/],['DIMENSIO','P5 · 50%',/P5/],['DIMENSIO','P6 · 2nd mobs',/P6/]],cw:98}};
 const GRID_PSP=['pri','sec','ele','akh','shadowfall','hip','venus','dmg','jinn'];
 function gridFromTeam(raid,tm,brings){const cfg=GRID_CFG[raid.id],n=cfg.cols.length,hits=t=>cfg.cols.map((q,k)=>q[2]?.test(t)?k:-1).filter(k=>k>=0);
   const byP=new Map(),mk=()=>({cells:Array.from({length:n},()=>[]),note:[],span:null,k:''});
@@ -2519,7 +2516,7 @@ function sectionsFromComp(comp){
 const IMG_F='"Barlow",system-ui,"Segoe UI",Roboto,Arial,sans-serif',IMG_FC='"Barlow Condensed","Arial Narrow",'+'system-ui,sans-serif';
 const fontsReady=()=>Promise.all(['400 14px Barlow','600 14px Barlow','700 14px Barlow','600 14px "Barlow Condensed"','700 14px "Barlow Condensed"'].map(f=>document.fonts?.load(f).catch(()=>0))).catch(()=>0);
 function drawRoster(title,bands){
-  if(bands.length&&bands.every(b=>b.grid?.length))return drawGrid(title,bands);
+  if(bands.length&&bands.every(b=>b.grid?.length&&GRID_CFG[b.grid[0].cfg]))return drawGrid(title,bands);
   const S2=2,gap=22,pad=36,rowH=36,headH=44,titleH=124,bandH=46;
   // długie zadanie (Crusher: harmonogram wysp, Nezarun: pokoje + dźwignie) idzie do osobnej linii pod nickiem
   const mx=document.createElement('canvas').getContext('2d');mx.font=`700 14px ${IMG_FC}`;
